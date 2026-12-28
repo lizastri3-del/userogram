@@ -33,7 +33,7 @@ function wordRarity(item) {
   return Number.isInteger(tier) && wordTiers[tier];
 }
 
-function baseRarity(item) {
+export function baseRarity(item) {
   const length = item.name.length;
   if (length <= 2) return { label: 'Легендарный', color: '#ffd36e' };
   if (length === 3) return { label: 'Мифический', color: '#ff8cbf' };

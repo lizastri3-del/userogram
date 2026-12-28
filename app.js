@@ -3,7 +3,8 @@ import { header, nav, playPage, bonusPage, soundIcon, rollControls, questLine, r
 import { listPage, listItems, visibleItems, bulkEligible, ordinary, multiFooter, pagination } from './inventory.js';
 import { PAGE_SIZE, filtered, query } from './catalog.js';
 import { treePage } from './tree-ui.js';
-import { connect, commit, refresh, pendingPrize, seenPrize, memoryOnly, subscribe, prefs, update, switchPlayer, sync, gameNow, loadCatalog, markNewsRead } from './local.js';
+import { wordLookup } from './journal-ui.js';
+import { connect, commit, refresh, pendingPrize, seenPrize, memoryOnly, storageWarning, subscribe, prefs, update, switchPlayer, sync, gameNow, loadCatalog, markNewsRead } from './local.js';
 import { sheetContent, proceeds, examples, themes, wheelPrizes } from './sheets.js';
 import { setupTelegram, backButton, haptic, fullscreen } from './telegram.js';
 import { createWheel } from './wheel.js';
@@ -21,11 +22,13 @@ let view,page='roll',wheel=null,selection=null,modals=[],noticeTimer,autoTimer;
 let writing=false,autoLeft=0,controller=null,needsRefresh=false;
 let demoIndex=-1;
 let treeNode=null, fetching=false, syncAgain=false, connecting=false;
-let catalog=null, catalogTimer, catalogGeneration=0;
+let catalog=null, catalogTimer, catalogGeneration=0, sessionGeneration=0, retryingMarket=false;
 const current=()=>modals.at(-1);
+const liveSheet=()=>['rankings','trades'].includes(current()?.key);
 const newDay=()=>view.orders.day!==Math.floor(gameNow()/86400000);
 const expiredOrders=()=>current()?.key==='orders' && newDay();
 const busy=()=>writing||!!controller||connecting;
+const deferSync=()=>busy()||(sheet.open&&!expiredOrders()&&!liveSheet());
 const match=(i,r)=>i.name===r.name && i.edition===Number(r.edition);
 const findItem=r=>{
   const found=[...(catalog?.items||[]),...view.owned,...view.market,...view.last,...view.history].find(i=>match(i,r));
@@ -102,16 +105,31 @@ function resetCatalog() {
   catalogGeneration++;
   catalog=null;
 }
-function requestCatalog(delay=0,scroll=0) {
+// Любой ответ с профилем может включать изменения чужих лотов.
+// Нельзя использовать смещение старого списка после смены его состава.
+function applyView(next) {
+  const reset=next.online && filters.market.offset>0 && view?.marketRevision!==next.marketRevision;
+  if(reset){
+    filters.market.offset=0;
+    if(page==='market')toast('Лоты изменились. Показана первая страница.');
+  }
+  view=next;
+  return reset && page==='market';
+}
+function requestCatalog(delay=0,scroll=0,force=false) {
   const market=page==='market';
   const f=filters[page];
   if(!view.online||!f||(!market && f.tab!==1))return;
   const source=market?'market':'history';
   const total=market?view.marketTotal:view.rolls;
-  if(!(total>view[source].length))return;
+  if(!(total>view[source].length)){
+    if(market)retryingMarket=false;
+    return;
+  }
   const list=$('#items'),controls=$('.catalog-pages');
   const generation=catalogGeneration;
   const show=data=>{
+    if(market)retryingMarket=false;
     catalog=data;
     f.offset=data.offset;
     list.innerHTML=listItems(view,market,f,null,data);
@@ -119,18 +137,31 @@ function requestCatalog(delay=0,scroll=0) {
     list.scrollTop=scroll;
     controls.innerHTML=pagination(data);
   };
-  if(!f.offset && !filtered(f) && !query(f) && f.sort==='new' && !(market && f.tab)){
-    show({source,items:view[source],total,offset:0});
+  if(!force && !f.offset && !filtered(f) && !query(f) && f.sort==='new' && !(market && f.tab)){
+    show({source,items:view[source],total,offset:0,marketRevision:view.marketRevision});
     return;
   }
   list.setAttribute('aria-busy','true');
   list.replaceChildren();
   controls.textContent='Загружаем ники…';
   const {limit,...params}=f;
+  const expectedMarket=view.marketRevision;
   catalogTimer=setTimeout(async()=>{
     try {
       const data=await loadCatalog({...params,source},view.revision);
-      if(generation===catalogGeneration && list.isConnected)show(data);
+      if(generation!==catalogGeneration || !list.isConnected)return;
+      // Замена одного лота другим меняет границы страниц даже при том же количестве.
+      if(market && data.marketRevision!==expectedMarket){
+        f.offset=0;
+        list.removeAttribute('aria-busy');
+        controls.innerHTML='<button data-action="catalog-retry">Обновить список</button>';
+        // Не создаём бесконечную цепочку запросов при частых сделках.
+        if(retryingMarket)return toast('Лоты снова изменились. Обнови список.');
+        retryingMarket=true;
+        toast('Лоты изменились. Обновляем первую страницу.');
+        return syncView();
+      }
+      show(data);
     }catch(error){
       if(generation!==catalogGeneration || !list.isConnected)return;
       list.removeAttribute('aria-busy');
@@ -177,25 +208,32 @@ function go(next,reset=false) {
   closeSheet();
   demoIndex=-1;
   page=next;
+  retryingMarket=false;
   selection=null;
   if(reset && filters[page])filters[page]=emptyFilter();
-  view=refresh();
+  applyView(refresh());
   render();
   if(view.online && next==='market')syncView();
 }
-function openSheet(key,data={},push=true) {
-  if(push)modals.push({key,data});
+function openSheet(key,data={},push=true,scroll=0) {
+  if(push){
+    if(current())current().scroll=$('.sheet-body',sheet)?.scrollTop||0;
+    modals.push({key,data});
+  }
   const [title,content]=sheetContent(key,data,view,filters[page]);
-  const oldScroll=push?0:$('.sheet-body',sheet)?.scrollTop||0;
   sheet.innerHTML=`<div class="sheet-heading">${modals.length>1?`<button data-action="back" aria-label="Назад">${icon('left')}</button>`:''}
     <h2 id="sheet-title">${esc(title)}</h2><button class="close-x" data-action="close" aria-label="Закрыть">${icon('close',22)}</button></div>
     <div class="sheet-body">${content}<p role="alert" class="inline-error"></p></div>`;
   if(!sheet.open)sheet.showModal();
-  $('.sheet-body',sheet).scrollTop=oldScroll;
+  $('.sheet-body',sheet).scrollTop=scroll;
   backButton(true);
 }
-function redrawSheet() {
-  if(current())openSheet(current().key,current().data,false);
+function redrawSheet(scroll=$('.sheet-body',sheet)?.scrollTop||0) {
+  if(current())openSheet(current().key,current().data,false,scroll);
+}
+function searchWord(value) {
+  current().data.word=value;
+  $('.jr-result',sheet).innerHTML=wordLookup(view,value);
 }
 function closeSheet() {
   if(!sheet.open)return;
@@ -210,7 +248,7 @@ function back() {
   if(sheet.open) {
     if(modals.length<=1)return closeSheet();
     modals.pop();
-    redrawSheet();
+    redrawSheet(current().scroll||0);
   } else if(page!=='roll'||demoIndex>=0)go('roll');
 }
 function inputPrice(target='#price') {
@@ -223,24 +261,29 @@ async function syncView() {
   if(!view)return;
   // Смена суток или возврат в игру могут произойти, пока ответ ещё в пути.
   if(fetching){syncAgain=true;return;}
-  if(busy()||(sheet.open&&!expiredOrders())){needsRefresh=true;return;}
+  if(deferSync()){needsRefresh=true;return;}
   needsRefresh=false;
-  const previous=view;
+  const previous=view, generation=sessionGeneration, target=current();
   fetching=true;
   try {
     const latest=previous.online?await sync():refresh();
-    if(!view||previous.online!==view.online)return;
-    if(busy()||(sheet.open&&!expiredOrders())){needsRefresh=true;return;}
+    if(generation!==sessionGeneration||!view||previous.online!==view.online)return;
+    if(deferSync()){needsRefresh=true;return;}
+    if(liveSheet() && target!==current()){syncAgain=true;return;}
     if(previous.online&&latest.revision<view.revision)return;
     const orders=expiredOrders()?current().data:null;
     if(selection){
       const available=new Map(latest.owned.filter(bulkEligible).map(i=>[i.name,i.edition]));
       selection=new Set(view.owned.filter(i=>selection.has(i.name)&&available.get(i.name)===i.edition).map(i=>i.name));
     }
-    view=latest;
+    const changedMarket=applyView(latest);
     const search=document.activeElement?.id==='search'?$('#search'):null;
     const cursor=search?.selectionStart;
-    render(true);
+    render(!changedMarket);
+    if(liveSheet()){
+      current().data.loading=false;
+      redrawSheet();
+    }
     if(orders){
       // Подтверждение вчерашнего заказа и подложенные карточки уже устарели.
       modals=[];
@@ -250,10 +293,19 @@ async function syncView() {
       $('#search').focus({preventScroll:true});
       $('#search').setSelectionRange(cursor,cursor);
     }
-  }catch(e){if(!busy())report(e);}
+  }catch(e){
+    if(generation!==sessionGeneration||!view||busy()||target!==current())return;
+    if(liveSheet() && current().data.loading){
+      current().data.loading=false;
+      redrawSheet();
+    }
+    report(e);
+  }
   finally{
-    fetching=false;
-    if(syncAgain){syncAgain=false;syncView();}
+    if(generation===sessionGeneration){
+      fetching=false;
+      if(syncAgain){syncAgain=false;syncView();}
+    }
   }
 }
 async function mutate(action,message,event='tap',{stay=false}={}) {
@@ -262,14 +314,14 @@ async function mutate(action,message,event='tap',{stay=false}={}) {
   document.body.classList.toggle('sending',!!view.online);
   try {
     const answer=await commit(action,view.revision);
-    view=answer.view;
+    const changedMarket=applyView(answer.view);
     if(!stay)closeSheet();
     if(action.type==='sell')selection=null;
     if(action.type==='order'&&selection){
       selection.delete(action.name);
       if(!selection.size)selection=null;
     }
-    render(true);
+    render(!changedMarket);
     if(stay){
       for (const {data} of modals) if(data.item)data.item=findItem(data.item);
       redrawSheet();
@@ -334,13 +386,15 @@ async function spinWheel() {
   button.textContent='Крутим…';
   let result;
   try {
-    ({view,result}=await commit({type:'wheel'},view.revision));
+    const answer=await commit({type:'wheel'},view.revision);
+    applyView(answer.view);
+    result=answer.result;
     tick('wheel');
     await wheel.spin(result.index,{reduced:prefs.reduced,fast:prefs.fast,signal});
   } catch(e) { if(!signal.aborted)report(e); }
   finally {
     controller=null; lockUi(false);
-    view=refresh(); render();
+    applyView(refresh()); render();
     if(result){
       if(!signal.aborted){tick('reward');if(prefs.haptic)haptic();}
       announcePrize(result);
@@ -375,7 +429,7 @@ async function spin(sample=-1) {
       $('.top-tools').insertAdjacentHTML('beforeend','<small class="example-label">Пример</small>');
     }else{
       const answer=await commit({type:'roll',count,autoSell:prefs.autoSell},view.revision);
-      view=answer.view;
+      applyView(answer.view);
       items=answer.result.items;
       sold=answer.result.sold;
       hud.innerHTML=header(view);
@@ -439,7 +493,13 @@ async function handleClick(button) {
     case 'roll':return spin();
     case 'mode':case 'auto':case 'profile':case 'odds':case 'balance':case 'luck':case 'rules':
     case 'themes':case 'settings':case 'market-help':case 'wheel-info':case 'examples':
-    case 'journal':case 'tree-info':case 'world':case 'trades':return openSheet(a);
+    case 'journal':case 'tree-info':case 'world':return openSheet(a);
+    case 'open-album':return openSheet('journal',{tab:'album',word:d.name||''});
+    case 'album-topic':return openSheet('album-topic',{category:d.topic});
+    case 'word-lookup':
+      $('#word-search',sheet).value=d.name;
+      searchWord(d.name);
+      return;
     case 'news':
       openSheet('news');
       markNewsRead();
@@ -447,20 +507,19 @@ async function handleClick(button) {
       return;
     case 'orders':return openSheet('orders',{scope});
     case 'free-mode':update({count:1});go('roll');return;
-    case 'rankings':
-      if(view.online&&!sheet.open) {
-        await syncView();
-        if(sheet.open||busy()||!view)return;
-      }
-      return openSheet('rankings');
+    case 'rankings':case 'trades':
+      openSheet(a,{loading:!!view.online});
+      if(view.online)return syncView();
+      return;
     case 'rank-tab':case 'journal-tab':
-      data.tab=d.tab;redrawSheet();$('.sheet-body',sheet).scrollTop=0;return;
+      data.tab=d.tab;redrawSheet(0);return;
     case 'badge':case 'badges':{
+      const badge=a==='badge'?view.journal.badges.find(b=>b.id===d.id):null;
       const result=await mutate(a==='badge'?{type:a,id:d.id}:{type:a},'','reward',{stay:true});
       if(result){
         const status=$('.jr-reward',sheet);
         if(!status)return toast(`Награды · +${money(result.reward)} мон.`);
-        status.textContent=`Получено: +${money(result.reward)} мон.`;
+        status.textContent=`${badge?`«${badge.title}». `:''}Получено: +${money(result.reward)} мон.`;
         status.scrollIntoView({block:'nearest'});
       }
       return;
@@ -519,9 +578,11 @@ async function handleClick(button) {
     }
     case 'tab':selection=null;f.tab=Number(d.index);f.limit=PAGE_SIZE;f.offset=0;render();return;
     case 'more':f.limit+=PAGE_SIZE;renderItems(true);return;
-    case 'catalog-prev':case 'catalog-next':case 'catalog-retry':
+    case 'catalog-prev':case 'catalog-next':case 'catalog-retry':{
+      retryingMarket=false;
       if(a!=='catalog-retry')f.offset=Math.max(0,f.offset+(a==='catalog-next'?PAGE_SIZE:-PAGE_SIZE));
-      resetCatalog();requestCatalog();return;
+      resetCatalog();requestCatalog(0,0,true);return;
+    }
     case 'filters':return openSheet('filters',{market:page==='market',items:page==='market'?view.market:[...view.history,...view.owned]});
     case 'clear-filters':closeSheet();filters[page]={...emptyFilter(),tab:f.tab};render();return;
     case 'apply-filters': {
@@ -534,7 +595,7 @@ async function handleClick(button) {
     }
     case 'detail':case 'sell':case 'lot':return openSheet(a,{item:findItem(d)});
     case 'favorite':return mutate({type:'favorite',name:d.name,edition:Number(d.edition)},'','tap',{stay:true});
-    case 'equip':return mutate({type:'equip',name:d.name,edition:Number(d.edition)},findItem(d).equipped?'Ник снят со слота':'Ник в слоте удачи','equip');
+    case 'equip':return mutate({type:'equip',name:d.name,edition:Number(d.edition)},findItem(d).equipped?'Ник снят со слота':'Ник в слоте удачи','equip',{stay:current()?.key==='sell'});
     case 'best':return mutate({type:'best'},'Выбраны лучшие ники','equip',{stay:true});
     case 'upgrade':return openSheet('upgrade',{upgrade:view.upgrades.find(u=>String(u.id)===d.id)});
     case 'confirm-upgrade':return mutate({type:'upgrade',id:data.upgrade.id},'Улучшение куплено','equip');
@@ -590,7 +651,11 @@ document.addEventListener('click',e=>{
   }
 });
 document.addEventListener('input',e=>{
-  if(e.target.id==='sell-valuable')$('[data-action="confirm-sale"]',sheet).disabled=!e.target.checked;
+  if(e.target.id==='word-search')searchWord(e.target.value);
+  if(e.target.id==='sell-valuable'){
+    current().data.confirmValuable=e.target.checked;
+    $('[data-action="confirm-sale"]',sheet).disabled=!e.target.checked;
+  }
   if(e.target.id==='price')$('.proceeds').innerHTML=inputPrice()?proceeds(inputPrice(),current().data.item.price):'Укажи сумму в монетах';
   if(e.target.id==='search'){Object.assign(filters[page],{query:e.target.value,limit:PAGE_SIZE,offset:0});renderItems();}
 });
@@ -602,6 +667,8 @@ document.addEventListener('visibilitychange',()=>{
 async function enter(device=false) {
   if(connecting)return;
   connecting=true;
+  sessionGeneration++;
+  fetching=syncAgain=retryingMarket=false;
   resetCatalog();
   needsRefresh=false;
   closeSheet();stopAuto();wheel?.destroy();wheel=null;
@@ -616,6 +683,7 @@ async function enter(device=false) {
     const prize=pendingPrize();
     if(prize)announcePrize(prize);
     if(!view.online&&memoryOnly())toast('Хранилище недоступно. Прогресс до закрытия страницы.',true);
+    if(!view.online&&storageWarning())toast(storageWarning(),true);
   }catch(e){
     view=null;
     main.innerHTML=`<section class="login-panel"><img src="assets/mark.webp" alt=""><h2>Не удалось открыть игру</h2><p>${esc(e.message)}</p>

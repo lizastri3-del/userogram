@@ -1,4 +1,5 @@
 import { coins, escape as esc, icon } from './icons.js';
+import { beforeSale } from './journal-ui.js';
 
 const back = '<button class="secondary wide" data-action="back">Назад</button>';
 const close = '<button class="secondary wide" data-action="close">Закрыть</button>';
@@ -55,6 +56,7 @@ export function ordersSheet(v, data = {}) {
     <div class="kv"><span>${esc(title)}</span><b>@${esc(item.name)} · №${item.edition}</b></div>
     <div class="kv"><span>Выкуп</span>${coins(item.price)}</div>
     <div class="kv"><span>Премия</span>${coins(bonus)}</div>
+    ${beforeSale(v,[item])}
     <div class="warning">${icon('shield', 22)}<p>
       ${item.edition === 1 ? '<b>Оригинал исчезнет навсегда.</b>' : ''}
       Выпуск закроется, ник вернётся в генератор. История сохранится. Отменить сдачу нельзя.

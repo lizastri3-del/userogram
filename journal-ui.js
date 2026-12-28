@@ -1,4 +1,22 @@
 import { icon, coins, escape as esc } from './icons.js';
+import { wordInfo, WORD_CATEGORIES } from './words.js';
+import { priceFor } from './engine.js';
+
+// Показываем, какие награды останутся доступны, когда ников станет меньше.
+export function beforeSale(v, items) {
+  if (!v.journal?.ready) return '';
+  const left = v.owned.length - items.length;
+  const originals = v.owned.filter(i => i.edition === 1).length;
+  const after = originals - items.filter(i => i.edition === 1).length;
+  const ready = v.journal.badges.filter(b => b.ready &&
+    ((b.id === 'originals' && originals >= b.goal && after < b.goal) ||
+     (b.id === 'shelf' && v.owned.length >= b.goal && left < b.goal)));
+  if (!ready.length) return '';
+  const names = ready.map(b => `«${esc(b.title)}»`).join(' и ');
+  const sum = ready.reduce((total,b) => total + b.reward, 0);
+  return `<button type="button" class="choice jr-risk" data-action="journal">${icon('medal',20)}
+    <span>В журнале · ${coins(sum,16)}<small>${names}. Награду можно забрать и после продажи.</small></span>${icon('right',16)}</button>`;
+}
 
 function meter(value, goal) {
   const width = 100 * Math.min(value, goal) / goal;
@@ -24,31 +42,99 @@ function achievements({ badges, completed, title, next }) {
   return `<header class="jr-summary">
     <div class="jr-line"><strong>${icon('medal', 20)}${esc(title)}</strong>${completed} из ${badges.length}</div>
     <p>${next ? `До титула «${esc(next.title)}»: ${completed} из ${next.goal} достижений.` : 'Все достижения открыты!'}</p>
-    <p>Находки учитываются даже после сдачи ника. Каждую награду можно получить один раз.</p>
+    <p>После продажи ников достижения сохраняются. Каждую награду можно получить один раз.</p>
     ${ready.length>1?`<button class="primary wide" data-action="badges">Забрать все (${ready.length}) ${coins(total,17)}</button>`:''}
     <div class="jr-reward" role="status"></div>
   </header>
   ${[...badges].sort((a, b) => order(a) - order(b)).map(badgeCard).join('')}`;
 }
 
-function albumView({ words, categories, sets, goal }) {
-  return `<header class="jr-summary">
-    <div class="jr-line"><strong>${icon('cards', 20)}Слов: ${words}</strong>Трио: ${sets}</div>
-    <p>В альбом попадают английские слова из твоих круток. После продажи они остаются здесь. Повторы считаются один раз.</p>
-    <p>Собери по ${goal} разных слова в каждой категории. За первое трио есть награда в достижениях.</p>
-  </header>
-  ${words ? categories.map(({ category, words }) => `<article class="jr-card">
-    <div class="jr-line"><h3>${esc(category)}</h3>${words.length >= goal
-      ? `<span class="jr-done">${icon('check', 16)} Трио собрано</span>` : ''}</div>
-    ${meter(Math.min(words.length, goal), goal)}
-    <ul class="jr-words">${words.map(w => `<li>
-      <b lang="en">@${esc(w.name)}</b><span>${esc(w.label)}</span>
-      ${w.first ? '<small>Первооткрытие</small>' : ''}
-    </li>`).join('')}</ul>
-  </article>`).join('') : `<p class="jr-empty">${icon('sparkle', 26)}Первое найденное слово откроет свою категорию.</p>`}`;
+function wordCard(word, owned) {
+  const {name, label, first, tier} = word;
+  const info = wordInfo(name);
+  return `<li data-tier="${esc(tier)}">
+    <b lang="en">@${esc(name)}</b>
+    <span>${esc(label)}${info ? ` · +${coins(info.bonus,13)}` : ''}</span>
+    ${first ? '<small>Первооткрытие</small>' : ''}
+    ${owned.has(name) ? '<small class="jr-mine">В коллекции</small>' : ''}
+  </li>`;
 }
 
-export function journalSheet(v, tab = 'badges') {
+function topicLink(category, count, goal) {
+  const done = count >= goal;
+  return `<button type="button" class="jr-topic${done?' complete':''}" data-action="album-topic" data-topic="${esc(category)}">
+    <span>${esc(category)}</span>${done ? `<small>${icon('check',15)} Трио</small>` : `<small>${count} / ${goal}</small>`}
+    ${icon('right',16)}</button>`;
+}
+
+export function wordLookup(v, input) {
+  const text = input.trim();
+  if (!text) return '';
+  if (!/^@?[a-zA-Z]{1,8}$/.test(text)) return '<p>Введи английское слово из 3–8 букв, можно с @.</p>';
+  const name = text.replace(/^@/,'').toLowerCase();
+  const info = wordInfo(name);
+  if (!info) {
+    const similar = WORD_CATEGORIES.flatMap(group => group.words.filter(w => w.startsWith(name)))
+      .sort((a,b) => a.length - b.length).slice(0,5);
+    if (!similar.length) return '<p>Такого слова пока нет в словаре игры.</p>';
+    return `<p>Похожие слова</p><div class="jr-suggestions">${similar.map(w =>
+      `<button type="button" data-action="word-lookup" data-name="${esc(w)}">@${esc(w)}</button>`).join('')}</div>`;
+  }
+  const group = v.journal.album.categories.find(g => g.category === info.category);
+  const found = group?.words.find(w => w.name === name);
+  const mine = v.owned?.some(i => i.name === name);
+  return `<article class="jr-card jr-match" data-tier="${info.tier}">
+    <div class="jr-line"><b lang="en">@${esc(name)}</b><span>Выкуп ${coins(priceFor(name),16)}</span></div>
+    <p>${esc(info.label)} слово · Надбавка +${coins(info.bonus,14)}</p>
+    <p>${found ? found.first ? 'Твоё первооткрытие' : 'Есть в альбоме' : 'В крутках не найдено'}${mine ? ' · В коллекции' : ''}</p>
+    ${topicLink(info.category,group?.words.length??0,v.journal.album.goal)}
+  </article>`;
+}
+
+export function albumTopic(v, category) {
+  const group = WORD_CATEGORIES.find(g => g.category === category);
+  if (!group) throw Error('Категория не найдена.');
+  const { categories, goal } = v.journal.album;
+  const words = categories.find(g => g.category === category)?.words ?? [];
+  const found = new Set(words.map(w => w.name));
+  const owned = new Set(v.owned.map(i => i.name));
+  const missing = group.words.filter(name => !found.has(name));
+  return [category, `<section class="jr">
+    <header class="jr-summary">
+      <div class="jr-line"><strong>Открыто ${words.length} из ${group.words.length}</strong>${words.length>=goal?'Трио собрано':'До трио: '+(goal-words.length)}</div>
+      ${meter(Math.min(words.length,goal),goal)}
+      <p>У слов указана надбавка к выкупу. В альбом засчитываются только твои крутки.</p>
+    </header>
+    ${words.length ? `<h3>Твои находки</h3><ul class="jr-words">${words.map(w=>wordCard(w,owned)).join('')}</ul>` : ''}
+    ${missing.length ? `<h3>Осталось найти · ${missing.length}</h3>
+      <ul class="jr-words jr-missing">${missing.map(name=>wordCard({name,...wordInfo(name)},owned)).join('')}</ul>` : ''}
+  </section>`];
+}
+
+function albumView(v, input) {
+  const { words, categories, sets, goal } = v.journal.album;
+  const owned = new Set(v.owned?.map(i => i.name));
+  const opened = new Set(categories.map(g=>g.category));
+  const unopened = WORD_CATEGORIES.filter(g=>!opened.has(g.category));
+  const remaining = g => g.words.length >= goal ? Infinity : goal - g.words.length;
+  const sorted = [...categories].sort((a,b)=>remaining(a)-remaining(b) || b.words.length-a.words.length);
+  return `<header class="jr-summary">
+    <div class="jr-line"><strong>${icon('cards', 20)}Слов: ${words}</strong>Трио: ${sets}</div>
+    <p>Открыто категорий: ${categories.length} из ${WORD_CATEGORIES.length}. Найди ${goal} разных слова одной темы. За первое трио есть награда.</p>
+    <p>В альбом попадают слова из твоих круток. После продажи они остаются здесь.</p>
+  </header>
+  <div class="search">${icon('search',18)}<input type="search" autocapitalize="off" autocomplete="off" spellcheck="false"
+    id="word-search" maxlength="12" value="${esc(input)}" placeholder="Проверить слово · @fox" aria-label="Поиск по словарю"></div>
+  <div class="jr-result" role="status">${wordLookup(v,input)}</div>
+  ${words ? sorted.map(({ category, words }) => `<article class="jr-card">
+    ${topicLink(category,words.length,goal)}
+    <ul class="jr-words">${words.slice(-goal).map(w=>wordCard(w,owned)).join('')}</ul>
+    ${words.length>goal ? `<p>Всего найдено: ${words.length}</p>` : ''}
+  </article>`).join('') : `<p class="jr-empty">${icon('sparkle', 21)}Первое найденное слово откроет свою категорию.</p>`}
+  ${unopened.length?`<h3>Ещё не открыты · ${unopened.length}</h3><div class="jr-unopened">${unopened.map(g=>topicLink(g.category,0,goal)).join('')}</div>`:''}`;
+}
+
+export function journalSheet(v, tab = 'badges', input = '') {
   const { journal } = v;
   const album = tab === 'album';
   return ['Мой журнал', `<section class="jr">
@@ -56,6 +142,6 @@ export function journalSheet(v, tab = 'badges') {
       <button type="button" data-action="journal-tab" data-tab="badges" aria-pressed="${!album}">Достижения${journal.ready ? ` · ${journal.ready}` : ''}</button>
       <button type="button" data-action="journal-tab" data-tab="album" aria-pressed="${album}">Альбом слов</button>
     </div>
-    ${album ? albumView(journal.album) : achievements(journal)}
+    ${album ? albumView(v,input) : achievements(journal)}
   </section>`];
 }

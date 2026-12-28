@@ -240,6 +240,10 @@ for (const [category, ...tiers] of themes) {
 for (const words of byLength.values()) Object.freeze(words.sort());
 
 export const WORD_COUNT = index.size;
+export const WORD_CATEGORIES = Object.freeze(themes.map(([category,...tiers]) => Object.freeze({
+  category,
+  words: Object.freeze(tiers.reverse().flatMap(text => (text.match(/\S+/g) ?? []).sort())),
+})));
 
 export function wordsFor(length) {
   return byLength.get(length) ?? empty;

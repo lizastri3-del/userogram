@@ -39,7 +39,8 @@ function row(item,market,selected) {
       <small>${meta?meta+'<em>·</em>':''}${lengthText(item.name.length)}${item.equipped&&item.mine?'':'<em>·</em>+'+luck(item.luck)}</small>
       ${word?`<span class="word-value" data-tier="${esc(word.tier)}">${esc(word.label)} · ${esc(word.category)}</span>`:''}
     </span>
-    <span class="list-price">${word?`<small>${market?'Лот':'Оценка'}</small>`:''}${coins(market?item.ask:item.price,16)}
+    <span class="list-price">${item.closed ? (item.paidToMe ? `<small>Получено</small>${coins(item.price,16)}` : '') :
+      `${word?`<small>${market?'Лот':'Оценка'}</small>`:''}${coins(market?item.ask:item.price,16)}`}
       ${word&&market?`<small>Оценка ${coins(item.price,13)}</small>`:''}</span>
     ${selected?indicator:icon('right',16)}
   </button>`;

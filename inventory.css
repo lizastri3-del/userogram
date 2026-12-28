@@ -3,6 +3,7 @@
   container: inventory / size;
 }
 .inventory .page-top {gap: 6px}
+.inventory [data-action="orders"] .dot {right: 0}
 .inventory h1 {margin-right: auto; font-size: 25px}
 .inventory .quiet {padding-inline: 11px}
 .inventory [data-action="sell-all"] {color: var(--accent)}
@@ -71,12 +72,13 @@
   .inventory .multi-footer {grid-template-columns: 1fr auto auto}
   .inventory .selection-tools {grid-column: auto}
 }
-@container inventory (width < 380px) {
+@container inventory (width < 380px) or (height < 260px) {
   .inventory h1 {font-size: 20px}
   .inventory .quiet {padding-inline: 8px; font-size: 12px}
   .inventory .item-row {padding: 9px 8px 9px 12px; gap: 6px}
   .inventory .item-title {gap: 3px}
   .inventory .item-main small,.inventory .list-price small {font-size: 11px}
+  .inventory .item-main small {white-space: normal}
   .inventory .selection-tools {gap: 4px}
   .inventory .selection-tools button,.inventory .selection-total {font-size: 12px}
   .inventory [data-action="bulk-sale"] {padding-inline: 9px; font-size: 13px}
@@ -95,4 +97,18 @@
 }
 @container screen (height < 600px) {
   .inventory {gap: 5px}
+}
+/* На низком экране оставляем списку собственную прокрутку под вкладками. */
+@container screen (height < 370px) and (width >= 520px) {
+  .inventory {
+    display: grid;
+    grid-template-columns: minmax(260px, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    align-items: start;
+  }
+  .inventory .segments {grid-area: 1 / 2}
+  .inventory .quiet {padding-inline: 5px; gap: 4px}
+  .inventory .list {grid-area: 2 / 2 / 4; align-self: stretch}
+  .inventory .multi-footer {grid-template-columns: minmax(0,1fr) auto}
+  .inventory .selection-tools {grid-column: 1/-1}
 }

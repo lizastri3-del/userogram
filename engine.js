@@ -3,7 +3,7 @@
 import { wordInfo, wordsFor, WORD_COUNT } from './words.js';
 import { addDust, applyTree, treeView } from './tree.js';
 import { rankings } from './rankings.js';
-import { journalView, claimBadge, claimReadyBadges } from './journal.js';
+import { journalView, claimBadge, claimReadyBadges, rememberCollection } from './journal.js';
 import { ordersView, validateOrder } from './orders.js';
 import { PAGE_SIZE, filterItems } from './catalog.js';
 
@@ -304,6 +304,7 @@ function itemFor(state, id, name, edition = state.names[name].issues.length) {
   return {
     name, edition, finder: publicLabel(state, record.finder), owner: publicLabel(state, item.owner),
     closed: item.owner === null,
+    paidToMe: item.owner === null && Object.hasOwn(item, 'paidTo') && item.paidTo === id,
     foundAt: record.issues[0].issuedAt, issuedAt: item.issuedAt,
     price: item.owner === null ? (item.paid ?? PRICES[name.length-1]) : priceFor(name),
     probability: item.probability, word: wordInfo(name),
@@ -437,6 +438,12 @@ function spinWheel(p, now, random) {
   return result;
 }
 
+function marketRevision(state, active) {
+  // Каждое размещение учитываем один раз, каждый закрытый лот — ещё раз.
+  const created = state.nextListing - 1;
+  return created + (created - active);
+}
+
 export function getCatalog(state,id,f) {
   const p=playerFor(state,id);
   const market=f.source==='market';
@@ -455,7 +462,9 @@ export function getCatalog(state,id,f) {
   const matches=filterItems(rows,market,f);
   const offset=Math.min(f.offset,Math.floor(Math.max(0,matches.length-1)/PAGE_SIZE)*PAGE_SIZE);
   const items=matches.slice(offset,offset+PAGE_SIZE).map(r=>itemFor(state,id,r.name,r.edition));
-  return {source:f.source,offset,items,total:matches.length};
+  const catalog={source:f.source,offset,items,total:matches.length};
+  if (market) catalog.marketRevision=marketRevision(state,list.length);
+  return catalog;
 }
 
 export function getView(state, id, now = Date.now(), {historyLimit=Infinity,marketLimit=Infinity,rankingIndex}={}) {
@@ -476,6 +485,7 @@ export function getView(state, id, now = Date.now(), {historyLimit=Infinity,mark
     owned,
     history: p.history.slice(Math.max(0,p.history.length-historyLimit)).reverse().map(fromRef),
     marketTotal:lots.length,
+    marketRevision:marketRevision(state,lots.length),
     market: lots.slice(Math.max(0,lots.length-marketLimit)).reverse().map(lot => itemFor(state, id, lot.name)),
     trades: (p.trades||[]).map(({withId,...trade})=>({...trade,partner:publicLabel(state,withId)})),
     last: p.history.slice(p.history.length - p.lastCount).map(fromRef),
@@ -497,6 +507,7 @@ function closeIssue(state, p, name, premium=0) {
   if (name.length <= 3) pool.used.splice(pool.used.indexOf(value), 1);
   else pool.returned.push(value);
   const item = current(state, name);
+  item.paidTo = item.owner;
   item.owner = null;
   item.equipped = false;
   item.favorite = false;
@@ -546,7 +557,7 @@ function sell(state, id, { items, confirmOriginal = false, bulk = false, confirm
   let total = 0;
   // Полностью проверяем состав до закрытия любого из выпусков.
   for (const ref of items) {
-    const name = many ? transferable(state, id, ref) : ownedName(state, id, ref);
+    const name = transferable(state, id, ref);
     check(!names.has(name), 'Один ник указан несколько раз.');
     check(!many || (name.length >= 6 && !wordInfo(name)) || confirmValuable,
       'Подтверди сдачу коротких ников и английских слов.');
@@ -555,6 +566,7 @@ function sell(state, id, { items, confirmOriginal = false, bulk = false, confirm
     total += priceFor(name);
   }
   checkCredit(p, total);
+  rememberCollection(state,p);
   for (const name of names) closeIssue(state, p, name);
   return { sold: total };
 }
@@ -564,6 +576,7 @@ function deliver(state,id,action,now) {
   const p=state.players[id];
   const bonus=validateOrder(p,itemFor(state,id,name),action,now);
   checkCredit(p,priceFor(name)+bonus);
+  rememberCollection(state,p);
   const sold=closeIssue(state,p,name,bonus);
   p.orders={...p.orders,[action.id]:action.day};
   return {sold,bonus};
@@ -594,6 +607,7 @@ function trade(state, id, { type, listingId, ask }, now) {
     checkSpace(buyer, 1);
     const proceeds = ask - Math.floor(ask / 20);
     checkCredit(seller, proceeds);
+    rememberCollection(state,seller);
     const deal={name:lot.name,edition:state.names[lot.name].issues.length,at:now,ask,fee:ask-proceeds};
     buyer.trades=[{...deal,withId:item.owner,delta:-ask},...(buyer.trades||[])].slice(0,50);
     seller.trades=[{...deal,withId:id,delta:proceeds},...(seller.trades||[])].slice(0,50);

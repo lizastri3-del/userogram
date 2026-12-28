@@ -1,7 +1,8 @@
 const SET_SIZE = 3;
+const ORIGINALS = 10, SHELF = 20;
 const TITLES = [
   [0, 'Новичок'], [3, 'Искатель'], [6, 'Следопыт'],
-  [9, 'Коллекционер'], [12, 'Хранитель имён'], [15, 'Легенда Юзерограмма'],
+  [9, 'Коллекционер'], [12, 'Хранитель имён'], [15, 'Легенда Юзерограма'],
 ];
 
 function playerFor(state, id) {
@@ -49,10 +50,21 @@ function findings(state, p, wordInfo) {
   };
 }
 
+const originalCount = (state,p) => p.owned.filter(name => state.names[name]?.issues.length === 1).length;
+
+// Сохраняем достигнутые пороги до уменьшения коллекции, в том числе
+// при покупке лота другим игроком. Чтение старого мира остаётся чистым.
+export function rememberCollection(state,p) {
+  if (p.owned.length >= SHELF) p.shelfReached = true;
+  if (!p.originalsReached && p.owned.length >= ORIGINALS && originalCount(state,p) >= ORIGINALS) {
+    p.originalsReached = true;
+  }
+}
+
 export function journalView(state, id, wordInfo) {
   const p = playerFor(state, id);
   const { discoveries, repeats, lengths, traits, album } = findings(state, p, wordInfo);
-  const originals = p.owned.filter(name => state.names[name]?.issues.length === 1).length;
+  const originals = p.originalsReached ? ORIGINALS : originalCount(state,p);
   const stage = count(p.tree?.stage ?? 1);
   const rolls = p.history.length;
   const largest = album.categories.reduce((max, group) => Math.max(max, group.words.length), 0);
@@ -70,8 +82,8 @@ export function journalView(state, id, wordInfo) {
   badge('echo', 'Эхо', 'Найди 5 ников с одинаковыми знаками подряд.', repeats, 5, 125);
   badge('traits', 'Особые приметы', 'Найди 3 разных признака: повтор, слово, палиндром или последовательность.', traits, 3, 150);
   badge('lengths', 'Размерный ряд', 'Найди ники 5 разных длин.', lengths, 5, 150);
-  badge('originals', 'Первый тираж', 'Держи в коллекции 10 оригиналов одновременно до получения награды.', originals, 10, 150);
-  badge('shelf', 'Полная полка', 'Держи в коллекции 20 ников одновременно до получения награды.', p.owned.length, 20, 125);
+  badge('originals', 'Первый тираж', `Собери ${ORIGINALS} оригиналов одновременно.`, originals, ORIGINALS, 150);
+  badge('shelf', 'Полная полка', `Собери ${SHELF} ников одновременно.`, p.shelfReached ? SHELF : p.owned.length, SHELF, 125);
   badge('wheel', 'Три оборота', 'Покрути колесо в 3 разных дня. Можно с перерывами.', p.prizes.length, 3, 100);
   badge('stage', 'Новая ветвь', 'Перейди на второй этап дерева навыков.', stage, 2, 200);
   badge('word', 'Первое слово', 'Открой английское слово при крутке.', album.words, 1, 100);

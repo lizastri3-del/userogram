@@ -7,16 +7,34 @@ const ROOT = 'userogram:playtest:1:';
 const KEY = ROOT + 'world';
 export const profiles = { me: 'Космонавт', friend: 'Спутник' };
 const fallback = new Map();
+const FULL = 'Нет места для сохранения. Освободи память устройства и повтори действие.';
 let volatile = false;
+let worldWriteFailed = false;
 try {
   localStorage.setItem(ROOT+'probe','1');
   localStorage.removeItem(ROOT+'probe');
-} catch { volatile = true; }
-const load = k => volatile ? fallback.get(k) : localStorage.getItem(k);
+} catch {
+  // При исчерпанной квоте старый мир и настройки могут оставаться доступными.
+  try { volatile = localStorage.getItem(KEY) === null; }
+  catch { volatile = true; }
+  if (!volatile) worldWriteFailed = true;
+}
+function load(k) {
+  if (!volatile) return localStorage.getItem(k);
+  if (k===KEY || fallback.has(k)) return fallback.get(k);
+  // Временный мир может использовать ранее сохранённые настройки.
+  try { return localStorage.getItem(k); } catch { return undefined; }
+}
 function save(k, value) {
   if (volatile) { fallback.set(k,value); return; }
-  try { localStorage.setItem(k,value); }
-  catch { throw new Error('Нет места для сохранения. Освободи память устройства.'); }
+  try {
+    localStorage.setItem(k,value);
+    if (k === KEY) worldWriteFailed = false;
+  } catch {
+    // Успешная запись небольшой настройки не гарантирует места для мира.
+    if (k === KEY) worldWriteFailed = true;
+    throw new Error(FULL);
+  }
 }
 const exclusive = fn => navigator.locks?.request ? navigator.locks.request(KEY, fn) : Promise.resolve().then(fn);
 let player = 'me';
@@ -29,6 +47,7 @@ export const serverConfigured=()=>Boolean(apiAddress());
 try { if (sessionStorage.getItem(ROOT+'player')==='friend') player='friend'; } catch {}
 export const currentPlayer = () => player;
 export const memoryOnly = () => volatile;
+export const storageWarning = () => worldWriteFailed ? FULL : '';
 export const switchPlayer = () => {
   if (session) return;
   player=player==='me'?'friend':'me';
@@ -69,11 +88,12 @@ export function update(patch) {
 }
 function read() {
   const raw=load(KEY);
-  if(raw) {
-    try { return JSON.parse(raw); }
-    catch { throw new Error('Сохранение повреждено. Оно осталось на устройстве.'); }
-  }
-  return null;
+  if(raw == null) return null;
+  try {
+    const data=JSON.parse(raw);
+    if(data?.state) return data;
+  } catch {}
+  throw new Error('Сохранение повреждено. Оно осталось на устройстве.');
 }
 export async function connect(device=deviceMode) {
   deviceMode=device;
@@ -92,7 +112,15 @@ export async function connect(device=deviceMode) {
       const state=createGame({demo:true});
       for (const [id,label] of Object.entries(profiles)) ensurePlayer(state,id,label);
       data={state,revision:0,prizes:{}};
-      save(KEY,JSON.stringify(data));
+      const value=JSON.stringify(data);
+      try { save(KEY,value); }
+      catch (error) {
+        // Проба могла поместиться, а первый мир — нет. Проверяем ещё раз под блокировкой.
+        if (load(KEY) !== null) throw error;
+        volatile=true;
+        worldWriteFailed=false;
+        fallback.set(KEY,value);
+      }
     }
     revision=data.revision;
     return getView(data.state,player);

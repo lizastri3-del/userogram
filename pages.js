@@ -74,13 +74,17 @@ function singleResult(item,v) {
     <div class="result-actions">${holding?`
       <button data-action="equip" ${itemAttrs(item)} aria-label="${item.equipped?'Снять':'В слот'}, удача ×${luck(v.luck)} → ×${luck(next)}">${item.equipped?icon('check',18):art('clover',17)}${item.equipped?'Снять':'В слот'} <small class="${next<v.luck?'decrease':''}">→ ×${luck(next)}</small></button>
       <button data-action="sell" ${itemAttrs(item)}>${icon('tag',17)}Продать ${coins(item.price,15)}</button>`:
-      `<button class="wide" data-action="detail" ${itemAttrs(item)}>${icon(item.listed?'market':'check',17)}${item.listed?'На рынке · '+money(item.ask):item.closed?'Сдано игре · +'+money(item.price):'Продано игроку'} ${icon('right',16)}</button>`}
+      `<button class="wide" data-action="detail" ${itemAttrs(item)}>${icon(item.listed?'market':'check',17)}${item.listed?'На рынке · '+money(item.ask):item.closed?cashoutLabel(item):'Продано игроку'} ${icon('right',16)}</button>`}
     </div>
   </section>`;
 }
+function cashoutLabel(item, compact=false) {
+  if(item.paidToMe !== true)return 'Выпуск закрыт';
+  return compact?'Сдано':'Сдано игре · +'+money(item.price);
+}
 function multiResult(items) {
   return `<div class="series-results">${items.map(item => `<button style="--rarity:${rarity(item).color}" data-action="detail" ${itemAttrs(item)}>
-    ${handle(item)}${item.word?icon('sparkle',15):''}${item.edition===1&&!item.closed?icon('medal',16):''}<small>${item.listed?'На рынке':item.mine?coins(item.price,16):item.closed?'Сдано':'Продано'}</small>${icon('right',16)}
+    ${handle(item)}${item.word?icon('sparkle',15):''}${item.edition===1&&!item.closed?icon('medal',16):''}<small>${item.listed?'На рынке':item.mine?coins(item.price,16):item.closed?cashoutLabel(item,true):'Продано'}</small>${icon('right',16)}
   </button>`).join('')}</div>`;
 }
 export const reveal = (v,items=v.last) => items?.length>1 ? multiResult(items) : items?.length?singleResult(items[0],v):initial();
