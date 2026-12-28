@@ -2,7 +2,7 @@ const SKILLS = [
   ['luck', 'Удача', 'К базовой удаче: +2 / +4 п. п.', 2],
   ['cap', 'Предел удачи', 'К пределу удачи: +2 / +4 п. п.', 2],
   ['quests', 'Задания', 'К наградам за задания: +5% / +10%.', 5],
-  ['wheel', 'Колесо', 'К монетам с колеса: +10% / +20%.', 10],
+  ['wheel', 'Колесо', 'К выигрышу в ₽ с колеса: +10% / +20%.', 10],
   ['words', 'Слова', 'К шансу слова для имён длиной 5–8 знаков: +1 / +2 п. п.', 1],
   ['freeMinutes', 'Бесплатная крутка', 'Время ожидания: −2 / −4 минуты.', 2],
 ];
@@ -61,7 +61,7 @@ export function applyTree(p, action) {
   if (action.type === 'ascend') {
     check(ready, 'Сначала улучши все навыки до максимума.');
     check(Number.isSafeInteger(stage + 1), 'Достигнут последний этап.');
-    check(Number.isSafeInteger(p.coins + reward), 'Достигнут лимит монет.');
+    check(Number.isSafeInteger(p.coins + reward), 'Достигнут лимит игровых ₽.');
     p.tree = { ...p.tree, stage: stage + 1, levels: {} };
     p.coins += reward;
     return { stage: stage + 1, reward };

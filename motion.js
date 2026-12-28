@@ -9,6 +9,9 @@ const scenes = [
 ];
 const single = { duration: 3420, wait: [1] };
 const pair = { duration: 4410, wait: [1, 2], span: 2, first: 1930 };
+// Спокойный режим показывает неподвижные точки и открывает буквы по порядку.
+// Длительность как у барабанов; покупка ускорения по-прежнему действует.
+const calm = { duration: 2570 };
 const burstDuration = 610;
 const waveDuration = 720;
 const tones = ['#7ecaff', '#92aaff', '#b69bff', '#bd95ed', '#8ca7ff',
@@ -80,6 +83,9 @@ function chance(p, progress) {
 }
 
 function schedule(length, scene) {
+  if(scene===calm)return Array.from({length},(_,i)=>({
+    enter:0,lock:2040*(i+1)/length,slow:0,final:i===length-1,last:i===length-1,
+  }));
   const ready = 250 + 175 * length;
   const reveal = scene.duration - 880;
   // Переносим места задержек на имена другой длины, сохраняя порядок раскрытия.
@@ -312,7 +318,7 @@ export async function playRoll(stage, items, { variant, fast, reduced, tick, sig
   const doc = stage.ownerDocument;
   const win = doc.defaultView;
   const quiet = reduced ?? win.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  const scene = scenes[variant] || (items.length === 1 && [null, single, pair][items[0].name.length])
+  const scene = scenes[variant] || (quiet && calm) || (items.length === 1 && [null, single, pair][items[0].name.length])
     || scenes[Math.floor(Math.random() * scenes.length)];
   const host = doc.createElement('div');
   host.className = `ug-roll${quiet ? ' ug-roll-quiet' : ''}`;
@@ -323,7 +329,7 @@ export async function playRoll(stage, items, { variant, fast, reduced, tick, sig
 
   // Все строки и эффекты используют одни часы. После пропуска кадров сразу
   // показываем актуальную фазу, без очереди запоздалых щелчков.
-  const delay = 115;
+  const delay = scene===calm ? 0 : 115;
   const until = scene.duration + delay * (rows.length - 1);
   const start = win.performance.now();
   let previous = start;
@@ -347,7 +353,7 @@ export async function playRoll(stage, items, { variant, fast, reduced, tick, sig
         previous = now;
         const sounds = rows.map((draw, i) => draw(time - i * delay, slowFrames >= 4));
         const sound = ['reveal', 'lock', 'tick'].find(s => sounds.includes(s));
-        if (sound) tick?.(sound);
+        if (sound && (!quiet || sound==='reveal')) tick?.(sound);
         if (signal?.aborted) return;
         if (time < until) {
           frame = win.requestAnimationFrame(paint);

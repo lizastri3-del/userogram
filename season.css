@@ -1,0 +1,106 @@
+.season-page,.season-pass{font-size:14px;line-height:1.45;color:var(--text);font-variant-numeric:tabular-nums}
+.season-page{padding:0 2px 12px}
+.season-line,.season-line>span,.season-done,.season-tabs,.season-top,.season-top summary,.season-tracks b,.season-jump{display:flex;align-items:center}
+.season-line{justify-content:space-between;gap:6px}
+.season-line>span{gap:5px}
+.season-heading{margin-bottom:14px}
+.season-hero,.season-top details{border:1px solid var(--line);background:var(--ug-sky)}
+.season-hero{padding:16px 18px 18px;border-radius:24px}
+.season-hero>.season-line:first-child{color:var(--light);font-size:13px}
+.season-hero>.season-line:first-child b{color:var(--blue)}
+.season-feature{display:flex;align-items:center;justify-content:space-between;min-height:110px;margin-bottom:5px;color:var(--light)}
+.season-feature .ug-art{width:39%;height:auto;max-width:155px}
+.season-feature h2{color:var(--gold);font-size:clamp(18px,5.4vw,27px);margin-bottom:6px}
+.season-hero>.season-line:nth-child(3)>span{color:var(--muted)}
+.season-meter{overflow:hidden;height:5px;border-radius:8px;margin-top:8px;background:var(--sub)}
+.season-meter i{display:block;height:100%;border-radius:inherit;background:var(--accent)}
+.season-open{position:relative;width:100%;margin-top:16px}
+.season-calendar,.season-task{border:1px solid var(--line);border-radius:20px;background:var(--panel);color:var(--muted)}
+.season-calendar{margin:12px 0;padding:16px 16px 6px;font-weight:600}
+.season-calendar strong{display:block;color:var(--text);font-size:22px;margin:2px 0 3px}
+.season-done{gap:4px;color:var(--accent);font-weight:800}
+.season-calendar summary,.season-top summary{list-style:none;cursor:pointer}
+.season-calendar summary::-webkit-details-marker,.season-top summary::-webkit-details-marker{display:none}
+.season-calendar summary{margin-top:10px;min-height:44px;color:var(--light)}
+.season-calendar details[open] .ic-down,.season-top details[open] .ic-down{transform:rotate(180deg)}
+.season-calendar details div{border-top:1px solid var(--line);padding:7px 0;font-size:13px}
+.season-calendar details div span:last-child{justify-content:end;width:40%;text-align:right}
+.season-next{color:var(--accent)}
+.season-calendar p,.season-top p{font-size:13px;line-height:1.55;margin:10px 0}
+.season-tabs{background:var(--sub);padding:3px;border-radius:16px}
+.season-tabs button{position:relative;color:var(--muted);font-size:clamp(11px,3.3vw,15px);flex:auto;border-radius:13px}
+.season-tabs button[aria-pressed=true]{color:var(--accent);background:var(--card)}
+.season-dot{position:absolute;top:5px;right:6%;height:7px;width:7px;border-radius:50%;background:var(--red)}
+.season-hint{margin:12px 4px;color:var(--muted);font-size:13px}
+.season-task{display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;padding:14px;margin-top:9px}
+.season-task h3{margin-bottom:4px;color:var(--text)}
+.season-task .season-meter{margin-top:12px}
+.season-symbol{display:grid;place-items:center;height:40px;border-radius:14px;color:var(--accent);background:var(--card);font-size:20px;font-weight:800}
+.season-rolls,.season-originals{color:var(--blue)}
+.season-task .season-line{grid-column:1/-1;min-height:44px}
+.season-task .primary{min-width:100px}
+.season-task b{color:var(--gold)}
+.season-task b+small{display:block;color:var(--accent);margin-top:4px}
+.season-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:16px}
+.season-links button{justify-content:start;padding:9px 12px;background:var(--panel);border-radius:14px;color:var(--light);font-size:13px;text-align:left}
+.season-links .ic{color:var(--accent)}
+
+/* Preserve the shared dialog bounds. Only rewards scroll between the controls. */
+#sheet:has(.season-pass){height:min(880px,var(--app-height))}
+#sheet:has(.season-pass) .sheet-heading{display:none}
+#sheet .sheet-body:has(.season-pass){padding:14px;overflow:hidden;flex:1}
+.season-pass{display:flex;flex-direction:column;min-height:0;flex:1;--rail:45px;--rail-color:var(--line)}
+.season-top{gap:7px;align-items:start;max-height:46%;overflow-y:auto;flex:none}
+.season-top details{flex:1;min-width:0;border-radius:18px}
+.season-top summary{gap:9px;padding:9px 12px;min-height:76px;color:var(--blue);border-radius:17px;outline-offset:-2px}
+.season-top summary>div{flex:1;min-width:0}
+.season-top summary strong{font-size:17px;letter-spacing:-.03em;color:var(--gold)}
+.season-top summary .season-line{font-size:12px;margin:4px 0;color:var(--light)}
+.season-top .season-meter{margin-top:4px}
+.season-top p{padding:0 14px;color:var(--light);margin:4px 0 14px}
+.season-top button{position:sticky;top:0;width:44px;background:var(--card);color:var(--light);border-radius:50%}
+.season-tracks,.season-row{display:grid;grid-template-columns:minmax(0,1fr) var(--rail) minmax(0,1fr)}
+.season-tracks{margin:10px 0 5px}
+.season-tracks b{height:36px;border-radius:13px;background:var(--sub);color:var(--accent);justify-content:center;gap:7px}
+.season-tracks b+b{grid-column:3;color:var(--gold)}
+.pass-list{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;outline-offset:-2px}
+.season-row{padding:5px 0}
+.season-pass .season-prize{position:relative;min-width:0;min-height:100px;border-radius:18px;flex-direction:column;gap:6px;padding:12px 4px;color:var(--text);font-size:14px;border:1px solid var(--line);background:var(--card);opacity:1;overflow-wrap:anywhere;outline-offset:-3px}
+.season-pass .season-vip{color:var(--gold);background:color-mix(in srgb,var(--gold) 6%,var(--card))}
+.season-prize>span{position:absolute;top:6px;right:6px;color:var(--accent);display:grid;place-items:center}
+.season-vip>span,.season-prize strong{color:var(--gold)}
+.season-prize small{line-height:1.35;white-space:normal}
+.season-pass .season-used>*{opacity:.68}
+.season-used>span,.season-ready>span{width:21px;height:21px;border-radius:50%;background:var(--sub)}
+.season-pass .season-ready{border-color:var(--accent)}
+.season-pass .season-ready.season-vip{border-color:var(--gold)}
+.season-level{position:relative;display:grid;place-items:center;margin:-5px 0;background:linear-gradient(var(--rail-color),var(--rail-color)) center / 2px 100% no-repeat}
+.season-level b{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--sub);color:var(--light);border:1px solid var(--line);font:700 14px 'JetBrains Mono',monospace}
+.season-past,.season-current{--rail-color:var(--accent)}
+.season-current .season-level{background:linear-gradient(var(--rail-color) 50%,var(--line) 50%) center / 2px 100% no-repeat}
+.season-past .season-level b,.season-row:last-child .season-level b{border-color:var(--accent);color:var(--accent)}
+.season-current .season-level b,.season-current:last-child .season-level b{width:36px;height:36px;background:var(--accent);color:var(--back)}
+.season-level img{position:absolute;bottom:calc(50% + 13px)}
+.season-jump{gap:8px;padding-top:10px}
+.season-jump button{flex:1;min-height:44px;padding:6px;font-size:13px}
+@media(max-width:405px){
+  #sheet .sheet-body:has(.season-pass){padding:10px}
+  .season-pass{--rail:38px}
+  .season-pass .season-prize{font-size:12px}
+  .season-top summary{padding:8px;gap:5px}
+  .season-top summary .ug-art{width:17%;height:auto}
+  .season-top summary strong{font-size:14px}
+  .season-top summary .season-line{font-size:11px;flex-wrap:wrap}
+  .season-hero,.season-calendar,.season-task{padding-inline:12px}
+  .season-feature,.season-calendar,.season-task{font-size:13px}
+  .season-feature{min-height:94px}
+  .season-links button{font-size:12px;padding:7px}
+}
+@media(max-height:520px){
+  #sheet .sheet-body:has(.season-pass){padding-block:6px}
+  .season-top{max-height:38%}
+  .season-top summary{min-height:52px;padding-block:4px}
+  .season-tracks{margin:3px 0}
+  .season-tracks b{height:28px}
+  .season-jump{padding-top:4px}
+}

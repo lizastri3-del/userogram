@@ -15,7 +15,7 @@ export function beforeSale(v, items) {
   const names = ready.map(b => `«${esc(b.title)}»`).join(' и ');
   const sum = ready.reduce((total,b) => total + b.reward, 0);
   return `<button type="button" class="choice jr-risk" data-action="journal">${icon('medal',20)}
-    <span>В журнале · ${coins(sum,16)}<small>${names}. Награду можно забрать и после продажи.</small></span>${icon('right',16)}</button>`;
+    <span>В журнале · ${coins(sum)}<small>${names}. Награду можно забрать и после продажи.</small></span>${icon('right',16)}</button>`;
 }
 
 function meter(value, goal) {
@@ -26,7 +26,7 @@ function meter(value, goal) {
 function badgeCard(b) {
   return `<article class="jr-card${b.ready ? ' jr-ready' : ''}">
     <div class="jr-line"><h3>${esc(b.title)}</h3>
-      ${b.claimed ? `<span class="jr-done">${icon('check', 16)} Получено</span>` : coins(b.reward, 16)}
+      ${b.claimed ? `<span class="jr-done">${icon('check', 16)} Получено</span>` : coins(b.reward)}
     </div>
     <p>${esc(b.description)}</p>
     ${b.claimed ? '' : b.ready
@@ -43,7 +43,7 @@ function achievements({ badges, completed, title, next }) {
     <div class="jr-line"><strong>${icon('medal', 20)}${esc(title)}</strong>${completed} из ${badges.length}</div>
     <p>${next ? `До титула «${esc(next.title)}»: ${completed} из ${next.goal} достижений.` : 'Все достижения открыты!'}</p>
     <p>После продажи ников достижения сохраняются. Каждую награду можно получить один раз.</p>
-    ${ready.length>1?`<button class="primary wide" data-action="badges">Забрать все (${ready.length}) ${coins(total,17)}</button>`:''}
+    ${ready.length>1?`<button class="primary wide" data-action="badges">Забрать все (${ready.length}) ${coins(total)}</button>`:''}
     <div class="jr-reward" role="status"></div>
   </header>
   ${[...badges].sort((a, b) => order(a) - order(b)).map(badgeCard).join('')}`;
@@ -54,7 +54,7 @@ function wordCard(word, owned) {
   const info = wordInfo(name);
   return `<li data-tier="${esc(tier)}">
     <b lang="en">@${esc(name)}</b>
-    <span>${esc(label)}${info ? ` · +${coins(info.bonus,13)}` : ''}</span>
+    <span>${esc(label)}${info ? ` · +${coins(info.bonus)}` : ''}</span>
     ${first ? '<small>Первооткрытие</small>' : ''}
     ${owned.has(name) ? '<small class="jr-mine">В коллекции</small>' : ''}
   </li>`;
@@ -82,10 +82,10 @@ export function wordLookup(v, input) {
   }
   const group = v.journal.album.categories.find(g => g.category === info.category);
   const found = group?.words.find(w => w.name === name);
-  const mine = v.owned?.some(i => i.name === name);
+  const mine = v.owned?.find(i => i.name === name);
   return `<article class="jr-card jr-match" data-tier="${info.tier}">
-    <div class="jr-line"><b lang="en">@${esc(name)}</b><span>Выкуп ${coins(priceFor(name),16)}</span></div>
-    <p>${esc(info.label)} слово · Надбавка +${coins(info.bonus,14)}</p>
+    <div class="jr-line"><b lang="en">@${esc(name)}</b><span>Выкуп ${coins(mine?.price??priceFor(name))}</span></div>
+    <p>${esc(info.label)} слово · Надбавка +${coins(info.bonus)}${mine?'':' · Цена без бонусов серии и дизайна'}</p>
     <p>${found ? found.first ? 'Твоё первооткрытие' : 'Есть в альбоме' : 'В крутках не найдено'}${mine ? ' · В коллекции' : ''}</p>
     ${topicLink(info.category,group?.words.length??0,v.journal.album.goal)}
   </article>`;

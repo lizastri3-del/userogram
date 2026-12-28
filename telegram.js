@@ -12,6 +12,22 @@ export function haptic() {
   else navigator.vibrate?.(16);
 }
 export const canExpand = () => supports('8.0');
+export const canPay = () => !!supports('6.1') && typeof tg.openInvoice==='function';
+export function showInvoice(url,done) {
+  if(!canPay())throw Error('Обнови Telegram, чтобы открыть счёт.');
+  tg.openInvoice(url,done);
+}
+export function share(text,code='') {
+  const url='https://t.me/UserogramGameBot?startapp'+(/^[a-f0-9]{20}$/.test(code)?`=ref_${code}`:'');
+  if(supports('6.1')&&tg.openTelegramLink){
+    tg.openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`);
+    return;
+  }
+  if(navigator.share)return navigator.share({text,url}).catch(error=>{
+    if(error.name!=='AbortError')return {url,text};
+  });
+  return {url,text};
+}
 export function fullscreen() {
   if (canExpand()) tg.isFullscreen?tg.exitFullscreen():tg.requestFullscreen();
 }
@@ -45,7 +61,7 @@ export function setupTelegram(back,hide,resume) {
         if(!inactive)return;
         inactive=false;
         resize();
-        if(!document.hidden)resume?.();
+        resume?.();
       });
     }
     tg.onEvent('viewportChanged',e=>{if(e?.isStateStable!==false)resize()});

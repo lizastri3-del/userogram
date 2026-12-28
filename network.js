@@ -40,7 +40,10 @@ export function onlineSession(endpoint, initData) {
       try {
         const reply=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},
           body,cache:'no-store',redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal});
-        if(reply.status===429)throw failure('rate');
+        if(reply.status===429){
+          const seconds=Number(reply.headers?.get?.('Retry-After'));
+          throw failure('rate',seconds>2?'На сегодня лимит действий исчерпан. Возвращайся после 00:00 UTC.':'');
+        }
         if(reply.status>=500)throw failure('offline');
         const data=await reply.json();
         if(!reply.ok) {
@@ -68,7 +71,25 @@ export function onlineSession(endpoint, initData) {
     queue=result.then(()=>{},()=>{});
     return result;
   }
+  async function invoice(amount) {
+    if(!latest?.payments || !Number.isSafeInteger(amount)||amount<1||amount>1499)
+      throw Error('Укажи от 1 до 1 499 звёзд.');
+    let response,data;
+    try {
+      response=await fetch(new URL('/api/invoice',url).href,{
+        method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({initData,amount}),cache:'no-store',redirect:'error',
+        credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(10500)
+      });
+      data=await response.json();
+    }catch{throw Error('Не удалось получить счёт. Проверь соединение.');}
+    if(response.status===401)throw failure('unauthorized');
+    if(response.status===429)throw failure('rate');
+    if(!response.ok||typeof data?.url!=='string'||!/^https:\/\/t\.me\/(?:\$|invoice\/)[a-zA-Z0-9_-]{1,256}$/.test(data.url))
+      throw Error('Не удалось открыть платёж. Повтори позже.');
+    return data.url;
+  }
   // Фильтры только читают данные. Задержавшийся ответ не обновляет профиль.
-  return {request, current:()=>latest, now:()=>Date.now()+offset,
+  return {request, invoice, current:()=>latest, now:()=>Date.now()+offset,
     catalog:(f,revision)=>send(null,revision,f)};
 }

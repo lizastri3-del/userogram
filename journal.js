@@ -1,3 +1,5 @@
+import { isSpin } from './extras.js';
+
 const SET_SIZE = 3;
 const ORIGINALS = 10, SHELF = 20;
 const TITLES = [
@@ -22,11 +24,18 @@ function findings(state, p, wordInfo) {
   const traits = new Set();
   const seen = new Set();
   const groups = new Map();
-  let first = 0, repeats = 0, words = 0;
+  let first = 0, rolls = 0, rerolls = 0, repeats = 0, words = 0;
   // История хранит выпуски даже после сдачи. Покупки туда не попадают.
   for (const { name, edition } of p.history) {
     if (edition === 1) first++;
-    const properties = state.names[name]?.traits ?? [];
+    // Уникальное имя из конструктора — полноценное открытие, но его
+    // длина и узор выбраны вручную и не участвуют в заданиях на находки.
+    const record = state.names[name];
+    const source = record?.issues?.[edition-1]?.source;
+    if (source === 'builder') continue;
+    if (isSpin(source)) rolls++;
+    else rerolls++;
+    const properties = record?.traits ?? [];
     if (properties.includes('Повтор')) repeats++;
     if (seen.has(name)) continue;
     seen.add(name);
@@ -45,7 +54,7 @@ function findings(state, p, wordInfo) {
   const categories = [...groups.values()];
   const sets = categories.filter(group => group.words.length >= SET_SIZE).length;
   return {
-    discoveries: count(p.discoveries ?? first), repeats, lengths: lengths.size, traits: traits.size,
+    discoveries: count(p.discoveries ?? first), rolls, rerolls, repeats, lengths: lengths.size, traits: traits.size,
     album: { words, categories, sets, goal: SET_SIZE },
   };
 }
@@ -63,10 +72,9 @@ export function rememberCollection(state,p) {
 
 export function journalView(state, id, wordInfo) {
   const p = playerFor(state, id);
-  const { discoveries, repeats, lengths, traits, album } = findings(state, p, wordInfo);
+  const { discoveries, rolls, rerolls, repeats, lengths, traits, album } = findings(state, p, wordInfo);
   const originals = p.originalsReached ? ORIGINALS : originalCount(state,p);
   const stage = count(p.tree?.stage ?? 1);
-  const rolls = p.history.length;
   const largest = album.categories.reduce((max, group) => Math.max(max, group.words.length), 0);
   const badges = [];
   function badge(id, title, description, value, goal, reward) {
@@ -94,7 +102,7 @@ export function journalView(state, id, wordInfo) {
   const completed = ready + badges.filter(b => b.claimed).length;
   const next = TITLES.find(([goal]) => goal > completed);
   const title = TITLES.filter(([goal]) => goal <= completed).at(-1)[1];
-  return { badges, ready, completed, title, next: next && { goal: next[0], title: next[1] }, album };
+  return { badges, ready, completed, title, next: next && { goal: next[0], title: next[1] }, album, rolls, rerolls };
 }
 
 function award(p, badges) {

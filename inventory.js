@@ -1,7 +1,9 @@
 import { handle, itemAttrs, empty } from './pages.js';
 import { icon, art, coins, escape as esc, lengthText, luck } from './icons.js';
 import { rarity } from './motion.js';
-import { filterItems, query, filtered, PAGE_SIZE } from './catalog.js';
+import { grades, gradeOf } from './editions.js';
+import { filterItems, query, filtered, PAGE_SIZE, protection, ordinary, bulkEligible, valuable } from './catalog.js';
+export { ordinary, bulkEligible, valuable };
 
 const filters = (f,market) => `<div class="filters">
   <label class="search">${icon('search',18)}<input type="search" autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="24" placeholder="Поиск ника" aria-label="Поиск ника" id="search" value="${esc(f.query)}"></label>
@@ -9,21 +11,9 @@ const filters = (f,market) => `<div class="filters">
 </div><div class="segments">${(market?['Все лоты','Мои лоты']:['Владею','Находки','Избранное']).map((tab,i)=>
   `<button ${i===f.tab?'class="chosen"':''} aria-pressed="${i===f.tab}" data-action="tab" data-index="${i}">${tab}</button>`).join('')}${market?`<button data-action="trades">${icon('history',15)} Сделки</button>`:''}</div>`;
 
-function protection(item) {
-  if(item.closed) return 'Выпуск закрыт';
-  if(!item.mine) return 'Продано';
-  if(item.listed) return 'На рынке';
-  if(item.equipped) return 'В слоте';
-  if(item.favorite) return 'В избранном';
-  return '';
-}
-
-export const bulkEligible = item => !protection(item);
-export const ordinary = item => bulkEligible(item) && item.name.length>=6 && !item.traits?.length && !item.word;
-
 export function visibleItems(v,market,f) {
   const list=market?v.market:f.tab===1?v.history:v.owned;
-  return filterItems(list,market,f);
+  return filterItems(list,market,f,v.trades);
 }
 
 function row(item,market,selected) {
@@ -38,10 +28,11 @@ function row(item,market,selected) {
       <span class="item-title">${handle(item)}${item.favorite&&!market?icon('star',14):''}${item.edition===1&&!item.closed?icon('medal',16):''}</span>
       <small>${meta?meta+'<em>·</em>':''}${lengthText(item.name.length)}${item.equipped&&item.mine?'':'<em>·</em>+'+luck(item.luck)}</small>
       ${word?`<span class="word-value" data-tier="${esc(word.tier)}">${esc(word.label)} · ${esc(word.category)}</span>`:''}
+      ${item.design||gradeOf(item)>=3?`<small>${esc(grades[gradeOf(item)].label)} ${esc(item.design||'')}</small>`:''}
     </span>
-    <span class="list-price">${item.closed ? (item.paidToMe ? `<small>Получено</small>${coins(item.price,16)}` : '') :
-      `${word?`<small>${market?'Лот':'Оценка'}</small>`:''}${coins(market?item.ask:item.price,16)}`}
-      ${word&&market?`<small>Оценка ${coins(item.price,13)}</small>`:''}</span>
+    <span class="list-price">${item.closed ? (item.paidToMe ? `<small>Получено</small>${coins(item.price)}` : '') :
+      `${word?`<small>${market?'Лот':'Оценка'}</small>`:''}${coins(market?item.ask:item.price)}`}
+      ${word&&market&&!item.closed?`<small>Оценка ${coins(item.price)}</small>`:''}</span>
     ${selected?indicator:icon('right',16)}
   </button>`;
 }
@@ -51,7 +42,7 @@ export function listItems(v,market,f,selected,remote) {
   if(!visible.length) {
     if(query(f)||filtered(f))return empty('case','Ничего не найдено','Попробуй изменить фильтры или запрос.','clear-filters','Сбросить фильтры');
     if(market)return empty('case',f.tab?'Пока нет твоих лотов':'Лотов пока нет','Выставить ник можно из коллекции.','storage','В коллекцию');
-    if(f.tab===2)return empty('case','Нет избранных ников','Отметь ник звёздочкой в его карточке.');
+    if(f.tab===2)return empty('case','Нет избранных ников','Открой ник и выбери «Ещё» → «В избранное».');
     return empty('case','Здесь будут твои ники','Первая находка сохранится автоматически.','home','К первой крутке');
   }
   const html=visible.slice(0,f.limit).map(item=>row(item,market,selected)).join('');
@@ -70,15 +61,16 @@ export function multiFooter(v,f,selected) {
   const available=visibleItems(v,false,f).filter(bulkEligible);
   const chosen=v.owned.filter(i=>selected.has(i.name) && bulkEligible(i));
   const total=chosen.reduce((sum,i)=>sum+i.price,0);
+  const risky=chosen.filter(valuable).length;
   const hidden=chosen.length-available.filter(i=>selected.has(i.name)).length;
   return `<div class="selection-tools">
       <button data-action="select-all" ${available.length?'':'disabled'}>Выбрать все (${available.length})</button>
-      <button data-action="select-common" title="От 6 символов, без слов и свойств, включая оригиналы" ${available.some(ordinary)?'':'disabled'}>Обычные</button>
+      <button data-action="select-common" title="6–8 знаков без свойств и дизайна, до редкого включительно. Включая оригиналы" ${available.some(ordinary)?'':'disabled'}>Обычные</button>
       <button data-action="select-none" ${selected.size?'':'disabled'}>Сбросить</button>
     </div>
     <div class="selection-total" aria-live="polite">
-      <span>Выбрано: ${chosen.length}${hidden>0?`<small>Скрыто фильтром: ${hidden}</small>`:''}</span>
-      ${coins(total,16)}
+      <span>Выбрано: ${chosen.length}${risky?`<small class="risk">Ценных: ${risky}</small>`:''}${hidden>0?`<small>Скрыто фильтром: ${hidden}</small>`:''}</span>
+      ${coins(total)}
     </div>
     <button class="secondary" data-action="bulk-sale" aria-haspopup="dialog" ${chosen.length?'':'disabled'}>Сдать игре ${icon('right',15)}</button>`;
 }
@@ -94,7 +86,7 @@ export function listPage(v,market,f,selected) {
       `<button data-action="luck" class="annotation">${art('clover',18)}Слоты ${v.owned.filter(i=>i.equipped).length}/${v.slots} <em>·</em> Удача ×${luck(v.luck)} ${icon('right',15)}</button>`}
     ${filters(f,market)}
     <div class="list scroll-box" id="items">${listItems(v,market,f,selected)}</div>
-    ${v.online?'<div class="catalog-pages" aria-live="polite"></div>':''}
+    <div class="catalog-pages" aria-live="polite"></div>
     ${selected?`<div class="multi-footer">${multiFooter(v,f,selected)}</div>`:''}
   </section>`;
 }

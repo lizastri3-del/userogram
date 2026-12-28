@@ -73,7 +73,7 @@ function detail(t,node) {
   }
   return `<div class="tree-detail tree-b${node.branch}">
     <h2><span>${esc(node.title)} <small>${node.level}/${node.max}</small></span><b>Сейчас ${values[t.nodes.indexOf(node)]}</b></h2>
-    <p>${esc(node.description)}</p>${action}
+    <p>${node.id==='wheel'?'К выигрышу в ₽ на колесе: +10% / +20%.':node.id==='freeMinutes'?'Восстановление заряда и ожидание бесплатной крутки: −2 / −4 минуты.':esc(node.description)}</p>${action}
   </div>`;
 }
 
@@ -99,7 +99,7 @@ export function treePage(v,selectedId) {
 export function treeSheet(key,v) {
   const t = v.tree;
   const reward = `<div class="info-bar">${icon('sparkle')}Награда за переход <strong>${coins(t.reward)}</strong></div>`;
-  const reset = `<p class="note">Уровни узлов и их временные бонусы сбросятся. Ники, места в коллекции, слоты, монеты и остаток звёздной пыли сохранятся.</p>`;
+  const reset = `<p class="note">Уровни узлов и их временные бонусы сбросятся. Ники, места в коллекции, слоты, баланс и остаток звёздной пыли сохранятся.</p>`;
   if (key==='ascend') return [`Перейти на этап ${t.stage+1}?`,`
     ${reward}
     ${t.stage<=10?'<p>Базовая удача и её предел навсегда вырастут на 1 процентный пункт каждый.</p>':''}

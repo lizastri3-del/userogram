@@ -1,5 +1,13 @@
+import {price} from './currency.js';
+
 // One stroke family for the game controls. All text outside this module is escaped separately.
 const shapes = {
+  spin:`<rect x="3" y="5.1" width="18" height="13.8" rx="3.3"/><path d="M3 10.1h18"/>`,
+  archive:`<path d="M4.5 8v11h15V8M4 8l2-3.5h12L20 8zm5 4h6"/>`,
+  people:`<circle cx="10" cy="8" r="3.7"/><path d="M3 19a7 7 0 0 1 14 0m-.4-14a3.3 3.3 0 0 1 0 6.4m2.1 2.4A6.2 6.2 0 0 1 21 19"/>`,
+  share:`<path d="M12 15V3m-5 5 5-5 5 5M5 12v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>`,
+  fast:`<path d="m4 5 7 7-7 7m9-14 7 7-7 7" stroke-width="2.8"/>`,
+  gem:`<path d="M3 10l4.5-6h9L21 10l-9 10L3 10Zm0 0h18m-9 10L9 10l3-6 3 6-3 10Z" stroke-width="1.45"/>`,
   tree:`<circle cx="12" cy="12" r="3.1"/><circle cx="5" cy="5" r="2.35"/><circle cx="19" cy="5" r="2.35"/><circle cx="12" cy="20" r="2.35"/><path d="m6.8 6.8 3 3m4.4 0 3-3M12 15v2.6"/>`,
   dice:`<rect x="4" y="4" width="16" height="16" rx="4" transform="rotate(-12 12 12)"/><g fill="currentColor" stroke="none" transform="rotate(-12 12 12)"><circle cx="8.5" cy="8.5" r="1.45"/><circle cx="15.5" cy="8.5" r="1.45"/><circle cx="8.5" cy="15.5" r="1.45"/><circle cx="15.5" cy="15.5" r="1.45"/><circle cx="12" cy="12" r="1.45"/></g>`,
   cards:`<path d="M6.5 18.5 4 18a2 2 0 0 1-1.6-2.4L5 4a2 2 0 0 1 2.4-1.5l8 1.8"/><rect x="8" y="6" width="13" height="15.5" rx="3"/><path d="m14.5 10 2.6 3.6-2.6 3.5-2.6-3.5Z"/>`,
@@ -38,8 +46,8 @@ const shapes = {
 export const icon = (id, size=20) => `<svg class="ic ic-${id}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shapes[id]}</svg>`;
 export const art = (name,size=22) => `<img class="art art-${name}" src="assets/${name}.svg" alt="" width="${size}" height="${size}" draggable="false">`;
 export const escape = value => String(value??'').replace(/[<>"'&]/g,s=>({'<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','&':'&amp;'}[s]));
-export const money = n => (n/100).toLocaleString('ru-RU',{maximumFractionDigits:2});
-export const coins = (n,size=18) => `<span class="coins">${art('coin',size)}${money(n)}</span>`;
+export const money = price;
+export const coins = n => `<span class="coins">${money(n)}</span>`;
 export const percent = n => (100*n).toLocaleString('ru-RU',{maximumFractionDigits:5})+'%';
 export const luck = n => Number(n).toLocaleString('ru-RU',{maximumFractionDigits:2});
 export const lengthText = n => n+' '+(n===1?'символ':n<5?'символа':'символов');

@@ -99,10 +99,10 @@ function sector({ type }, i) {
       <path d="M-80-197Q-27-211 75-199Q-2-228-80-197M-80-197-20-56-67-184Z" fill="white" opacity=".19"/>
       <path d="M79-197 19-53 53-175Z" fill="#17184a" opacity=".1"/>
       <use class="ugw-edge" href="#W-wedge"/>
-      <g transform="translate(0 -147)">
+      <g transform="translate(0 -150)">
         <g class="ugw-prize">
-          <use href="#W-${icon}" y="-20"/>
-          <text y="36" text-anchor="middle" class="ugw-number"></text>
+          <use href="#W-${icon}" transform="translate(0 -23) scale(.84)"/>
+          <text y="31" text-anchor="middle" class="ugw-number"></text>
         </g>
       </g>
     </g>`;
@@ -158,15 +158,13 @@ function artwork(prizes) {
 function caption(group, prize) {
   group.setAttribute('aria-label', prize.label);
   const text = group.querySelector('text');
-  const minutes = /^(\d+)(\s+мин)$/.exec(prize.short);
-  text.setAttribute('font-size', minutes ? 34 : prize.short.length <= 3 ? 40 : 28);
-  if (prize.short.length > 3) text.setAttribute('transform', 'scale(.93 1)');
-  text.textContent = minutes ? minutes[1] : prize.short;
-  if (minutes) {
-    const unit = text.ownerDocument.createElementNS(text.namespaceURI, 'tspan');
-    unit.setAttribute('font-size', 21);
-    unit.textContent = minutes[2];
-    text.append(unit);
+  const short = prize.short.replace(/^\+(?=\d+к$)/, '');
+  text.textContent = short;
+  text.setAttribute('font-size', short.length <= 3 ? 40 : short.length === 4 ? 38 : 34);
+  // На диагонали нижний угол подписи ближе всего к границе сектора.
+  if (short.length >= 4) {
+    text.setAttribute('textLength', 88);
+    text.setAttribute('lengthAdjust', 'spacingAndGlyphs');
   }
 }
 

@@ -52,11 +52,11 @@
   font-weight: 800;
   letter-spacing: -.035em;
   fill: #fff;
-  stroke: #08113552;
-  stroke-width: 2.5;
+  stroke: #081135b3;
+  stroke-width: 4;
   stroke-linejoin: round;
   paint-order: stroke fill;
-  text-shadow: 0 2px 2px #09173d70;
+  text-shadow: 0 2px 1px #09173d99;
 }
 
 .ugw .ugw-sector {

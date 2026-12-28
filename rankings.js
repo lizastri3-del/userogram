@@ -33,7 +33,7 @@ export function rankings(state, id, priceFor, wordInfo) {
     const issue = issues.at(-1);
     const player = players.get(issue?.owner);
     if (!player) continue;
-    const score = priceFor(name);
+    const score = issue.value ?? priceFor(name);
     player.value += score;
     player.score += score;
     if (issues.length === 1) {
@@ -191,7 +191,7 @@ export class RankingIndex {
         if (!this.#order.has(name)) this.#order.set(name, keyOrder(name, this.#order.size));
         row = {
           player, name, edition: issues.length, time: issues.at(-1).issuedAt,
-          score: this.#priceFor(name), order: this.#order.get(name), word: !!word, rarity: word?.label,
+          score: issues.at(-1).value ?? this.#priceFor(name), order: this.#order.get(name), word: !!word, rarity: word?.label,
         };
         player.owned.set(name, row);
         this.#insert(this.#names, row, initial);

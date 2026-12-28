@@ -1,13 +1,16 @@
 import { coins, escape as esc, icon } from './icons.js';
 import { beforeSale } from './journal-ui.js';
+import { gradeOf } from './editions.js';
 
 const back = '<button class="secondary wide" data-action="back">Назад</button>';
 const close = '<button class="secondary wide" data-action="close">Закрыть</button>';
+// Заказы уже исключают слова и ники короче шести знаков.
+const valuable = i => i.design || gradeOf(i)>=3;
 
 // Если заказы открыты из подтверждения продажи, ограничиваем выбор этими выпусками.
 export function matchingOrders(entries, scope) {
   if (!scope) return entries;
-  const selected = new Map(scope.map(item => [item.name, item.edition]));
+  const selected = new Map(scope.filter(item=>!item.pinned).map(item => [item.name, item.edition]));
   return entries.map(entry => ({
     ...entry, matches: entry.matches.filter(m => selected.get(m.name) === m.edition),
   }));
@@ -17,7 +20,7 @@ function card({ id, title, details, bonus, done, matches }) {
   const count = matches.length;
   const status = done ? 'Выполнено' : count ? `Выбрать ник · ${count}` : 'Нет подходящих ников';
   return `<button class="order-card" data-action="order-choose" data-id="${esc(id)}" ${count ? '' : 'disabled'}>
-    <b>${esc(title)}</b><span class="order-bonus">+${coins(bonus, 16)}</span>
+    <b>${esc(title)}</b><span class="order-bonus">+${coins(bonus)}</span>
     <span class="order-rule">${esc(details)}</span>
     <small>${status}${count ? icon('right', 15) : ''}</small>
   </button>`;
@@ -25,13 +28,14 @@ function card({ id, title, details, bonus, done, matches }) {
 
 export function ordersSheet(v, data = {}) {
   const { day } = v.orders;
-  const entries = matchingOrders(v.orders.entries, data.scope);
+  const available = matchingOrders(v.orders.entries,v.owned);
+  const entries = matchingOrders(available,data.scope);
   if (data.id == null) return ['Заказы', `
     ${data.updated ? '<p class="note" role="status">Начался новый день. Условия заказов обновились.</p>' : ''}
     ${data.scope ? '<div class="info-bar">Только ники из списка сдачи</div>' : ''}
     <p class="note">Игровые коллекционеры принимают по одному нику в сутки. Премия добавляется к выкупу. Новые заказы в 00:00 UTC.</p>
     ${entries.map(card).join('')}
-    <p class="note">Подойдут ники из 6–8 символов без метки «Слово». Защищённые, избранные, ники в слотах и на рынке не участвуют.</p>
+    <p class="note">Подойдут ники из 6–8 символов без метки «Слово». Закреплённые в профиле, избранные, ники в слотах и на рынке не участвуют.</p>
     ${close}`];
 
   const order = entries.find(entry => entry.id === data.id);
@@ -45,8 +49,8 @@ export function ordersSheet(v, data = {}) {
     <p class="note">${esc(details)} · Выкуп + ${coins(bonus)}</p>
     ${items.map(i => `<button class="order-item" data-action="order-review" data-id="${esc(id)}"
         data-name="${esc(i.name)}" data-edition="${i.edition}">
-        <span>@${esc(i.name)}<small>${i.edition === 1 ? 'Оригинал' : `Выпуск №${i.edition}`}</small></span>
-        ${coins(i.price + bonus, 16)}${icon('right', 16)}
+        <span>@${esc(i.name)}<small>${i.edition === 1 ? 'Оригинал' : `Выпуск №${i.edition}`}${valuable(i)?' · Ценный':''}</small></span>
+        ${coins(i.price + bonus)}${icon('right', 16)}
       </button>`).join('') || '<p class="note">В коллекции пока нет подходящих ников.</p>'}
     ${back}`];
 
@@ -59,6 +63,7 @@ export function ordersSheet(v, data = {}) {
     ${beforeSale(v,[item])}
     <div class="warning">${icon('shield', 22)}<p>
       ${item.edition === 1 ? '<b>Оригинал исчезнет навсегда.</b>' : ''}
+      ${valuable(item)?'<b>Ты сдаёшь ценный ник.</b>':''}
       Выпуск закроется, ник вернётся в генератор. История сохранится. Отменить сдачу нельзя.
     </p></div>
     <button class="primary wide" data-action="close">Оставить в коллекции</button>

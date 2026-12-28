@@ -37,7 +37,7 @@ function ruleFor(collector, day) {
 }
 
 function eligible(item) {
-  return item?.mine && !item.closed && !item.protected && !item.favorite &&
+  return item?.mine && !item.closed && !item.protected && !item.favorite && !item.pinned &&
     !item.equipped && !item.listed && item.listingId == null &&
     item.name.length >= 6 && item.name.length <= 8 && !item.traits.includes('Слово');
 }
