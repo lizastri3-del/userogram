@@ -1,5 +1,6 @@
 import { act, createGame, ensurePlayer, getView } from './engine.js';
 import { launchData, apiAddress, onlineSession } from './network.js';
+import { releases } from './releases.js';
 
 // Two intentionally local profiles can trade in a single test world. Never trust a browser save on a server.
 const ROOT = 'userogram:playtest:1:';
@@ -40,6 +41,18 @@ const defaults = {
 };
 export const prefs = {};
 const prefsKey = () => ROOT+'prefs:'+(session?'online:'+session.current().label:player);
+const newsKey = () => prefsKey()+':news';
+const readNews = new Set();
+export function newsUnread() {
+  const key=newsKey();
+  if(readNews.has(key))return false;
+  try {return load(key)!==releases[0].version;} catch {return true;}
+}
+export function markNewsRead() {
+  const key=newsKey();
+  readNews.add(key);
+  try {save(key,releases[0].version);} catch { /* Отметка останется до закрытия страницы. */ }
+}
 function loadPrefs(){
   Object.assign(prefs,defaults);
   try {

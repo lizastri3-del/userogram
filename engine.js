@@ -3,7 +3,7 @@
 import { wordInfo, wordsFor, WORD_COUNT } from './words.js';
 import { addDust, applyTree, treeView } from './tree.js';
 import { rankings } from './rankings.js';
-import { journalView, claimBadge } from './journal.js';
+import { journalView, claimBadge, claimReadyBadges } from './journal.js';
 import { ordersView, validateOrder } from './orders.js';
 import { PAGE_SIZE, filterItems } from './catalog.js';
 
@@ -389,7 +389,8 @@ function questsFor(p, now, bonuses=treeView(p).bonuses) {
     const saved = p.quests[q.id];
     const active = saved?.period === questPeriod(q.weekly, now);
     const claimed = active && saved.claimed;
-    const reward = claimed ? (saved.reward ?? q.reward) : boosted(q.reward,bonuses.quests);
+    const earned = active && saved.progress >= q.goal ? saved.reward ?? 0 : 0;
+    const reward = claimed ? (saved.reward ?? q.reward) : Math.max(earned,boosted(q.reward,bonuses.quests));
     return { ...q, reward, progress: active ? saved.progress : 0, claimed };
   });
 }
@@ -648,9 +649,16 @@ export function act(state, id, action, { now = Date.now(), random = secureFloat 
     case 'wheel': return spinWheel(p, now, random);
     case 'sell': return sell(state, id, action);
     case 'order': return deliver(state,id,action,now);
-    case 'skill':
-    case 'ascend': return applyTree(p,action);
+    case 'skill': return applyTree(p,action);
+    case 'ascend': {
+      // Бонус от старого дерева сохраняется у уже выполненных заданий до конца их периода.
+      const earned = questsFor(p,now).filter(q => !q.claimed && q.progress >= q.goal);
+      const result = applyTree(p,action);
+      for (const q of earned) p.quests[q.id].reward = q.reward;
+      return result;
+    }
     case 'badge': return claimBadge(state,id,action.id,wordInfo);
+    case 'badges': return claimReadyBadges(state,id,wordInfo);
     case 'favorite': {
       const item = current(state, ownedName(state, id, action));
       item.favorite = !item.favorite;

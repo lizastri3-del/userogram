@@ -15,7 +15,7 @@ export const canExpand = () => supports('8.0');
 export function fullscreen() {
   if (canExpand()) tg.isFullscreen?tg.exitFullscreen():tg.requestFullscreen();
 }
-export function setupTelegram(back,hide) {
+export function setupTelegram(back,hide,resume) {
   hideAction=hide;
   const init=()=>{
     tg=window.Telegram?.WebApp;
@@ -39,7 +39,14 @@ export function setupTelegram(back,hide) {
     if(supports('8.0')) {
       tg.setBottomBarColor?.('#090e1b');
       for (const type of ['safeAreaChanged','contentSafeAreaChanged','fullscreenChanged']) tg.onEvent(type,resize);
-      tg.onEvent('deactivated',()=>hideAction?.());
+      let inactive=false;
+      tg.onEvent('deactivated',()=>{inactive=true;hideAction?.();});
+      tg.onEvent('activated',()=>{
+        if(!inactive)return;
+        inactive=false;
+        resize();
+        if(!document.hidden)resume?.();
+      });
     }
     tg.onEvent('viewportChanged',e=>{if(e?.isStateStable!==false)resize()});
     resize();

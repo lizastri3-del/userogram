@@ -104,6 +104,7 @@ export function treeSheet(key,v) {
     ${reward}
     ${t.stage<=10?'<p>Базовая удача и её предел навсегда вырастут на 1 процентный пункт каждый.</p>':''}
     ${reset}
+    ${v.quests?.some(q=>!q.claimed&&q.progress>=q.goal)?'<p class="note">Награды за выполненные задания сохранят повышенную сумму до обновления заданий.</p>':''}
     <div class="pair"><button class="secondary wide" data-action="close">Отмена</button>
       <button class="primary wide" data-action="confirm-ascend" ${t.ready?'':'disabled'}>Перейти</button></div>`];
   if (key==='tree-info') return ['Дерево улучшений',`

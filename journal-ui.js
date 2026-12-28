@@ -19,10 +19,14 @@ function badgeCard(b) {
 
 function achievements({ badges, completed, title, next }) {
   const order = b => b.ready ? 0 : b.claimed ? 2 : 1;
+  const ready = badges.filter(b => b.ready);
+  const total = ready.reduce((sum,b) => sum + b.reward, 0);
   return `<header class="jr-summary">
     <div class="jr-line"><strong>${icon('medal', 20)}${esc(title)}</strong>${completed} из ${badges.length}</div>
-    <p>${next ? `Следующий титул «${esc(next.title)}» — за ${next.goal} достижений.` : 'Все достижения открыты!'}</p>
+    <p>${next ? `До титула «${esc(next.title)}»: ${completed} из ${next.goal} достижений.` : 'Все достижения открыты!'}</p>
     <p>Находки учитываются даже после сдачи ника. Каждую награду можно получить один раз.</p>
+    ${ready.length>1?`<button class="primary wide" data-action="badges">Забрать все (${ready.length}) ${coins(total,17)}</button>`:''}
+    <div class="jr-reward" role="status"></div>
   </header>
   ${[...badges].sort((a, b) => order(a) - order(b)).map(badgeCard).join('')}`;
 }

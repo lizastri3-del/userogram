@@ -1,5 +1,7 @@
 import { icon, art, coins, escape as esc, lengthText, money, luck, percent, countdown, date } from './icons.js';
-import { currentPlayer, prefs, memoryOnly, gameNow, onlineAvailable, serverConfigured } from './local.js';
+import { currentPlayer, prefs, memoryOnly, gameNow, onlineAvailable, serverConfigured, newsUnread } from './local.js';
+import { releases } from './releases.js';
+import { newsSheet } from './news-ui.js';
 import { PRIZES } from './engine.js';
 import { canExpand } from './telegram.js';
 import { handle, nameBadge, itemAttrs, luckAfter } from './pages.js';
@@ -7,9 +9,10 @@ import { rarity } from './motion.js';
 import { treeSheet } from './tree-ui.js';
 import { rankingsSheet } from './rankings-ui.js';
 import { journalSheet } from './journal-ui.js';
-import { ordersSheet } from './orders-ui.js';
+import { matchingOrders, ordersSheet } from './orders-ui.js';
 import { traits as allTraits } from './catalog.js';
 import { wordInfo } from './words.js';
+import { ordinary } from './inventory.js';
 
 export const examples = [
   {name:'4bc6wj4g', traits:[], probability:1/3},
@@ -63,6 +66,23 @@ export function wheelPrizes(v) {
 }
 const worldNote = v=>v.online?'Один ник может принадлежать только одному игроку в общем мире Telegram.':'Сохранение на устройстве. Имена и лоты общие для двух местных профилей.';
 const rewardCount = n => n ? `Забрать · ${n}` : '';
+function commonSale(v) {
+  const common=v.owned.filter(ordinary);
+  if(!common.length)return '';
+  const total=common.reduce((sum,item)=>sum+item.price,0);
+  return `<button class="choice" data-action="sell-common">${icon('tag',22)}
+    <span>Сдать обычные (${common.length}) · ${coins(total,16)}<small>6–8 знаков без свойств. Сначала покажем список и оригиналы.</small></span>${icon('right',16)}</button>`;
+}
+function orderOffer(v,items) {
+  if(!v.orders.ready)return '';
+  const best=matchingOrders(v.orders.entries,items).filter(o=>o.matches.length)
+    .sort((a,b)=>b.bonus-a.bonus)[0];
+  if(!best)return '';
+  if(items.length>1)return `<button class="choice order-offer" data-action="orders">${icon('target',22)}
+    <span>Есть заказы на эти ники<small>Премия к выкупу за один ник — до ${coins(best.bonus,15)}.</small></span>${icon('right',16)}</button>`;
+  return `<button class="choice order-offer" data-action="order-review" data-id="${esc(best.id)}" ${itemAttrs(items[0])}>${icon('target',22)}
+    <span>Заказ «${esc(best.title)}» · ${coins(items[0].price+best.bonus,17)}<small>Включая премию ${coins(best.bonus,15)}. Выпуск закроется.</small></span>${icon('right',16)}</button>`;
+}
 export function sheetContent(key,data,v,filter) {
   const i=data.item;
   const w=v.wheel;
@@ -75,6 +95,7 @@ export function sheetContent(key,data,v,filter) {
     case 'rankings':return rankingsSheet(v,data.tab);
     case 'orders':return ordersSheet(v,data);
     case 'journal':return journalSheet(v,data.tab);
+    case 'news':return newsSheet();
     case 'world':return ['Режим игры',`
       <div class="info-bar">${icon('tree')}Сейчас <strong>${v.online?'Общий мир':'На устройстве'}</strong></div>
       ${note(worldNote(v))}
@@ -93,7 +114,7 @@ export function sheetContent(key,data,v,filter) {
       ${note(`После выбора длины 5–8 игра с вероятностью ${v.wordRate}% ищет свободное английское слово. Слова также встречаются при обычном наборе. За слово ты получаешь ещё 2 пылинки и надбавку к выкупу.`)}
       ${keyValue('Обычное · 5–8 букв','+'+coins(200))}${keyValue('Редкое · 5–8 букв','+'+coins(800))}${keyValue('Легендарное · 5–8 букв','+'+coins(3000))}
       ${note('За слова из 3–4 букв надбавка выше: например, @fox стоит 110 монет. Если слов нужной длины нет, выпадет обычная комбинация.')}
-      ${btn('tree-open',icon('tree',18)+' Улучшить поиск слов')}
+      ${btn('tree-open',icon('tree',18)+' Улучшить поиск слов','secondary','data-id="words"')}
       ${btn('rules',icon('medal',18)+' Как работают оригиналы?')}`];
     case 'rules': return ['Что такое оригинал?',`
       <div class="detail-hero" style="--rarity:#ffc65c">${handle({name:'fox'})}${nameBadge({edition:1})}</div>
@@ -101,11 +122,28 @@ export function sheetContent(key,data,v,filter) {
         <p><b>Продажа на рынке.</b> Покупатель получает тот же экземпляр с меткой. В истории навсегда остаётся имя первооткрывателя.</p>
         <p><b>Сдача игре.</b> Ник возвращается в оборот. Следующий выпуск уже без метки, даже если его снова найдёшь ты.</p></div>
         ${note('Игровые ники не регистрируются в Telegram. '+worldNote(v))}`];
+    case 'space':{
+      const available=v.capacity-v.owned.length;
+      const upgrade=v.upgrades.find(u=>u.id==='capacity'&&!u.maxed);
+      return ['Места для крутки',`
+        <div class="info-bar">${art('case',24)}В коллекции <strong>${v.owned.length} / ${v.capacity}</strong></div>
+        ${note(available?`Свободно мест: ${available}. Для серии ×${prefs.count} нужно ${prefs.count}.`:'Коллекция заполнена. Освободи место, чтобы сохранить следующую находку.')}
+        ${available?btn('count','Выбрать ×1','primary','data-count="1"'):''}
+        ${v.orders.ready?btn('orders',icon('target',18)+' Заказы с премией · '+v.orders.ready):''}
+        ${commonSale(v)}
+        ${btn('storage','Выбрать ники вручную')}
+        ${upgrade?btn('upgrade',`Ещё 20 мест за ${coins(upgrade.price)}`,'secondary',`data-id="capacity" ${v.coins<upgrade.price?'disabled':''}`):''}
+        ${note('Автопродажа сохраняет все оригиналы. При массовой сдаче ники в слотах, избранном и на рынке остаются у тебя.')}`];
+    }
     case 'balance':return ['Баланс',`<div class="big-balance">${coins(v.coins,44)}</div>
         ${note('Игровые монеты нужны для круток, улучшений и покупок на рынке. Получай их за задания и продажу ненужных ников.')}
-        ${v.coins<100?`<div class="info-bar">Бесплатная крутка ×1 <b data-until="${v.freeAt}">${countdown(v.freeAt-gameNow())}</b></div>
-          ${v.freeAt<=gameNow()?btn('free-mode','Выбрать бесплатную ×1','primary'):''}`:''}
-        ${btn('quests','Задания и колесо','primary')}${btn('journal','Достижения '+rewardCount(v.journal.ready))}${btn('orders','Заказы коллекционеров')}${btn('storage','Мои ники')}`];
+        ${v.coins>=100 && v.coins<prefs.count*100?btn('count','Выбрать ×1 за '+coins(100),'primary','data-count="1"'):''}
+        ${v.coins<100?`<div class="info-bar">Бесплатная крутка ×1 <b data-until="${v.freeAt}">${v.freeAt<=gameNow()?'Доступно':countdown(v.freeAt-gameNow())}</b></div>
+          ${btn('free-mode','Выбрать бесплатную ×1','primary',v.freeAt<=gameNow()?'':'hidden')}`:''}
+        ${btn('quests','Задания и колесо',v.coins<prefs.count*100&&(v.coins>=100||v.freeAt<=gameNow())?'secondary':'primary')}
+        ${btn('journal',v.journal.ready?`Награды за достижения · ${v.journal.ready}`:'Достижения')}
+        ${btn('orders',v.orders.ready?`Заказы с премией · ${v.orders.ready}`:'Заказы коллекционеров')}
+        ${v.coins<500?commonSale(v):''}${btn('storage','Мои ники')}`];
     case 'mode':return ['Режим крутки',`
       ${note('Выбери количество ников за одно нажатие.')}
       <div class="modes">${[1,2,3,4].map(n=>`<button data-action="count" data-count="${n}" class="${n===prefs.count?'active':''}"><b>×${n}</b>${coins(100*n,15)}</button>`).join('')}</div>
@@ -156,6 +194,7 @@ export function sheetContent(key,data,v,filter) {
         `];
     }
     case 'sell':return ['Как продать?',`${focus(i)}
+      ${orderOffer(v,[i])}
       <button class="choice" data-action="sell-form" ${i.equipped||i.favorite?'disabled':''}>${icon('market',23)}<span>На рынок<small>${i.equipped||i.favorite?'Сначала убери ник из слота и избранного.':'Установи цену. Выпуск и метка сохранятся.'}</small></span>${icon('right',18)}</button>
       <button class="choice" data-action="cashout">${icon('tag',23)}<span>Сдать игре · ${coins(i.price,17)}<small>Ник вернётся в генератор. ${i.edition===1?'Оригинал исчезнет.':'Выпуск закроется.'}</small></span>${icon('right',18)}</button>
       ${btn('close','Оставить')}`];
@@ -167,6 +206,7 @@ export function sheetContent(key,data,v,filter) {
       const total=items.reduce((sum,a)=>sum+a.price,0);
       return ['Сдать игре?',`
         <div class="cash-summary">Ников: ${items.length}${coins(total,21)}</div>
+        ${data.bulk?orderOffer(v,items):''}
         ${data.skipped?note(`Останутся в коллекции: ${data.skipped}. Ники в слотах, избранном и на рынке защищены.`):''}
         <div class="sell-list">${[...items].sort((a,b)=>b.price-a.price).map(a=>`<div class="${a.word||a.name.length<=5?'costly':''}">${handle(a)}${a.edition===1?icon('medal',17):''}${coins(a.price,16)}</div>`).join('')}</div>
         ${originals?`<div class="warning">${icon('shield',22)}<p>${originals===1?'Оригинал исчезнет навсегда.':`Будут утрачены оригиналы: ${originals}.`} Первое открытие останется в истории.</p></div>`:note('Ники вернутся в генератор. Отменить сдачу нельзя.')}
@@ -234,6 +274,7 @@ export function sheetContent(key,data,v,filter) {
       <div class="user-card">${art('avatar',66)}<div><h2>${esc(v.label)}</h2><small>${esc(v.journal.title)} · ${v.online?'Общий мир':memoryOnly()?'до закрытия':'На устройстве'}</small></div></div>
       <div class="metrics">${[[v.rolls,'Круток'],[v.discoveries,'Открытий'],[v.owned.length,'Ников']].map(([n,s])=>`<div><b>${n}</b><small>${s}</small></div>`).join('')}</div>
       ${v.owned.length?`<div class="showcase">${[...v.owned].sort((a,b)=>Number(b.favorite)-Number(a.favorite)||b.price-a.price).slice(0,3).map(a=>`<button data-action="detail" ${itemAttrs(a)}>${handle(a)}</button>`).join('')}</div>`:''}
+      ${link('news','sparkle','Что нового',`${newsUnread()?'Новое · ':''}${esc(releases[0].version)}`)}
       ${link('rankings','crown','Рейтинг',`Место ${v.rankings.players.place}`)}
       ${link('trades','history','Мои сделки',v.trades.length||'')}
       ${link('journal','medal','Достижения и слова',rewardCount(v.journal.ready)||`${v.journal.completed} / ${v.journal.badges.length}`)}

@@ -1,6 +1,6 @@
 import { icon, art, coins, escape as esc, lengthText, money, luck, percent, countdown } from './icons.js';
 import { rarity } from './motion.js';
-import { prefs, gameNow } from './local.js';
+import { prefs, gameNow, newsUnread } from './local.js';
 
 export function header(v) {
   const cost=(v.coins/100).toLocaleString('ru-RU',{minimumFractionDigits:2});
@@ -9,9 +9,9 @@ export function header(v) {
     <div class="counters">
       <button class="stat balance ${cost.length>7?'large':''}" data-action="balance" aria-label="Баланс ${cost}">${art('coin',23)}<b>${short}</b></button>
       <button class="stat luck" data-action="luck" aria-label="Удача ×${luck(v.luck)}">${art('clover',22)}<b>×${luck(v.luck)}</b></button>
-      <button class="stat capacity" data-action="storage" aria-label="Коллекция ${v.owned.length} из ${v.capacity}">${art('case',22)}<b>${v.owned.length}<em>/${v.capacity}</em></b></button>
+      <button class="stat capacity ${v.capacity-v.owned.length<=4?'nearly-full':''}" data-action="storage" aria-label="Коллекция ${v.owned.length} из ${v.capacity}">${art('case',22)}<b>${v.owned.length}<em>/${v.capacity}</em></b></button>
     </div>
-    <button class="avatar${v.online?' online':''}" data-action="profile" aria-label="Профиль и настройки">${art('avatar',42)}<i>${icon('settings',11)}</i></button>`;
+    <button class="avatar${v.online?' online':''}" data-action="profile" aria-label="Профиль и настройки" ${newsUnread()?'aria-description="Есть новости игры"':''}>${art('avatar',42)}<i>${icon('settings',11)}</i></button>`;
 }
 export function nav(page,v) {
   const dot=v.wheel.ready||v.journal.ready||v.quests.some(q=>!q.claimed && q.progress>=q.goal);
@@ -99,7 +99,7 @@ export function rollControls(v,remaining,busy=false) {
   const full=v.owned.length+count>v.capacity;
   const free=count===1&&v.coins<100&&v.freeAt<=gameNow();
   const low=v.coins<100*count&&!free;
-  const label=full?'Освободить места':low?'Пополнить баланс':free?'Крутить бесплатно':'Крутить';
+  const label=full?'Освободить места':low?'Где взять монеты':free?'Крутить бесплатно':'Крутить';
   const busyText=remaining>0?'Стоп':'Крутим';
   const active=busy||remaining>0;
   return `<button data-action="mode" class="control mode" ${busy?'disabled':''} aria-label="Режим крутки"><b>×${count}</b>${icon('down',15)}</button>
@@ -112,15 +112,25 @@ export function rollControls(v,remaining,busy=false) {
 }
 export function questLine(v) {
   const q = v.quests.find(q=>q.progress>=q.goal&&!q.claimed) || v.quests.find(q=>!q.claimed);
-  if(!q) return `<button class="mission complete" data-action="journal">${icon('medal')}Достижения · ${v.journal.completed}/${v.journal.badges.length} ${icon('right',16)}</button>`;
-  const complete=q.progress>=q.goal;
-  const shortTitle=q.id==='repeat'?'Найди двойной знак':q.title;
-  return `<button class="mission" data-action="quests">
-    <span class="task-emblem">${icon(complete?'gift':'target',22)}</span>
-    <span class="task-summary"><strong>${esc(shortTitle)}</strong><span class="track"><i style="width:${Math.min(q.progress*100/q.goal,100)}%"></i></span></span>
-    <span class="task-count">${complete?'Забрать':`${q.progress} / ${q.goal}`}</span>
+  const line=(action,pic,title,hint,ready=false,id='')=>`<button class="mission ${ready?'ready':''}" data-action="${action}" ${id?`data-id="${esc(id)}"`:''}>
+    <span class="task-emblem">${icon(pic,22)}</span>
+    <span class="task-summary"><strong>${esc(title)}</strong>${action==='quests'?`<span class="track"><i style="width:${Math.min(q.progress*100/q.goal,100)}%"></i></span>`:''}</span>
+    <span class="task-count">${hint}</span>
     ${icon('right',17)}
   </button>`;
+  if(q&&q.progress>=q.goal)return line('claim','gift','Забрать награду',`+${coins(q.reward,15)}`,true,q.id);
+  if(v.tree.ready)return line('tree-open','sparkle',`На этап ${v.tree.stage+1}`,`+${coins(v.tree.reward,15)}`,true);
+  if(v.journal.ready){
+    const total=v.journal.badges.reduce((sum,b)=>sum+(b.ready?b.reward:0),0);
+    return line('journal','medal','Достижения',`Забрать ${coins(total,15)}`,true);
+  }
+  if(v.orders.ready && (!q||v.capacity-v.owned.length<=4||v.coins<500)){
+    const bonus=Math.max(...v.orders.entries.filter(o=>o.matches.length).map(o=>o.bonus));
+    return line('orders','target','Есть заказы',`Премия до ${coins(bonus,15)}`,true);
+  }
+  if(!q)return line('journal','medal','Достижения',`${v.journal.completed} / ${v.journal.badges.length}`);
+  const shortTitle={repeat:'Найди двойной знак',week:'30 круток за неделю'}[q.id]||q.title;
+  return line('quests','target',shortTitle,`${q.progress} / ${q.goal}`);
 }
 export function playPage(v,remaining=0) {
   return `<section class="play-page">

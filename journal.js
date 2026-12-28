@@ -85,15 +85,28 @@ export function journalView(state, id, wordInfo) {
   return { badges, ready, completed, title, next: next && { goal: next[0], title: next[1] }, album };
 }
 
+function award(p, badges) {
+  const reward = badges.reduce((sum, b) => sum + b.reward, 0);
+  const coins = count(p.coins) + reward;
+  if (!Number.isSafeInteger(coins)) throw new Error('Достигнут лимит монет.');
+  p.badges = { ...p.badges };
+  for (const badge of badges) p.badges[badge.id] = true;
+  p.coins = coins;
+  return { reward };
+}
+
 export function claimBadge(state, id, badgeId, wordInfo) {
   const p = playerFor(state, id);
   const badge = journalView(state, id, wordInfo).badges.find(b => b.id === badgeId);
   if (!badge) throw new Error('Неизвестное достижение.');
   if (badge.claimed) throw new Error('Награда уже получена.');
   if (!badge.ready) throw new Error('Условие достижения ещё не выполнено.');
-  const coins = count(p.coins) + badge.reward;
-  if (!Number.isSafeInteger(coins)) throw new Error('Достигнут лимит монет.');
-  p.badges = { ...p.badges, [badge.id]: true };
-  p.coins = coins;
-  return { reward: badge.reward };
+  return award(p, [badge]);
+}
+
+export function claimReadyBadges(state, id, wordInfo) {
+  const p = playerFor(state, id);
+  const ready = journalView(state, id, wordInfo).badges.filter(b => b.ready);
+  if (!ready.length) throw new Error('Нет готовых наград.');
+  return award(p, ready);
 }

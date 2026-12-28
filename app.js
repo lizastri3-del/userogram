@@ -3,7 +3,7 @@ import { header, nav, playPage, bonusPage, soundIcon, rollControls, questLine, r
 import { listPage, listItems, visibleItems, bulkEligible, ordinary, multiFooter, pagination } from './inventory.js';
 import { PAGE_SIZE, filtered, query } from './catalog.js';
 import { treePage } from './tree-ui.js';
-import { connect, commit, refresh, pendingPrize, seenPrize, memoryOnly, subscribe, prefs, update, switchPlayer, sync, gameNow, loadCatalog } from './local.js';
+import { connect, commit, refresh, pendingPrize, seenPrize, memoryOnly, subscribe, prefs, update, switchPlayer, sync, gameNow, loadCatalog, markNewsRead } from './local.js';
 import { sheetContent, proceeds, examples, themes, wheelPrizes } from './sheets.js';
 import { setupTelegram, backButton, haptic, fullscreen } from './telegram.js';
 import { createWheel } from './wheel.js';
@@ -20,9 +20,11 @@ let filters={market:emptyFilter(),names:emptyFilter()};
 let view,page='roll',wheel=null,selection=null,modals=[],noticeTimer,autoTimer;
 let writing=false,autoLeft=0,controller=null,needsRefresh=false;
 let demoIndex=-1;
-let treeNode=null, fetching=false, connecting=false;
+let treeNode=null, fetching=false, syncAgain=false, connecting=false;
 let catalog=null, catalogTimer, catalogGeneration=0;
 const current=()=>modals.at(-1);
+const newDay=()=>view.orders.day!==Math.floor(gameNow()/86400000);
+const expiredOrders=()=>current()?.key==='orders' && newDay();
 const busy=()=>writing||!!controller||connecting;
 const match=(i,r)=>i.name===r.name && i.edition===Number(r.edition);
 const findItem=r=>{
@@ -218,16 +220,19 @@ function inputPrice(target='#price') {
   return price>=1&&price<=1e9?price:0;
 }
 async function syncView() {
-  if(!view||fetching)return;
-  if(busy()||sheet.open){needsRefresh=true;return;}
+  if(!view)return;
+  // Смена суток или возврат в игру могут произойти, пока ответ ещё в пути.
+  if(fetching){syncAgain=true;return;}
+  if(busy()||(sheet.open&&!expiredOrders())){needsRefresh=true;return;}
   needsRefresh=false;
   const previous=view;
   fetching=true;
   try {
     const latest=previous.online?await sync():refresh();
     if(!view||previous.online!==view.online)return;
-    if(busy()||sheet.open){needsRefresh=true;return;}
+    if(busy()||(sheet.open&&!expiredOrders())){needsRefresh=true;return;}
     if(previous.online&&latest.revision<view.revision)return;
+    const orders=expiredOrders()?current().data:null;
     if(selection){
       const available=new Map(latest.owned.filter(bulkEligible).map(i=>[i.name,i.edition]));
       selection=new Set(view.owned.filter(i=>selection.has(i.name)&&available.get(i.name)===i.edition).map(i=>i.name));
@@ -236,12 +241,20 @@ async function syncView() {
     const search=document.activeElement?.id==='search'?$('#search'):null;
     const cursor=search?.selectionStart;
     render(true);
+    if(orders){
+      // Подтверждение вчерашнего заказа и подложенные карточки уже устарели.
+      modals=[];
+      openSheet('orders',{scope:orders.scope,updated:true});
+    }
     if(search && $('#search')){
       $('#search').focus({preventScroll:true});
       $('#search').setSelectionRange(cursor,cursor);
     }
   }catch(e){if(!busy())report(e);}
-  finally{fetching=false;}
+  finally{
+    fetching=false;
+    if(syncAgain){syncAgain=false;syncView();}
+  }
 }
 async function mutate(action,message,event='tap',{stay=false}={}) {
   if(busy())return;
@@ -251,7 +264,11 @@ async function mutate(action,message,event='tap',{stay=false}={}) {
     const answer=await commit(action,view.revision);
     view=answer.view;
     if(!stay)closeSheet();
-    if(action.type==='sell'||action.type==='order')selection=null;
+    if(action.type==='sell')selection=null;
+    if(action.type==='order'&&selection){
+      selection.delete(action.name);
+      if(!selection.size)selection=null;
+    }
     render(true);
     if(stay){
       for (const {data} of modals) if(data.item)data.item=findItem(data.item);
@@ -328,6 +345,7 @@ async function spinWheel() {
       if(!signal.aborted){tick('reward');if(prefs.haptic)haptic();}
       announcePrize(result);
     }
+    if(needsRefresh&&!sheet.open)syncView();
   }
 }
 async function spin(sample=-1) {
@@ -336,7 +354,7 @@ async function spin(sample=-1) {
   const count=prefs.count;
   const dustBefore=view.tree.dust;
   if(!demo){
-    if(view.owned.length+count>view.capacity){stopAuto();go('names',true);toast('Освободи места или увеличь коллекцию');return;}
+    if(view.owned.length+count>view.capacity){stopAuto();return openSheet('space');}
     if(view.coins<count*100 && !(count===1&&view.freeAt<=gameNow())){stopAuto();return openSheet('balance');}
   }
   closeSheet();
@@ -411,12 +429,23 @@ async function handleClick(button) {
   const data=current()?.data||{};
   const i=data.item;
   const f=filters[page];
+  const scope=data.scope ?? (data.bulk?data.items:current()?.key==='sell'?[i]:undefined);
+  if(['orders','order-choose','order-review','confirm-order'].includes(a)&&newDay()){
+    if(current()?.key!=='orders')openSheet('orders',{scope});
+    return syncView();
+  }
   if(['close','auto','mode','profile','odds','balance','luck','filters','detail','lot','sell','settings','themes','rules'].includes(a))tick('tap');
   switch(a) {
     case 'roll':return spin();
     case 'mode':case 'auto':case 'profile':case 'odds':case 'balance':case 'luck':case 'rules':
     case 'themes':case 'settings':case 'market-help':case 'wheel-info':case 'examples':
-    case 'journal':case 'orders':case 'tree-info':case 'world':case 'trades':return openSheet(a);
+    case 'journal':case 'tree-info':case 'world':case 'trades':return openSheet(a);
+    case 'news':
+      openSheet('news');
+      markNewsRead();
+      $('.avatar',hud)?.removeAttribute('aria-description');
+      return;
+    case 'orders':return openSheet('orders',{scope});
     case 'free-mode':update({count:1});go('roll');return;
     case 'rankings':
       if(view.online&&!sheet.open) {
@@ -426,15 +455,24 @@ async function handleClick(button) {
       return openSheet('rankings');
     case 'rank-tab':case 'journal-tab':
       data.tab=d.tab;redrawSheet();$('.sheet-body',sheet).scrollTop=0;return;
-    case 'badge':return mutate({type:'badge',id:d.id},'Награда получена','reward',{stay:true});
-    case 'order-choose':return openSheet('orders',{id:d.id,day:view.orders.day});
-    case 'order-review':return openSheet('orders',{id:d.id,item:findItem(d),day:view.orders.day});
+    case 'badge':case 'badges':{
+      const result=await mutate(a==='badge'?{type:a,id:d.id}:{type:a},'','reward',{stay:true});
+      if(result){
+        const status=$('.jr-reward',sheet);
+        if(!status)return toast(`Награды · +${money(result.reward)} мон.`);
+        status.textContent=`Получено: +${money(result.reward)} мон.`;
+        status.scrollIntoView({block:'nearest'});
+      }
+      return;
+    }
+    case 'order-choose':return openSheet('orders',{id:d.id,day:view.orders.day,scope});
+    case 'order-review':return openSheet('orders',{id:d.id,item:findItem(d),day:view.orders.day,scope});
     case 'confirm-order': {
       const result=await mutate({type:'order',id:data.id,day:data.day,name:i.name,edition:i.edition,confirmOriginal:true},'','coin');
       if(result)toast(`Заказ выполнен · +${money(result.sold)}`);
       return;
     }
-    case 'tree-open':return go('tree');
+    case 'tree-open':if(d.id)treeNode=d.id;return go('tree');
     case 'tree-node':treeNode=d.id;render(true);tick('tap');return;
     case 'skill':{
       const node=view.tree.nodes.find(n=>n.id===d.id);
@@ -485,7 +523,7 @@ async function handleClick(button) {
       if(a!=='catalog-retry')f.offset=Math.max(0,f.offset+(a==='catalog-next'?PAGE_SIZE:-PAGE_SIZE));
       resetCatalog();requestCatalog();return;
     case 'filters':return openSheet('filters',{market:page==='market',items:page==='market'?view.market:[...view.history,...view.owned]});
-    case 'clear-filters':closeSheet();filters[page]=emptyFilter();render();return;
+    case 'clear-filters':closeSheet();filters[page]={...emptyFilter(),tab:f.tab};render();return;
     case 'apply-filters': {
       const minimum=data.market?inputPrice('#f-min'):0,maximum=data.market?inputPrice('#f-max'):0;
       if(data.market && ((!minimum && $('#f-min').value.trim()) || (!maximum && $('#f-max').value.trim())))
@@ -511,6 +549,7 @@ async function handleClick(button) {
     case 'select-common':return selectMatching(ordinary);
     case 'select-none':selection.clear();renderMulti();return;
     case 'sell-all':return offerSale(visibleItems(view,false,f));
+    case 'sell-common':return offerSale(view.owned.filter(ordinary));
     case 'bulk-sale':return offerSale(view.owned.filter(item=>selection.has(item.name)));
     case 'cashout-common':return offerSale(data.items.filter(ordinary),true);
     case 'cashout':return openSheet('cashout',{items:[i]});
@@ -530,7 +569,11 @@ async function handleClick(button) {
     case 'confirm-buy':return mutate({type:'buy',listingId:i.listingId,ask:i.ask},'Ник в коллекции','coin');
     case 'wheel':return spinWheel();
     case 'last-prize':return openSheet('prize',view.wheel.lastPrize);
-    case 'claim':return mutate({type:'claim',id:view.quests.find(q=>String(q.id)===d.id).id},'Награда получена','reward');
+    case 'claim':{
+      const q=view.quests.find(q=>q.id===d.id);
+      if(q)return mutate({type:'claim',id:q.id},`Задание · +${money(q.reward)} мон.`,'reward');
+      return;
+    }
   }
 }
 document.addEventListener('pointerdown',()=>sound.unlock(),{passive:true});
@@ -541,7 +584,7 @@ document.addEventListener('keydown',e=>{
 document.addEventListener('click',e=>{
   const button=e.target.closest('button');
   if(button&&!button.disabled)handleClick(button).catch(report);
-  if(e.target===sheet) {
+  if(e.target===sheet&&!busy()) {
     const r=sheet.getBoundingClientRect();
     if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeSheet();
   }
@@ -581,7 +624,7 @@ async function enter(device=false) {
   }finally{connecting=false;}
 }
 async function start() {
-  setupTelegram(back,hide);
+  setupTelegram(back,hide,syncView);
   subscribe(syncView);
   await enter();
   let day=Math.floor(gameNow()/86400000);
@@ -593,6 +636,13 @@ async function start() {
     for (const clock of document.querySelectorAll('[data-until]')) {
       const ms=Number(clock.dataset.until)-now;
       clock.textContent=ms>0?countdown(ms):'Доступно';
+    }
+    if(current()?.key==='balance' && view.coins<100 && view.freeAt<=now){
+      const free=$('[data-action="free-mode"][hidden]',sheet);
+      if(free){
+        free.hidden=false;
+        $('[data-action="quests"]',sheet).classList.replace('primary','secondary');
+      }
     }
     if(nextDay!==day || (view.wheel.boostUntil<=now && view.wheel.boostUntil>prev) ||
       (view.coins<100 && view.freeAt<=now && view.freeAt>prev)) { day=nextDay;syncView(); }

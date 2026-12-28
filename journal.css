@@ -4,6 +4,9 @@
 .jr-tabs button{border-radius:12px;color:var(--muted)}
 .jr-tabs [aria-pressed=true]{background:var(--card);color:var(--accent)}
 .jr-summary{padding:5px 3px;gap:5px}
+.jr-summary [data-action=badges]{margin-top:5px;min-height:44px;font-size:14px}
+.jr-reward{color:var(--accent);font-weight:800;padding:6px 0}
+.jr-reward:empty{display:none}
 .jr-line,.jr-meter,.jr-line strong,.jr-done{display:flex;align-items:center;gap:7px}
 .jr-line{justify-content:space-between;flex-wrap:wrap;font-weight:700}
 .jr-line strong{font-size:16px;color:var(--accent)}

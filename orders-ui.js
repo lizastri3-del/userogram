@@ -3,6 +3,15 @@ import { coins, escape as esc, icon } from './icons.js';
 const back = '<button class="secondary wide" data-action="back">Назад</button>';
 const close = '<button class="secondary wide" data-action="close">Закрыть</button>';
 
+// Если заказы открыты из подтверждения продажи, ограничиваем выбор этими выпусками.
+export function matchingOrders(entries, scope) {
+  if (!scope) return entries;
+  const selected = new Map(scope.map(item => [item.name, item.edition]));
+  return entries.map(entry => ({
+    ...entry, matches: entry.matches.filter(m => selected.get(m.name) === m.edition),
+  }));
+}
+
 function card({ id, title, details, bonus, done, matches }) {
   const count = matches.length;
   const status = done ? 'Выполнено' : count ? `Выбрать ник · ${count}` : 'Нет подходящих ников';
@@ -14,8 +23,11 @@ function card({ id, title, details, bonus, done, matches }) {
 }
 
 export function ordersSheet(v, data = {}) {
-  const { day, entries } = v.orders;
+  const { day } = v.orders;
+  const entries = matchingOrders(v.orders.entries, data.scope);
   if (data.id == null) return ['Заказы', `
+    ${data.updated ? '<p class="note" role="status">Начался новый день. Условия заказов обновились.</p>' : ''}
+    ${data.scope ? '<div class="info-bar">Только ники из списка сдачи</div>' : ''}
     <p class="note">Игровые коллекционеры принимают по одному нику в сутки. Премия добавляется к выкупу. Новые заказы в 00:00 UTC.</p>
     ${entries.map(card).join('')}
     <p class="note">Подойдут ники из 6–8 символов без метки «Слово». Защищённые, избранные, ники в слотах и на рынке не участвуют.</p>
