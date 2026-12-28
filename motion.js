@@ -10,6 +10,7 @@ const scenes = [
 const single = { duration: 3420, wait: [1] };
 const pair = { duration: 4410, wait: [1, 2], span: 2, first: 1930 };
 const burstDuration = 610;
+const waveDuration = 720;
 const tones = ['#7ecaff', '#92aaff', '#b69bff', '#bd95ed', '#8ca7ff',
   '#6ddcd4', '#78c6f5', '#93b4e0', '#a8bdd9'];
 const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
@@ -20,7 +21,19 @@ function pattern({ traits = [] }) {
   if (traits.some(t => /повтор|две подряд|repeat/i.test(t))) return 'repeat';
 }
 
-export function rarity(item) {
+const wordTiers = [
+  null,
+  { label: 'Звёздный', color: '#73eaff' },
+  { label: 'Лунный', color: '#e5afff' },
+  { label: 'Солнечный', color: '#ffcb82' },
+];
+
+function wordRarity(item) {
+  const tier = item.word?.tier;
+  return Number.isInteger(tier) && wordTiers[tier];
+}
+
+function baseRarity(item) {
   const length = item.name.length;
   if (length <= 2) return { label: 'Легендарный', color: '#ffd36e' };
   if (length === 3) return { label: 'Мифический', color: '#ff8cbf' };
@@ -29,6 +42,11 @@ export function rarity(item) {
   if (length === 5 || trait === 'repeat') return { label: 'Необычный', color: '#61e9ac' };
   if (trait === 'sequence') return { label: 'Редкий', color: '#68adff' };
   return { label: 'Обычный', color: '#a5bad4' };
+}
+
+export function rarity(item) {
+  const word = wordRarity(item);
+  return word ? { ...word } : baseRarity(item);
 }
 
 function markedLetters(item) {
@@ -151,13 +169,16 @@ function settle(cell, since, length) {
 function makeRow(host, item, scene, count, reduced) {
   const { name, probability } = item;
   const length = name.length;
-  const { color } = rarity(item);
+  const base = baseRarity(item);
+  const word = wordRarity(item);
+  const { color } = word || base;
   const marked = markedLetters(item);
   const row = part(host, 'row');
   const body = part(row, 'body');
   body.style.setProperty('--letters', length);
   const plate = part(body, 'plate');
   const flare = part(plate, 'flare');
+  let wave;
   part(plate, 'at', '@');
   const cells = schedule(length, scene).map((cue, i) => {
     const slot = part(plate, 'slot');
@@ -233,7 +254,7 @@ function makeRow(host, item, scene, count, reduced) {
     else if (reduced) nextTint = tones[8];
     else if (chosen >= 0) {
       const waiting = final.slow && age >= -final.slow * 0.8;
-      nextTint = waiting ? scene.tint || (length <= 5 ? color : '#9aafff') : tones[8];
+      nextTint = waiting ? scene.tint || (length <= 5 ? base.color : '#9aafff') : tones[8];
     }
     if (tint !== nextTint) body.style.color = tint = nextTint;
     if (!reduced) {
@@ -243,7 +264,7 @@ function makeRow(host, item, scene, count, reduced) {
         plate.style.setProperty('--halo', halo);
         traced = halo === 0;
       }
-      const sweep = (age >= 0 ? age : chosen) / 540;
+      const sweep = (age >= 0 && !word ? age : chosen) / 540;
       if (sweep >= 0 && sweep < 1) {
         flare.style.opacity = 1 - sweep ** 3;
         flare.style.setProperty('--sweep', `${-55 + sweep * 258}%`);
@@ -253,7 +274,23 @@ function makeRow(host, item, scene, count, reduced) {
       const showOdds = probability > 0 && probability <= 1;
       if (!body.hasAttribute('data-revealed')) {
         body.setAttribute('data-revealed', '');
+        if (word) {
+          plate.setAttribute('data-word', String(item.word.tier));
+          const orbit = part(plate, 'orbit');
+          if (!reduced && age < waveDuration) wave = part(orbit, 'wave');
+        }
         for (const index of marked) cells[index].slot.className += ' ug-roll-marked';
+      }
+      if (wave) {
+        // Один блик на всю строку, без таймеров и измерений ширины букв.
+        const phase = clamp(age / waveDuration);
+        if (phase === 1) {
+          wave.remove();
+          wave = null;
+        } else {
+          wave.style.transform = `translateX(${-50 + phase * 220}%)`;
+          wave.style.opacity = .55 * Math.min(1, phase * 6, (1 - phase) * 5);
+        }
       }
       const progress = reduced ? 1 : ease(clamp((age - 160) / 535));
       if (!reduced) body.style.setProperty('--rise', progress);

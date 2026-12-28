@@ -1,0 +1,53 @@
+import { coins, escape as esc, icon } from './icons.js';
+
+const back = '<button class="secondary wide" data-action="back">Назад</button>';
+const close = '<button class="secondary wide" data-action="close">Закрыть</button>';
+
+function card({ id, title, details, bonus, done, matches }) {
+  const count = matches.length;
+  const status = done ? 'Выполнено' : count ? `Выбрать ник · ${count}` : 'Нет подходящих ников';
+  return `<button class="order-card" data-action="order-choose" data-id="${esc(id)}" ${count ? '' : 'disabled'}>
+    <b>${esc(title)}</b><span class="order-bonus">+${coins(bonus, 16)}</span>
+    <span class="order-rule">${esc(details)}</span>
+    <small>${status}${count ? icon('right', 15) : ''}</small>
+  </button>`;
+}
+
+export function ordersSheet(v, data = {}) {
+  const { day, entries } = v.orders;
+  if (data.id == null) return ['Заказы', `
+    <p class="note">Игровые коллекционеры принимают по одному нику в сутки. Премия добавляется к выкупу. Новые заказы в 00:00 UTC.</p>
+    ${entries.map(card).join('')}
+    <p class="note">Подойдут ники из 6–8 символов без метки «Слово». Защищённые, избранные, ники в слотах и на рынке не участвуют.</p>
+    ${close}`];
+
+  const order = entries.find(entry => entry.id === data.id);
+  if (!order || order.done || (data.day != null && data.day !== day)) {
+    return ['Заказы', `<p class="note">Заказ уже недоступен. Проверь список заказов.</p>${back}`];
+  }
+  const { id, title, details, matches, bonus } = order;
+  const editions = new Map(matches.map(m => [m.name, m.edition]));
+  const items = v.owned.filter(i => editions.get(i.name) === i.edition);
+  if (!data.item) return [title, `
+    <p class="note">${esc(details)} · Выкуп + ${coins(bonus)}</p>
+    ${items.map(i => `<button class="order-item" data-action="order-review" data-id="${esc(id)}"
+        data-name="${esc(i.name)}" data-edition="${i.edition}">
+        <span>@${esc(i.name)}<small>${i.edition === 1 ? 'Оригинал' : `Выпуск №${i.edition}`}</small></span>
+        ${coins(i.price + bonus, 16)}${icon('right', 16)}
+      </button>`).join('') || '<p class="note">В коллекции пока нет подходящих ников.</p>'}
+    ${back}`];
+
+  const item = items.find(i => i.name === data.item.name && i.edition === data.item.edition);
+  if (!item || data.day !== day) return ['Заказы', `<p class="note">Выбери ник заново.</p>${back}`];
+  return ['Сдать ник?', `
+    <div class="kv"><span>${esc(title)}</span><b>@${esc(item.name)} · №${item.edition}</b></div>
+    <div class="kv"><span>Выкуп</span>${coins(item.price)}</div>
+    <div class="kv"><span>Премия</span>${coins(bonus)}</div>
+    <div class="warning">${icon('shield', 22)}<p>
+      ${item.edition === 1 ? '<b>Оригинал исчезнет навсегда.</b>' : ''}
+      Выпуск закроется, ник вернётся в генератор. История сохранится. Отменить сдачу нельзя.
+    </p></div>
+    <button class="primary wide" data-action="close">Оставить в коллекции</button>
+    <button class="danger wide" data-action="confirm-order">Сдать за ${coins(item.price + bonus)}</button>
+    ${back}`];
+}

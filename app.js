@@ -1,29 +1,32 @@
 import { icon, coins, escape as esc, countdown, money } from './icons.js';
-import { header, nav, playPage, listPage, listItems, bonusPage, soundIcon, rollControls, questLine, reveal, demoResult } from './pages.js';
-import { connect, commit, refresh, pendingPrize, seenPrize, memoryOnly, subscribe, prefs, update, switchPlayer } from './local.js';
-import { sheetContent, proceeds, examples, themes } from './sheets.js';
+import { header, nav, playPage, bonusPage, soundIcon, rollControls, questLine, reveal, demoResult, dustButton } from './pages.js';
+import { listPage, listItems, visibleItems, bulkEligible, ordinary, multiFooter, pagination } from './inventory.js';
+import { PAGE_SIZE, filtered, query } from './catalog.js';
+import { treePage } from './tree-ui.js';
+import { connect, commit, refresh, pendingPrize, seenPrize, memoryOnly, subscribe, prefs, update, switchPlayer, sync, gameNow, loadCatalog } from './local.js';
+import { sheetContent, proceeds, examples, themes, wheelPrizes } from './sheets.js';
 import { setupTelegram, backButton, haptic, fullscreen } from './telegram.js';
 import { createWheel } from './wheel.js';
 import { createSound } from './sound.js';
 import { playRoll } from './motion.js';
-import { PRIZES } from './engine.js';
 
 const $ = (selector,root=document)=>root.querySelector(selector);
 const app=$('#app'), main=$('#content'), hud=$('#hud'), navbar=$('#nav'), sheet=$('#sheet');
 const sound=createSound();
 sound.setEnabled(prefs.sound);
 const tick=event=>sound.play(event);
-const emptyFilter=()=>({query:'',sort:'new',trait:'',original:false,length:0,minimum:0,maximum:0,tab:0,limit:40});
+const emptyFilter=()=>({query:'',sort:'new',trait:'',original:false,length:0,minimum:0,maximum:0,tab:0,limit:PAGE_SIZE,offset:0});
 let filters={market:emptyFilter(),names:emptyFilter()};
 let view,page='roll',wheel=null,selection=null,modals=[],noticeTimer,autoTimer;
 let writing=false,autoLeft=0,controller=null,needsRefresh=false;
 let demoIndex=-1;
+let treeNode=null, fetching=false, connecting=false;
+let catalog=null, catalogTimer, catalogGeneration=0;
 const current=()=>modals.at(-1);
-const busy=()=>writing||!!controller;
-const coinTotal=items=>items.reduce((sum,i)=>sum+i.price,0);
+const busy=()=>writing||!!controller||connecting;
 const match=(i,r)=>i.name===r.name && i.edition===Number(r.edition);
 const findItem=r=>{
-  const found=[...view.owned,...view.market,...view.last,...view.history].find(i=>match(i,r));
+  const found=[...(catalog?.items||[]),...view.owned,...view.market,...view.last,...view.history].find(i=>match(i,r));
   if(!found)throw Error('Карточка устарела. Обнови список.');
   return found;
 };
@@ -38,6 +41,12 @@ function report(err) {
   const message=err?.message || 'Не удалось выполнить действие';
   stopAuto();
   tick('error');
+  if(err?.reconnect && view?.online) {
+    needsRefresh=false;
+    closeSheet();
+    openSheet('connection',{message});
+    return;
+  }
   if(err?.stale){
     selection=null;
     needsRefresh=false;
@@ -65,6 +74,7 @@ function drawHud() {
 }
 function render(keepScroll=false) {
   const scroll=keepScroll?$('.scroll-box')?.scrollTop||0:0;
+  resetCatalog();
   applyPrefs();
   drawHud();
   wheel?.destroy();
@@ -76,20 +86,88 @@ function render(keepScroll=false) {
   }
   else if(page==='bonus'){
     main.innerHTML=bonusPage(view);
-    wheel=createWheel($('#wheel-host'),PRIZES,{tick,index:view.wheel.lastPrize?.index});
+    wheel=createWheel($('#wheel-host'),wheelPrizes(view),{tick,index:view.wheel.lastPrize?.index});
+  } else if(page==='tree') {
+    main.innerHTML=treePage(view,treeNode);
   } else {
     main.innerHTML=listPage(view,page==='market',filters[page],selection);
-    if(selection) renderMulti();
+    requestCatalog(0,scroll);
   }
   if(scroll && $('.scroll-box')) $('.scroll-box').scrollTop=scroll;
 }
-function renderItems() {
-  $('#items').innerHTML=listItems(view,page==='market',filters[page],selection);
+function resetCatalog() {
+  clearTimeout(catalogTimer);
+  catalogGeneration++;
+  catalog=null;
+}
+function requestCatalog(delay=0,scroll=0) {
+  const market=page==='market';
+  const f=filters[page];
+  if(!view.online||!f||(!market && f.tab!==1))return;
+  const source=market?'market':'history';
+  const total=market?view.marketTotal:view.rolls;
+  if(!(total>view[source].length))return;
+  const list=$('#items'),controls=$('.catalog-pages');
+  const generation=catalogGeneration;
+  const show=data=>{
+    catalog=data;
+    f.offset=data.offset;
+    list.innerHTML=listItems(view,market,f,null,data);
+    list.removeAttribute('aria-busy');
+    list.scrollTop=scroll;
+    controls.innerHTML=pagination(data);
+  };
+  if(!f.offset && !filtered(f) && !query(f) && f.sort==='new' && !(market && f.tab)){
+    show({source,items:view[source],total,offset:0});
+    return;
+  }
+  list.setAttribute('aria-busy','true');
+  list.replaceChildren();
+  controls.textContent='Загружаем ники…';
+  const {limit,...params}=f;
+  catalogTimer=setTimeout(async()=>{
+    try {
+      const data=await loadCatalog({...params,source},view.revision);
+      if(generation===catalogGeneration && list.isConnected)show(data);
+    }catch(error){
+      if(generation!==catalogGeneration || !list.isConnected)return;
+      list.removeAttribute('aria-busy');
+      controls.innerHTML='<button data-action="catalog-retry">Обновить список</button>';
+      report(error);
+    }
+  },delay);
+}
+function renderItems(keep=false) {
+  resetCatalog();
+  const list=$('#items');
+  const scroll=keep?list.scrollTop:0;
+  list.innerHTML=listItems(view,page==='market',filters[page],selection);
+  list.scrollTop=scroll;
+  requestCatalog(250,scroll);
   if(selection)renderMulti();
 }
 function renderMulti() {
-  const amount=coinTotal(view.owned.filter(i=>selection.has(i.name)));
-  $('.multi-footer').innerHTML=`<button class="secondary wide" ${selection.size?'':'disabled'} data-action="bulk-sale">Сдать игре (${selection.size}) ${coins(amount)}</button>`;
+  // Не заменяем список: браузер сохраняет якорь прокрутки, фокус и жест касания.
+  for(const row of main.querySelectorAll('#items [data-action="select-item"]:not(:disabled)')){
+    const active=selection.has(row.dataset.name);
+    if(row.getAttribute('aria-pressed')===String(active))continue;
+    row.setAttribute('aria-pressed',String(active));
+    row.classList.toggle('selected',active);
+    $('.square',row).innerHTML=active?icon('check',16):'';
+  }
+  $('.multi-footer').innerHTML=multiFooter(view,filters.names,selection);
+}
+function selectMatching(predicate) {
+  const matches=visibleItems(view,false,filters.names).filter(predicate);
+  selection=new Set(matches.map(item=>item.name));
+  renderMulti();
+}
+function offerSale(list,replace=false) {
+  const items=list.filter(bulkEligible);
+  if(!items.length)return toast('Нет доступных ников. Проверь фильтры, избранное и слоты.');
+  const data={items,bulk:true,skipped:list.length-items.length,common:items.filter(ordinary).length};
+  if(replace)modals.pop();
+  openSheet('cashout',data);
 }
 function go(next,reset=false) {
   if(busy()) return;
@@ -101,6 +179,7 @@ function go(next,reset=false) {
   if(reset && filters[page])filters[page]=emptyFilter();
   view=refresh();
   render();
+  if(view.online && next==='market')syncView();
 }
 function openSheet(key,data={},push=true) {
   if(push)modals.push({key,data});
@@ -138,21 +217,41 @@ function inputPrice(target='#price') {
   const price=Math.round(Number(raw)*100);
   return price>=1&&price<=1e9?price:0;
 }
-function syncView() {
-  if(busy()||sheet.open) {needsRefresh=true;return;}
+async function syncView() {
+  if(!view||fetching)return;
+  if(busy()||sheet.open){needsRefresh=true;return;}
   needsRefresh=false;
-  selection=null;
-  view=refresh();
-  render(true);
+  const previous=view;
+  fetching=true;
+  try {
+    const latest=previous.online?await sync():refresh();
+    if(!view||previous.online!==view.online)return;
+    if(busy()||sheet.open){needsRefresh=true;return;}
+    if(previous.online&&latest.revision<view.revision)return;
+    if(selection){
+      const available=new Map(latest.owned.filter(bulkEligible).map(i=>[i.name,i.edition]));
+      selection=new Set(view.owned.filter(i=>selection.has(i.name)&&available.get(i.name)===i.edition).map(i=>i.name));
+    }
+    view=latest;
+    const search=document.activeElement?.id==='search'?$('#search'):null;
+    const cursor=search?.selectionStart;
+    render(true);
+    if(search && $('#search')){
+      $('#search').focus({preventScroll:true});
+      $('#search').setSelectionRange(cursor,cursor);
+    }
+  }catch(e){if(!busy())report(e);}
+  finally{fetching=false;}
 }
 async function mutate(action,message,event='tap',{stay=false}={}) {
   if(busy())return;
   writing=true;
+  document.body.classList.toggle('sending',!!view.online);
   try {
-    const answer=await commit(action);
+    const answer=await commit(action,view.revision);
     view=answer.view;
     if(!stay)closeSheet();
-    if(action.type==='sell') selection=null;
+    if(action.type==='sell'||action.type==='order')selection=null;
     render(true);
     if(stay){
       for (const {data} of modals) if(data.item)data.item=findItem(data.item);
@@ -161,7 +260,11 @@ async function mutate(action,message,event='tap',{stay=false}={}) {
     if(message)toast(message);
     tick(event);
     return answer.result;
-  } finally { writing=false; }
+  } finally {
+    document.body.classList.remove('sending');
+    writing=false;
+    if(needsRefresh&&!sheet.open)syncView();
+  }
 }
 function stopAuto() {
   if(!autoLeft)return;
@@ -214,7 +317,7 @@ async function spinWheel() {
   button.textContent='Крутим…';
   let result;
   try {
-    ({view,result}=await commit({type:'wheel'}));
+    ({view,result}=await commit({type:'wheel'},view.revision));
     tick('wheel');
     await wheel.spin(result.index,{reduced:prefs.reduced,fast:prefs.fast,signal});
   } catch(e) { if(!signal.aborted)report(e); }
@@ -231,9 +334,10 @@ async function spin(sample=-1) {
   if(busy())return;
   const demo=sample>=0;
   const count=prefs.count;
+  const dustBefore=view.tree.dust;
   if(!demo){
     if(view.owned.length+count>view.capacity){stopAuto();go('names',true);toast('Освободи места или увеличь коллекцию');return;}
-    if(view.coins<count*100 && !(count===1&&view.freeAt<=Date.now())){stopAuto();return openSheet('balance');}
+    if(view.coins<count*100 && !(count===1&&view.freeAt<=gameNow())){stopAuto();return openSheet('balance');}
   }
   closeSheet();
   if(demo && page!=='roll')go('roll');
@@ -252,7 +356,7 @@ async function spin(sample=-1) {
       items=[examples[sample]];
       $('.top-tools').insertAdjacentHTML('beforeend','<small class="example-label">Пример</small>');
     }else{
-      const answer=await commit({type:'roll',count,autoSell:prefs.autoSell});
+      const answer=await commit({type:'roll',count,autoSell:prefs.autoSell},view.revision);
       view=answer.view;
       items=answer.result.items;
       sold=answer.result.sold;
@@ -262,20 +366,26 @@ async function spin(sample=-1) {
     if(!signal.aborted)await playRoll(stage,items,{variant:demo?sample:undefined,fast:!demo&&prefs.fast,reduced:prefs.reduced,signal,tick});
     if(!signal.aborted){
       if(prefs.haptic)haptic();
-      if(items.some(i=>i.name.length<=4))tick('rare');
+      if(items.some(i=>i.name.length<=4||i.word))tick('rare');
       $('#status').textContent=items.map(i=>'@'+i.name).join(', ');
     }
   } catch(e) { if(!signal.aborted)report(e); }
   finally {
     controller=null;lockUi(false);
     if(autoLeft>0)autoLeft--;
-    if(needsRefresh){view=refresh();needsRefresh=false;}
+    if(needsRefresh&&!view.online){view=refresh();needsRefresh=false;}
     const rare=items.some(i=>i.name.length<=5||i.traits.length);
     if(rare || view.owned.length+count>view.capacity || view.coins<count*100 || document.hidden)autoLeft=0;
     const origin=!signal.aborted&&!prefs.reduced&&items.length===1
       ?$('.ug-roll-plate',stage)?.getBoundingClientRect():null;
     drawHud();
     $('.example-label')?.remove();
+    $('.dust-quick').outerHTML=dustButton(view);
+    if(!demo && view.tree.dust>dustBefore && !signal.aborted && !prefs.reduced){
+      const dust=$('.dust-quick');
+      dust.dataset.gained='+'+(view.tree.dust-dustBefore);
+      dust.classList.add('earned');
+    }
     stage.dataset.state=view.last.length?'result':'idle';
     stage.innerHTML=reveal(view);
     $('.play-controls').innerHTML=rollControls(view,autoLeft);
@@ -284,6 +394,7 @@ async function spin(sample=-1) {
     else if(autoLeft) autoTimer=setTimeout(()=>spin().catch(report),prefs.fast?520:1100);
     finishReveal(stage,origin);
     if(sold) toast(`Автопродажа · +${money(sold)}`);
+    if(needsRefresh&&!sheet.open)syncView();
   }
 }
 async function handleClick(button) {
@@ -291,6 +402,9 @@ async function handleClick(button) {
   const a=d.action;
   if(a==='stop'){stopAuto();return;}
   if(busy())return;
+  if(a==='play-offline')return enter(true);
+  if(a==='play-online')return enter(false);
+  if(!view)return;
   if (autoLeft)stopAuto();
   if(d.page){tick('tap');go(d.page);return;}
   if(!a)return;
@@ -301,7 +415,47 @@ async function handleClick(button) {
   switch(a) {
     case 'roll':return spin();
     case 'mode':case 'auto':case 'profile':case 'odds':case 'balance':case 'luck':case 'rules':
-    case 'themes':case 'settings':case 'market-help':case 'wheel-info':case 'examples':return openSheet(a);
+    case 'themes':case 'settings':case 'market-help':case 'wheel-info':case 'examples':
+    case 'journal':case 'orders':case 'tree-info':case 'world':case 'trades':return openSheet(a);
+    case 'free-mode':update({count:1});go('roll');return;
+    case 'rankings':
+      if(view.online&&!sheet.open) {
+        await syncView();
+        if(sheet.open||busy()||!view)return;
+      }
+      return openSheet('rankings');
+    case 'rank-tab':case 'journal-tab':
+      data.tab=d.tab;redrawSheet();$('.sheet-body',sheet).scrollTop=0;return;
+    case 'badge':return mutate({type:'badge',id:d.id},'Награда получена','reward',{stay:true});
+    case 'order-choose':return openSheet('orders',{id:d.id,day:view.orders.day});
+    case 'order-review':return openSheet('orders',{id:d.id,item:findItem(d),day:view.orders.day});
+    case 'confirm-order': {
+      const result=await mutate({type:'order',id:data.id,day:data.day,name:i.name,edition:i.edition,confirmOriginal:true},'','coin');
+      if(result)toast(`Заказ выполнен · +${money(result.sold)}`);
+      return;
+    }
+    case 'tree-open':return go('tree');
+    case 'tree-node':treeNode=d.id;render(true);tick('tap');return;
+    case 'skill':{
+      const node=view.tree.nodes.find(n=>n.id===d.id);
+      if(!node||node.locked||node.level===node.max)return;
+      treeNode=d.id;
+      await mutate({type:'skill',id:d.id,level:node.level,stage:view.tree.stage},'','equip');
+      if(prefs.haptic)haptic();
+      if(view.tree.ready)toast('Дерево заполнено. Нажми на звезду в центре!');
+      return;
+    }
+    case 'ascend':return openSheet('ascend',{stage:view.tree.stage});
+    case 'confirm-ascend':{
+      treeNode=null;
+      const result=await mutate({type:'ascend',stage:data.stage},'','reward');
+      if(result){
+        if(prefs.haptic)haptic();
+        $('.tree-page')?.classList.add('new-stage');
+        toast(`Этап ${result.stage} · +${money(result.reward)} монет`);
+      }
+      return;
+    }
     case 'back':return back();
     case 'close':return closeSheet();
     case 'home':return go('roll');
@@ -318,9 +472,18 @@ async function handleClick(button) {
     case 'style':update({[d.key]:d.value});applyPrefs();redrawSheet();tick('tap');return;
     case 'fullscreen':fullscreen();return;
     case 'sample':return spin(Number(d.variant));
-    case 'switch':switchPlayer();filters={market:emptyFilter(),names:emptyFilter()};go('roll');toast(`Игрок: ${view.label}`);return;
-    case 'tab':selection=null;f.tab=Number(d.index);f.limit=40;render();return;
-    case 'more':f.limit+=40;renderItems();return;
+    case 'switch':{
+      if(view.online)return;
+      switchPlayer();treeNode=null;filters={market:emptyFilter(),names:emptyFilter()};go('roll');
+      const prize=pendingPrize();
+      if(prize)announcePrize(prize);else toast(`Игрок: ${view.label}`);
+      return;
+    }
+    case 'tab':selection=null;f.tab=Number(d.index);f.limit=PAGE_SIZE;f.offset=0;render();return;
+    case 'more':f.limit+=PAGE_SIZE;renderItems(true);return;
+    case 'catalog-prev':case 'catalog-next':case 'catalog-retry':
+      if(a!=='catalog-retry')f.offset=Math.max(0,f.offset+(a==='catalog-next'?PAGE_SIZE:-PAGE_SIZE));
+      resetCatalog();requestCatalog();return;
     case 'filters':return openSheet('filters',{market:page==='market',items:page==='market'?view.market:[...view.history,...view.owned]});
     case 'clear-filters':closeSheet();filters[page]=emptyFilter();render();return;
     case 'apply-filters': {
@@ -328,7 +491,7 @@ async function handleClick(button) {
       if(data.market && ((!minimum && $('#f-min').value.trim()) || (!maximum && $('#f-max').value.trim())))
         throw Error('Укажи цену от 0,01 до 10 000 000 или оставь поле пустым.');
       if(maximum&&minimum>maximum)throw Error('Минимальная цена выше максимальной.');
-      Object.assign(f,{minimum,maximum,length:Number($('#f-length').value),sort:$('#f-sort').value,trait:$('#f-trait').value,original:$('#f-original').checked,limit:40});
+      Object.assign(f,{minimum,maximum,length:Number($('#f-length').value),sort:$('#f-sort').value,trait:$('#f-trait').value,original:$('#f-original').checked,limit:PAGE_SIZE,offset:0});
       closeSheet();render();return;
     }
     case 'detail':case 'sell':case 'lot':return openSheet(a,{item:findItem(d)});
@@ -337,16 +500,26 @@ async function handleClick(button) {
     case 'best':return mutate({type:'best'},'Выбраны лучшие ники','equip',{stay:true});
     case 'upgrade':return openSheet('upgrade',{upgrade:view.upgrades.find(u=>String(u.id)===d.id)});
     case 'confirm-upgrade':return mutate({type:'upgrade',id:data.upgrade.id},'Улучшение куплено','equip');
-    case 'select':selection=selection?null:new Set();f.tab=0;render(true);return;
+    case 'select':selection=selection?null:new Set();f.tab=0;f.offset=0;render(true);return;
     case 'select-item': {
       const item=findItem(d);
-      if(!item.mine||item.listed||item.equipped||item.favorite||item.name.length<=5) return toast('Защищённый ник можно продать только отдельно');
+      if(!selection||!bulkEligible(item))return;
       if(selection.has(d.name))selection.delete(d.name);else selection.add(d.name);
-      renderItems();return;
+      renderMulti();return;
     }
-    case 'bulk-sale':return openSheet('cashout',{items:view.owned.filter(item=>selection.has(item.name))});
+    case 'select-all':return selectMatching(bulkEligible);
+    case 'select-common':return selectMatching(ordinary);
+    case 'select-none':selection.clear();renderMulti();return;
+    case 'sell-all':return offerSale(visibleItems(view,false,f));
+    case 'bulk-sale':return offerSale(view.owned.filter(item=>selection.has(item.name)));
+    case 'cashout-common':return offerSale(data.items.filter(ordinary),true);
     case 'cashout':return openSheet('cashout',{items:[i]});
-    case 'confirm-sale':return mutate({type:'sell',items:data.items.map(({name,edition})=>({name,edition})),confirmOriginal:true},'Монеты зачислены','coin');
+    case 'confirm-sale':{
+      const result=await mutate({type:'sell',items:data.items.map(({name,edition})=>({name,edition})),
+        confirmOriginal:true,bulk:!!data.bulk,confirmValuable:!!$('#sell-valuable')?.checked},'','coin');
+      if(result)toast(`Сдано: ${data.items.length} · +${money(result.sold)}`);
+      return;
+    }
     case 'sell-form':case 'buy':return openSheet(a,{item:i});
     case 'post-lot': {
       const ask=inputPrice();
@@ -374,32 +547,56 @@ document.addEventListener('click',e=>{
   }
 });
 document.addEventListener('input',e=>{
-  if(e.target.id==='price')$('.proceeds').innerHTML=inputPrice()?proceeds(inputPrice()):'Укажи сумму в монетах';
-  if(e.target.id==='search'){filters[page].query=e.target.value;filters[page].limit=40;renderItems();}
+  if(e.target.id==='sell-valuable')$('[data-action="confirm-sale"]',sheet).disabled=!e.target.checked;
+  if(e.target.id==='price')$('.proceeds').innerHTML=inputPrice()?proceeds(inputPrice(),current().data.item.price):'Укажи сумму в монетах';
+  if(e.target.id==='search'){Object.assign(filters[page],{query:e.target.value,limit:PAGE_SIZE,offset:0});renderItems();}
 });
 sheet.addEventListener('cancel',e=>{e.preventDefault();back();});
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden)hide();
   else if(view)syncView();
 });
+async function enter(device=false) {
+  if(connecting)return;
+  connecting=true;
+  resetCatalog();
+  needsRefresh=false;
+  closeSheet();stopAuto();wheel?.destroy();wheel=null;
+  view=null;page='roll';selection=null;treeNode=null;demoIndex=-1;
+  filters={market:emptyFilter(),names:emptyFilter()};
+  backButton(false);
+  hud.replaceChildren();navbar.replaceChildren();
+  main.innerHTML=`<section class="login-panel" role="status"><img src="assets/mark.webp" alt=""><h2>Юзерограм</h2><p>Загружаем твою коллекцию…</p></section>`;
+  try {
+    view=await connect(device);
+    render();
+    const prize=pendingPrize();
+    if(prize)announcePrize(prize);
+    if(!view.online&&memoryOnly())toast('Хранилище недоступно. Прогресс до закрытия страницы.',true);
+  }catch(e){
+    view=null;
+    main.innerHTML=`<section class="login-panel"><img src="assets/mark.webp" alt=""><h2>Не удалось открыть игру</h2><p>${esc(e.message)}</p>
+      <button class="primary" data-action="${device?'play-offline':'play-online'}">Повторить</button>
+      ${!device&&e.reconnect?'<button class="secondary" data-action="play-offline">Играть на устройстве</button><small>У местной игры отдельное сохранение.</small>':''}</section>`;
+  }finally{connecting=false;}
+}
 async function start() {
-  view=await connect();
-  render();
-  subscribe(syncView);
   setupTelegram(back,hide);
-  if(pendingPrize()) announcePrize(pendingPrize());
-  if(memoryOnly())toast('Хранилище недоступно. Прогресс до закрытия страницы.',true);
-  let day=Math.floor(Date.now()/86400000);
+  subscribe(syncView);
+  await enter();
+  let day=Math.floor(gameNow()/86400000);
+  let prev=gameNow();
   setInterval(()=>{
-    if(document.hidden||busy())return;
-    const now=Date.now();
+    if(!view||document.hidden||busy())return;
+    const now=gameNow();
     const nextDay=Math.floor(now/86400000);
     for (const clock of document.querySelectorAll('[data-until]')) {
       const ms=Number(clock.dataset.until)-now;
       clock.textContent=ms>0?countdown(ms):'Доступно';
     }
-    if(nextDay!==day || (view.wheel.boostUntil>0 && view.wheel.boostUntil<=now && view.wheel.boostUntil>now-1200) ||
-      (view.coins<100 && view.freeAt<=now && view.freeAt>now-1200)) { day=nextDay;syncView(); }
+    if(nextDay!==day || (view.wheel.boostUntil<=now && view.wheel.boostUntil>prev) ||
+      (view.coins<100 && view.freeAt<=now && view.freeAt>prev)) { day=nextDay;syncView(); }
+    prev=now;
   },1000);
 }
 start().catch(e=>{

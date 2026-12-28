@@ -1,0 +1,25 @@
+.order-card,.order-item {
+  width:100%;padding:12px 15px;text-align:left;border:1px solid var(--line);
+  border-radius:16px;background:var(--card);overflow-wrap:anywhere;
+}
+.order-card {
+  --ink:var(--accent);
+  display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;
+  border-left:3px solid var(--ink);
+  background:linear-gradient(115deg,color-mix(in srgb,var(--ink) 9%,transparent),transparent 65%),var(--card);
+}
+.order-card[data-id=byte]{--ink:var(--blue)}
+.order-card[data-id=echo]{--ink:var(--gold)}
+.order-card:disabled{opacity:1;background:var(--sub);border-color:var(--line)}
+.order-card b,.order-card:enabled small{color:var(--ink)}
+.order-card:disabled b{color:var(--light)}
+.order-rule,.order-card small{grid-column:1/-1}
+.order-rule{font-size:14px;color:var(--light);font-weight:600}
+.order-bonus,.order-card small{display:flex;align-items:center;gap:3px}
+.order-bonus{color:var(--gold)}
+.order-item>span:first-child{min-width:0;margin-right:auto}
+.order-item small{display:block;margin-top:3px}
+@media(max-width:360px),(max-height:540px){
+  .order-card,.order-item{padding:9px 11px}
+  .order-card{row-gap:3px}
+}

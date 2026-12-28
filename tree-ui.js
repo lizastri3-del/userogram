@@ -1,0 +1,117 @@
+import { icon, coins, escape as esc } from './icons.js';
+
+// Coordinates shared by the SVG connections and the HTML buttons.
+const center = [50, 49];
+const points = [[29, 26], [11, 61], [71, 26], [89, 61], [40, 82], [68, 82]];
+const glyphs = [
+  'M12 12C2 14 1 7 5 7 4 2 12 1 12 12ZM12 12C10 2 17 1 17 5 22 4 23 12 12 12ZM12 12C22 10 23 17 19 17 20 22 12 23 12 12ZM12 12C14 22 7 23 7 19 2 20 1 12 12 12ZM12 12Q11 19 4 22',
+  'M3 16 2 6l6 5 4-8 4 8 6-5-1 10ZM4 20h16M12 12v1',
+  'M8 5H5v16h14V5h-3M9 3h6v4H9zM8 14l3 3 5-6',
+  'M21 13a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM9 2l3 5 3-5ZM12 10v6m-3-3h6M5.7 6.7l2 2m8.6 8.6 2 2m0-12.6-2 2m-8.6 8.6-2 2',
+  'M3 20 9 4h2l6 16M5 15h10M19 3q0 4 4 4-4 0-4 4 0-4-4-4 4 0 4-4Z',
+  'M12 5a8.5 8.5 0 1 1-8 12M9 2h6m-3 0v3m6 2 2-2M2 9h6m-7 4h5m8-4-4 5h4l-2 4',
+  'M12 1C13 8 16 11 23 12 16 13 13 16 12 23 11 16 8 13 1 12 8 11 11 8 12 1ZM5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1'
+];
+const glyph = i => `<svg class="tree-symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${glyphs[i]}"/></svg>`;
+const dust = n => `<span class="tree-dust">${icon('sparkle',18)}${n.toLocaleString('ru-RU')}</span>`;
+const full = node => node.level >= node.max;
+
+function map(t, selected) {
+  const links = t.nodes.map((node,i)=>{
+    const from = i%2 ? points[i-1] : center;
+    const to = points[i];
+    const bright = selected?.branch === node.branch || node.level > 0;
+    return `<g class="tree-b${node.branch} ${node.locked?'sealed':bright?'lit':''}">
+      <path d="M${from}L${to}" vector-effect="non-scaling-stroke"/>
+      <circle cx="${(from[0]+to[0])/2}" cy="${(from[1]+to[1])/2}" r=".7"/>
+    </g>`;
+  }).join('');
+  const buttons = t.nodes.map((node,i)=>{
+    const [x,y] = points[i];
+    const state = node.locked?'sealed':full(node)?'complete':node.cost<=t.dust?'available':'';
+    const label = `${esc(node.title)}, уровень ${node.level} из ${node.max}${node.locked?', закрыто':''}`;
+    return `<button class="tree-node tree-b${node.branch} ${state}" style="left:${x}%;top:${y}%"
+      data-action="tree-node" data-id="${esc(node.id)}" aria-label="${label}" aria-pressed="${node===selected}">
+      ${glyph(i)}<span class="tree-pips" aria-hidden="true">${Array.from({length:node.max},(_,j)=>`<i class="${j<node.level?'filled':''}"></i>`).join('')}</span>
+      ${node.locked||full(node)?`<span class="tree-mark">${icon(node.locked?'lock':'check',13)}</span>`:''}
+    </button>`;
+  }).join('');
+  return `<div class="tree-map" role="group" aria-label="Дерево улучшений">
+    <svg class="tree-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      <ellipse cx="50" cy="49" rx="43" ry="40"/><ellipse cx="50" cy="49" rx="29" ry="29"/>
+      ${links}
+    </svg>
+    ${buttons}
+    <button class="tree-node tree-core ${t.ready?'ready':''}" style="left:${center[0]}%;top:${center[1]}%"
+      data-action="${t.ready?'ascend':'tree-node'}" data-id="center" aria-label="Переход на этап ${t.stage+1}, ${t.filled} из ${t.total}" aria-pressed="${!selected}">
+      <svg class="tree-ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47" pathLength="${t.total}" stroke-dasharray="${t.filled} ${t.total}"/></svg>
+      ${glyph(6)}<b>${t.filled}/${t.total}</b>
+    </button>
+  </div>`;
+}
+
+function detail(t,node) {
+  if (!node) return `<div class="tree-detail tree-next">
+    <h2>Этап ${t.stage+1} ${coins(t.reward)}</h2>
+    <p>${t.stage<=10?'Навсегда: +1 п. п. к удаче и её пределу.':'Награда за завершение этапа.'}</p>
+    ${t.ready?`<button class="primary" data-action="ascend">Перейти на этап ${t.stage+1} ${icon('right',18)}</button>`:
+      `<button class="secondary" data-action="tree-info">${icon('lock',17)}Прокачай все узлы · ${t.filled}/${t.total}</button>`}
+  </div>`;
+  const b = t.bonuses;
+  const values = [`${100+b.luck}%`,`${150+b.cap}%`,`+${b.quests}%`,`+${b.wheel}%`,`${3+b.words}%`,`${10-b.freeMinutes} мин`];
+  const required = t.nodes.find(n=>n.id===node.requires);
+  let action;
+  if (node.locked && required) {
+    action = `<button class="secondary" data-action="tree-node" data-id="${esc(required.id)}">${icon('lock',16)}Сначала: ${esc(required.title)} ${required.max}/${required.max}${icon('right',15)}</button>`;
+  } else if (full(node)) {
+    action = `<div class="tree-max">${icon('check',18)}Максимальный уровень</div>`;
+  } else {
+    const short = node.cost-t.dust;
+    action = `<button class="${short>0?'secondary':'primary'}" data-action="skill" data-id="${esc(node.id)}" ${short>0||node.locked?'disabled':''}>
+      ${short>0?`Не хватает ${short} · Цена`:'Улучшить за'} ${dust(node.cost)}
+    </button>`;
+  }
+  return `<div class="tree-detail tree-b${node.branch}">
+    <h2><span>${esc(node.title)} <small>${node.level}/${node.max}</small></span><b>Сейчас ${values[t.nodes.indexOf(node)]}</b></h2>
+    <p>${esc(node.description)}</p>${action}
+  </div>`;
+}
+
+export function treePage(v,selectedId) {
+  const t = v.tree;
+  const selected = t.ready || selectedId==='center' ? null :
+    t.nodes.find(n=>n.id===selectedId) ?? t.nodes.filter(n=>!n.locked&&!full(n)).sort((a,b)=>a.cost-b.cost)[0];
+  const stars = [[8,22],[37,8],[77,49],[32,66],[55,73],[93,28],[22,81],[61,12],[80,89],[17,43]];
+  return `<section class="tree-page scroll-box" aria-label="Рост">
+    <div class="tree-sky">
+      <div class="galaxy" aria-hidden="true">${stars.map(([x,y],i)=>`<i class="glint" style="--gx:${x}%;--gy:${y}%;--gs:${3+i%5}px;--delay:-${i*.6}s"></i>`).join('')}</div>
+      <div class="tree-bar">
+        <h1>Этап ${t.stage}</h1>
+        <button data-action="tree-info" aria-label="Звёздная пыль: ${t.dust}. Как играть">${dust(t.dust)}${icon('info',17)}</button>
+        <button class="quiet speaker" data-action="rankings" aria-label="Рейтинг">${icon('medal',22)}</button>
+      </div>
+      ${map(t,selected)}
+    </div>
+    <div aria-live="polite">${detail(t,selected)}</div>
+  </section>`;
+}
+
+export function treeSheet(key,v) {
+  const t = v.tree;
+  const reward = `<div class="info-bar">${icon('sparkle')}Награда за переход <strong>${coins(t.reward)}</strong></div>`;
+  const reset = `<p class="note">Уровни узлов и их временные бонусы сбросятся. Ники, места в коллекции, слоты, монеты и остаток звёздной пыли сохранятся.</p>`;
+  if (key==='ascend') return [`Перейти на этап ${t.stage+1}?`,`
+    ${reward}
+    ${t.stage<=10?'<p>Базовая удача и её предел навсегда вырастут на 1 процентный пункт каждый.</p>':''}
+    ${reset}
+    <div class="pair"><button class="secondary wide" data-action="close">Отмена</button>
+      <button class="primary wide" data-action="confirm-ascend" ${t.ready?'':'disabled'}>Перейти</button></div>`];
+  if (key==='tree-info') return ['Дерево улучшений',`
+    <div class="info-bar">${icon('sparkle')}Звёздная пыль <strong>${t.dust.toLocaleString('ru-RU')}</strong></div>
+    <p>Каждая крутка даёт 1 пылинку, а если выпало слово — ещё 2.</p>
+    <p>Выбери узел и потрать пыль на улучшение. Ромбы под значком показывают уровни. Заполни оба, чтобы открыть следующий узел ветви.</p>
+    <div class="kv"><span>Этап ${t.stage}</span><b>${t.filled} / ${t.total}</b></div>
+    <p>Когда все узлы заполнены, нажми на центральную звезду. Первые 10 переходов навсегда добавляют по 1 процентному пункту к базовой удаче и её пределу.</p>
+    ${reward}${reset}
+    <button class="secondary wide" data-action="close">Понятно</button>`];
+}

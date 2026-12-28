@@ -1,5 +1,12 @@
 // Деньги — сотые монеты, удача внутри расчётов — целые проценты,
 // веса длин — миллионные доли. В сохранение попадают только данные JSON.
+import { wordInfo, wordsFor, WORD_COUNT } from './words.js';
+import { addDust, applyTree, treeView } from './tree.js';
+import { rankings } from './rankings.js';
+import { journalView, claimBadge } from './journal.js';
+import { ordersView, validateOrder } from './orders.js';
+import { PAGE_SIZE, filterItems } from './catalog.js';
+
 const DAY = 86_400_000;
 const MINUTE = 60_000;
 const ROLL_COST = 100;
@@ -31,17 +38,10 @@ const QUESTS = [
   { id: 'week', title: 'Сделай 30 круток за неделю', goal: 30, reward: 1_000, weekly: true },
 ];
 
-const WORDS = new Set(`
-  ace air angel apple aqua arch art ash atlas aurora autumn bear berry bird black blue
-  bunny byte candy cat cherry cloud code comet coral crown crystal dark dawn day dream
-  dusk echo ember fire fish flame flower forest fox frost galaxy game ghost gold green
-  happy heart hero home honey ice iris ivy jade jazz king kitty lake leaf lemon light
-  lily lion love lucky luna magic mango mars mint moon music neon night ninja north
-  nova ocean orbit orbital owl panda pearl phoenix pink pixel planet play pop queen
-  rain rainbow red river robot rocket rose ruby sea shadow silver sky snow solar spark
-  star stone storm summer sun sunrise sunset tea tiger time tree violet water wave
-  white wild wind winter wolf world zen zero kot lis mir more nebo svet zima vesna
-`.trim().split(/\s+/));
+const TRANSLIT = new Set(['kot','lis','mir','nebo','svet','zima','vesna']);
+export const priceFor = name => PRICES[name.length - 1] + (wordInfo(name)?.bonus || 0);
+const boosted = (value, percent) => Math.floor(value * (100 + percent) / 100);
+const wordRate = bonuses => 3 + bonuses.words;
 
 function check(ok, message) {
   if (!ok) throw new Error(message);
@@ -82,7 +82,7 @@ function normalize(name) {
 
 function properties(name) {
   const traits = [];
-  if (WORDS.has(name)) traits.push('Слово');
+  if (wordInfo(name) || TRANSLIT.has(name)) traits.push('Слово');
   if (/(.)\1/.test(name)) traits.push('Повтор');
   if (name.length >= 3 && name === [...name].reverse().join('')) traits.push('Палиндром');
   for (let i = 2; i < name.length; i++) {
@@ -93,6 +93,15 @@ function properties(name) {
     }
   }
   return traits;
+}
+
+// Ранее открытые слова получают новую оценку и свойство при чтении.
+function traitsFor(state, name) {
+  const { traits } = state.names[name];
+  return wordInfo(name) && !traits.includes('Слово') ? ['Слово', ...traits] : traits;
+}
+function itemLuck(state, name) {
+  return LUCK[name.length-1] + Math.min(3, traitsFor(state, name).length) * 2;
 }
 
 // Сначала идут все строки без подчёркивания. Затем для каждой внутренней
@@ -161,6 +170,28 @@ function available(pool, length) {
   return size(length) - pool.used.length + pool.returned.length;
 }
 
+const vocabulary = Array.from({length:9},(_,len)=>wordsFor(len).map(name=>({name,value:rank(name)})));
+function position(used, value) {
+  let low = 0, high = used.length;
+  while (low < high) {
+    const mid = Math.floor((low+high)/2);
+    if (used[mid] < value) low = mid + 1;
+    else high = mid;
+  }
+  return low;
+}
+function takeWord(pool, length, random) {
+  const {used, returned} = pool;
+  const recycled = new Set(returned);
+  const free = vocabulary[length].filter(({value}) =>
+    used[position(used,value)] !== value || recycled.has(value));
+  if (!free.length) return null;
+  const {name, value} = free[draw(random,free.length)];
+  if (recycled.has(value)) returned.splice(returned.indexOf(value),1);
+  else used.splice(position(used,value),0,value);
+  return name;
+}
+
 function weightsFor(pools, luck) {
   const weights = WEIGHTS.slice();
   for (let i = 2; i <= 4; i++) {
@@ -181,19 +212,23 @@ function weightsFor(pools, luck) {
   return weights;
 }
 
-function planRoll(state, count, luck, random) {
+function planRoll(state, count, luck, bonuses, random) {
   const pools = state.pools.slice();
   const picks = [];
   for (let n = 0; n < count; n++) {
     const weights = weightsFor(pools, luck);
-    let ticket = draw(random, TOTAL);
+    // У каждой миллионной доли ровно 100 подбилетов. Словарь не меняет ни
+    // распределение длин, ни вероятность одного или двух символов.
+    const drawId = draw(random, TOTAL * 100);
+    let ticket = Math.floor(drawId / 100);
     const i = weights.findIndex(weight => (ticket -= weight) < 0);
     check(i >= 0, 'Свободных ников для всей серии не осталось.');
     // Резервируем всю серию до списания. Ошибка в середине не меняет реестр.
     if (pools[i] === state.pools[i]) {
       pools[i] = { used: pools[i].used.slice(), returned: pools[i].returned.slice() };
     }
-    const name = takeName(pools[i], i + 1, random);
+    const chooseWord = i >= 4 && drawId % 100 >= 100 - wordRate(bonuses);
+    const name = (chooseWord && takeWord(pools[i], i+1, random)) || takeName(pools[i], i + 1, random);
     check(!Object.hasOwn(state.names, name) || current(state, name).owner === null,
       'Ник уже занят. Обнови игру.');
     picks.push({ name, probability: weights[i] / TOTAL });
@@ -270,8 +305,9 @@ function itemFor(state, id, name, edition = state.names[name].issues.length) {
     name, edition, finder: publicLabel(state, record.finder), owner: publicLabel(state, item.owner),
     closed: item.owner === null,
     foundAt: record.issues[0].issuedAt, issuedAt: item.issuedAt,
-    price: PRICES[name.length - 1], probability: item.probability,
-    luck: record.luck / 100, traits: record.traits.slice(),
+    price: item.owner === null ? (item.paid ?? PRICES[name.length-1]) : priceFor(name),
+    probability: item.probability, word: wordInfo(name),
+    luck: itemLuck(state,name) / 100, traits: traitsFor(state,name).slice(),
     favorite: mine && item.favorite, equipped: mine && item.equipped, mine,
     listed: item.listingId !== null, listingId: item.listingId,
     ask: item.listingId ? state.listings[item.listingId].ask : 0,
@@ -295,12 +331,12 @@ function transferable(state, id, ref) {
   return name;
 }
 
-function luckFor(state, p, now) {
-  let luck = now < p.boostUntil ? 120 : 100;
+function luckFor(state, p, now, bonuses) {
+  let luck = (now < p.boostUntil ? 120 : 100) + bonuses.luck;
   for (const name of p.owned) {
-    if (current(state, name).equipped) luck += state.names[name].luck;
+    if (current(state, name).equipped) luck += itemLuck(state,name);
   }
-  return Math.min(150, luck);
+  return Math.min(150 + bonuses.cap, luck);
 }
 
 function equip(state, id, ref) {
@@ -310,7 +346,7 @@ function equip(state, id, ref) {
   if (!item.equipped) {
     const equipped = p.owned.filter(n => current(state, n).equipped);
     if (equipped.length >= p.slots) {
-      const worst = equipped.reduce((a, b) => state.names[a].luck < state.names[b].luck ? a : b);
+      const worst = equipped.reduce((a, b) => itemLuck(state,a) < itemLuck(state,b) ? a : b);
       current(state, worst).equipped = false;
     }
   }
@@ -319,7 +355,7 @@ function equip(state, id, ref) {
 
 function equipBest(state, p) {
   const best = p.owned.filter(n => !current(state, n).listingId)
-    .sort((a, b) => state.names[b].luck - state.names[a].luck ||
+    .sort((a, b) => itemLuck(state,b) - itemLuck(state,a) ||
       Number(current(state, b).equipped) - Number(current(state, a).equipped))
     .slice(0, p.slots);
   for (const name of p.owned) current(state, name).equipped = best.includes(name);
@@ -348,11 +384,13 @@ function questPeriod(weekly, now) {
   return weekly ? Math.floor((day + 3) / 7) : day; // 01.01.1970 — четверг
 }
 
-function questsFor(p, now) {
+function questsFor(p, now, bonuses=treeView(p).bonuses) {
   return QUESTS.map(q => {
     const saved = p.quests[q.id];
     const active = saved?.period === questPeriod(q.weekly, now);
-    return { ...q, progress: active ? saved.progress : 0, claimed: active && saved.claimed };
+    const claimed = active && saved.claimed;
+    const reward = claimed ? (saved.reward ?? q.reward) : boosted(q.reward,bonuses.quests);
+    return { ...q, reward, progress: active ? saved.progress : 0, claimed };
   });
 }
 
@@ -364,7 +402,7 @@ function progressQuests(state, p, refs, now) {
   };
   for (const quest of questsFor(p, now)) {
     p.quests[quest.id] = {
-      period: questPeriod(quest.weekly, now), claimed: quest.claimed,
+      period: questPeriod(quest.weekly, now), claimed: quest.claimed, reward:quest.reward,
       progress: Math.min(quest.goal, quest.progress + delta[quest.id]),
     };
   }
@@ -385,33 +423,66 @@ function spinWheel(p, now, random) {
   check(ready, 'Сегодня колесо уже крутили. Возвращайся завтра!');
   const index = day === 7 ? sectors.findIndex(s => s.type === 'ticket') : draw(random, sectors.length);
   const prize = sectors[index];
+  const result={index,day};
   if (prize.type === 'coins') {
-    checkCredit(p, prize.value);
-    p.coins += prize.value;
+    const amount=boosted(prize.value,treeView(p).bonuses.wheel);
+    checkCredit(p, amount);
+    p.coins += amount;
+    if(amount!==prize.value) result.amount=amount;
   }
   if (prize.type === 'boost') p.boostUntil = Math.max(now, p.boostUntil) + prize.value * MINUTE;
   if (prize.type === 'ticket') p.tickets++;
-  p.prizes.push({ index, at: now, day });
-  return { index, day };
+  p.prizes.push({ ...result, at: now });
+  return result;
 }
 
-export function getView(state, id, now = Date.now()) {
+export function getCatalog(state,id,f) {
+  const p=playerFor(state,id);
+  const market=f.source==='market';
+  const list=market ? Object.values(state.listings) : p.history;
+  // Полные карточки с подписями владельцев строим только для одной страницы.
+  const rows=list.map(({name,edition,ask})=>{
+    const record=state.names[name];
+    const number=edition ?? record.issues.length;
+    const {owner}=record.issues[number-1];
+    return {name,edition:number,ask,mine:owner===id,closed:owner===null,
+      traits:f.trait?traitsFor(state,name):[],
+      luck:f.sort==='luck'?itemLuck(state,name):0,
+      price:!market && (f.sort==='low'||f.sort==='high') ?
+        (record.issues[number-1].paid ?? priceFor(name)):0};
+  }).reverse();
+  const matches=filterItems(rows,market,f);
+  const offset=Math.min(f.offset,Math.floor(Math.max(0,matches.length-1)/PAGE_SIZE)*PAGE_SIZE);
+  const items=matches.slice(offset,offset+PAGE_SIZE).map(r=>itemFor(state,id,r.name,r.edition));
+  return {source:f.source,offset,items,total:matches.length};
+}
+
+export function getView(state, id, now = Date.now(), {historyLimit=Infinity,marketLimit=Infinity,rankingIndex}={}) {
   const p = playerFor(state, id);
-  const luck = luckFor(state, p, now);
+  const tree = treeView(p);
+  const luck = luckFor(state, p, now,tree.bonuses);
   const weights = weightsFor(state.pools, luck);
   const fromRef = ({ name, edition }) => itemFor(state, id, name, edition);
+  const owned = p.owned.map(name => itemFor(state, id, name));
+  const lots=Object.values(state.listings);
   return {
     label: p.label, hidden: p.hidden, coins: p.coins, luck: luck / 100,
+    tree, wordCount:WORD_COUNT, wordRate:wordRate(tree.bonuses),
+    rankings: rankingIndex ? rankingIndex.view(id) : rankings(state,id,priceFor,wordInfo),
+    journal:journalView(state,id,wordInfo),
+    orders: ordersView(p,owned,now),
     capacity: p.capacity, slots: p.slots, rolls: p.history.length, discoveries: p.discoveries,
-    owned: p.owned.map(name => itemFor(state, id, name)),
-    history: p.history.slice().reverse().map(fromRef),
-    market: Object.values(state.listings).reverse().map(lot => itemFor(state, id, lot.name)),
+    owned,
+    history: p.history.slice(Math.max(0,p.history.length-historyLimit)).reverse().map(fromRef),
+    marketTotal:lots.length,
+    market: lots.slice(Math.max(0,lots.length-marketLimit)).reverse().map(lot => itemFor(state, id, lot.name)),
+    trades: (p.trades||[]).map(({withId,...trade})=>({...trade,partner:publicLabel(state,withId)})),
     last: p.history.slice(p.history.length - p.lastCount).map(fromRef),
     odds: weights.map((weight, i) => ({
       length: i + 1, probability: weight / TOTAL, price: PRICES[i],
       free: i < 2 ? available(state.pools[i], i + 1) : null,
     })),
-    quests: questsFor(p, now), upgrades: upgradesFor(p), wheel: wheelFor(p, now), freeAt: p.freeAt,
+    quests: questsFor(p, now,tree.bonuses), upgrades: upgradesFor(p), wheel: wheelFor(p, now), freeAt: p.freeAt,
   };
 }
 
@@ -419,7 +490,7 @@ function checkSpace(p, count) {
   check(p.owned.length + count <= p.capacity, 'Не хватает мест в коллекции. Освободи или добавь места.');
 }
 
-function closeIssue(state, p, name) {
+function closeIssue(state, p, name, premium=0) {
   const pool = state.pools[name.length - 1];
   const value = rank(name);
   if (name.length <= 3) pool.used.splice(pool.used.indexOf(value), 1);
@@ -429,7 +500,8 @@ function closeIssue(state, p, name) {
   item.equipped = false;
   item.favorite = false;
   p.owned.splice(p.owned.indexOf(name), 1);
-  const price = PRICES[name.length - 1];
+  const price = priceFor(name)+premium;
+  item.paid=price;
   p.coins += price;
   return price;
 }
@@ -441,9 +513,11 @@ function roll(state, id, { count, autoSell = false }, now, random) {
   checkSpace(p, count);
   const free = count === 1 && p.coins < ROLL_COST && now >= p.freeAt;
   check(free || p.coins >= ROLL_COST * count, 'Не хватает монет для крутки.');
-  const { pools, picks } = planRoll(state, count, luckFor(state, p, now), random);
+  const {bonuses}=treeView(p);
+  const { pools, picks } = planRoll(state, count, luckFor(state, p, now,bonuses), bonuses, random);
+  addDust(p, picks.filter(({name})=>wordInfo(name)).length * 2);
   state.pools = pools;
-  if (free) p.freeAt = now + 10 * MINUTE;
+  if (free) p.freeAt = now + (10 - bonuses.freeMinutes) * MINUTE;
   else p.coins -= count * ROLL_COST;
 
   const refs = picks.map(({ name, probability }) => issue(state, id, name, probability, now));
@@ -453,7 +527,7 @@ function roll(state, id, { count, autoSell = false }, now, random) {
   if (autoSell) {
     for (const { name, edition } of refs) {
       // Только что выпущенный ник ещё не может быть в избранном, слоте или лоте.
-      if (edition > 1 && name.length >= 6 && !state.names[name].traits.length) {
+      if (edition > 1 && name.length >= 6 && !traitsFor(state,name).length) {
         sold += closeIssue(state, p, name);
       }
     }
@@ -461,24 +535,37 @@ function roll(state, id, { count, autoSell = false }, now, random) {
   return { items: refs.map(r => itemFor(state, id, r.name, r.edition)), sold };
 }
 
-function sell(state, id, { items, confirmOriginal = false }) {
+function sell(state, id, { items, confirmOriginal = false, bulk = false, confirmValuable = false }) {
   const p = state.players[id];
   check(Array.isArray(items) && items.length > 0 && items.length <= p.capacity, 'Выбери ники для сдачи.');
   check(typeof confirmOriginal === 'boolean', 'Проверь подтверждение сдачи оригиналов.');
+  check(typeof bulk === 'boolean' && typeof confirmValuable === 'boolean', 'Проверь подтверждение сдачи.');
+  const many=bulk || items.length>1;
   const names = new Set();
   let total = 0;
   // Полностью проверяем состав до закрытия любого из выпусков.
   for (const ref of items) {
-    const name = items.length === 1 ? ownedName(state, id, ref) : transferable(state, id, ref);
+    const name = many ? transferable(state, id, ref) : ownedName(state, id, ref);
     check(!names.has(name), 'Один ник указан несколько раз.');
-    check(items.length === 1 || name.length >= 6, 'Ники до 5 знаков можно сдавать только по одному.');
+    check(!many || (name.length >= 6 && !wordInfo(name)) || confirmValuable,
+      'Подтверди сдачу коротких ников и английских слов.');
     check(ref.edition !== 1 || confirmOriginal, 'Подтверди сдачу: оригинал исчезнет навсегда.');
     names.add(name);
-    total += PRICES[name.length - 1];
+    total += priceFor(name);
   }
   checkCredit(p, total);
   for (const name of names) closeIssue(state, p, name);
   return { sold: total };
+}
+
+function deliver(state,id,action,now) {
+  const name=transferable(state,id,action);
+  const p=state.players[id];
+  const bonus=validateOrder(p,itemFor(state,id,name),action,now);
+  checkCredit(p,priceFor(name)+bonus);
+  const sold=closeIssue(state,p,name,bonus);
+  p.orders={...p.orders,[action.id]:action.day};
+  return {sold,bonus};
 }
 
 function list(state, id, action) {
@@ -490,7 +577,7 @@ function list(state, id, action) {
   current(state, name).listingId = listingId;
 }
 
-function trade(state, id, { type, listingId, ask }) {
+function trade(state, id, { type, listingId, ask }, now) {
   check(typeof listingId === 'string' && Object.hasOwn(state.listings, listingId),
     'Лот уже куплен или снят с рынка.');
   const lot = state.listings[listingId];
@@ -506,6 +593,9 @@ function trade(state, id, { type, listingId, ask }) {
     checkSpace(buyer, 1);
     const proceeds = ask - Math.floor(ask / 20);
     checkCredit(seller, proceeds);
+    const deal={name:lot.name,edition:state.names[lot.name].issues.length,at:now,ask,fee:ask-proceeds};
+    buyer.trades=[{...deal,withId:item.owner,delta:-ask},...(buyer.trades||[])].slice(0,50);
+    seller.trades=[{...deal,withId:id,delta:proceeds},...(seller.trades||[])].slice(0,50);
     buyer.coins -= ask;
     seller.coins += proceeds;
     seller.owned.splice(seller.owned.indexOf(lot.name), 1);
@@ -546,7 +636,7 @@ function createMarket(state, now) {
   lots.forEach(([name, ask], i) => {
     const id = `demo:${i % sellers.length}`;
     const ref = seed(id, name, now - (lots.length - i) * MINUTE);
-    list(state, id, { ...ref, ask });
+    list(state, id, { ...ref, ask:Math.max(ask,priceFor(name)+25) });
   });
 }
 
@@ -557,6 +647,10 @@ export function act(state, id, action, { now = Date.now(), random = secureFloat 
     case 'roll': return roll(state, id, action, now, random);
     case 'wheel': return spinWheel(p, now, random);
     case 'sell': return sell(state, id, action);
+    case 'order': return deliver(state,id,action,now);
+    case 'skill':
+    case 'ascend': return applyTree(p,action);
+    case 'badge': return claimBadge(state,id,action.id,wordInfo);
     case 'favorite': {
       const item = current(state, ownedName(state, id, action));
       item.favorite = !item.favorite;
@@ -566,7 +660,7 @@ export function act(state, id, action, { now = Date.now(), random = secureFloat 
     case 'best': equipBest(state, p); break;
     case 'list': list(state, id, action); break;
     case 'cancel':
-    case 'buy': trade(state, id, action); break;
+    case 'buy': trade(state, id, action, now); break;
     case 'upgrade': {
       const upgrade = upgradesFor(p).find(u => u.id === action.id);
       check(upgrade && !upgrade.maxed, 'Улучшение недоступно.');
@@ -583,6 +677,7 @@ export function act(state, id, action, { now = Date.now(), random = secureFloat 
       checkCredit(p, q.reward);
       p.coins += q.reward;
       p.quests[q.id].claimed = true;
+      p.quests[q.id].reward = q.reward;
       break;
     }
     case 'privacy':

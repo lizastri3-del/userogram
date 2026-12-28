@@ -1,0 +1,98 @@
+.inventory {
+  gap: 9px;
+  container: inventory / size;
+}
+.inventory .page-top {gap: 6px}
+.inventory h1 {margin-right: auto; font-size: 25px}
+.inventory .quiet {padding-inline: 11px}
+.inventory [data-action="sell-all"] {color: var(--accent)}
+.inventory .annotation {margin-top: -6px}
+.inventory .catalog-pages:not(:empty) {display:flex;justify-content:center;align-items:center;gap:14px;color:var(--light);font-size:13px;font-weight:700}
+.inventory .catalog-pages:empty {display:none}
+.catalog-pages button {min-width:52px;border-radius:14px;background:var(--panel);color:var(--accent)}
+.inventory .list[aria-busy=true] {opacity:.65}
+.inventory .item-row {
+  padding: 11px 12px 11px 17px;
+  gap: 10px;
+  margin-bottom: 6px;
+  border-radius: 14px;
+  outline-offset: -3px;
+}
+.inventory .item-main {gap: 3px; grid-template-columns: minmax(0,1fr)}
+.inventory .item-title {display: flex; align-items: center; gap: 5px}
+.inventory .nickname {overflow: hidden; text-overflow: ellipsis}
+.inventory .list-price {display: grid; justify-items: end; gap: 3px}
+.inventory .list-price small {display: flex; align-items: center; gap: 4px}
+.inventory .word-value {
+  color: var(--rarity);
+  font-size: 12px;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.inventory .item-row:has(.word-value) .coins {color: var(--gold)}
+.inventory .item-row:disabled {opacity: 1; background: var(--sub)}
+.inventory .item-row:disabled .nickname,
+.inventory .item-row:disabled .list-price {color: var(--muted)}
+.inventory .item-row:disabled small,
+.inventory .ic-lock {color: var(--light)}
+.inventory .square,.inventory .ic-lock {flex: none; width: 20px}
+.inventory [aria-pressed="true"] .square {background: var(--accent); color: var(--back)}
+.inventory .multi-footer {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  gap: 6px 10px;
+  font-size: 14px;
+}
+.inventory .selection-tools {
+  grid-column: 1/-1;
+  display: flex;
+  gap: 5px;
+}
+.inventory .selection-tools button {
+  min-height: 40px;
+  flex: 1 auto;
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--light);
+  font-size: 13px;
+}
+.inventory .selection-tools [data-action="select-all"] {color: var(--accent); background: var(--card)}
+.inventory .selection-total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+  font-weight: 700;
+}
+.inventory .selection-total small {display: block; color: var(--gold); font-size: 11px}
+.inventory .selection-total .coins {color: var(--gold)}
+.inventory [data-action="bulk-sale"] {min-height: 44px; font-size: 14px; gap: 3px}
+@container inventory (width >= 630px) {
+  .inventory .multi-footer {grid-template-columns: 1fr auto auto}
+  .inventory .selection-tools {grid-column: auto}
+}
+@container inventory (width < 380px) {
+  .inventory h1 {font-size: 20px}
+  .inventory .quiet {padding-inline: 8px; font-size: 12px}
+  .inventory .item-row {padding: 9px 8px 9px 12px; gap: 6px}
+  .inventory .item-title {gap: 3px}
+  .inventory .item-main small,.inventory .list-price small {font-size: 11px}
+  .inventory .selection-tools {gap: 4px}
+  .inventory .selection-tools button,.inventory .selection-total {font-size: 12px}
+  .inventory [data-action="bulk-sale"] {padding-inline: 9px; font-size: 13px}
+}
+@container inventory (height < 470px) {
+  .inventory .annotation {display: none}
+  .inventory .quiet,.inventory .search,.inventory .filter-toggle {min-height: 36px}
+  .inventory .search input {height: 34px}
+  .inventory .segments {padding: 2px}
+  .inventory .segments button {min-height: 30px}
+  .inventory .selection-tools button {min-height: 34px}
+  .inventory .multi-footer {row-gap: 4px}
+  .inventory [data-action="bulk-sale"] {min-height: 38px; padding-block: 5px}
+  .inventory .empty {padding-block: 6px; gap: 5px}
+  .inventory .empty img {display: none}
+}
+@container screen (height < 600px) {
+  .inventory {gap: 5px}
+}

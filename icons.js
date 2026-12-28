@@ -1,5 +1,6 @@
 // One stroke family for the game controls. All text outside this module is escaped separately.
 const shapes = {
+  tree:`<circle cx="12" cy="12" r="3.1"/><circle cx="5" cy="5" r="2.35"/><circle cx="19" cy="5" r="2.35"/><circle cx="12" cy="20" r="2.35"/><path d="m6.8 6.8 3 3m4.4 0 3-3M12 15v2.6"/>`,
   dice:`<rect x="4" y="4" width="16" height="16" rx="4" transform="rotate(-12 12 12)"/><g fill="currentColor" stroke="none" transform="rotate(-12 12 12)"><circle cx="8.5" cy="8.5" r="1.45"/><circle cx="15.5" cy="8.5" r="1.45"/><circle cx="8.5" cy="15.5" r="1.45"/><circle cx="15.5" cy="15.5" r="1.45"/><circle cx="12" cy="12" r="1.45"/></g>`,
   cards:`<path d="M6.5 18.5 4 18a2 2 0 0 1-1.6-2.4L5 4a2 2 0 0 1 2.4-1.5l8 1.8"/><rect x="8" y="6" width="13" height="15.5" rx="3"/><path d="m14.5 10 2.6 3.6-2.6 3.5-2.6-3.5Z"/>`,
   market:`<path d="M4.5 11v8A1.5 1.5 0 0 0 6 20.5h12a1.5 1.5 0 0 0 1.5-1.5v-8M3 8l2.2-4a1.5 1.5 0 0 1 1.3-.7h11a1.5 1.5 0 0 1 1.3.7L21 8v1a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0ZM9.5 20.5V16a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v4.5"/>`,

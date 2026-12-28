@@ -1,4 +1,5 @@
 import { act, createGame, ensurePlayer, getView } from './engine.js';
+import { launchData, apiAddress, onlineSession } from './network.js';
 
 // Two intentionally local profiles can trade in a single test world. Never trust a browser save on a server.
 const ROOT = 'userogram:playtest:1:';
@@ -19,10 +20,16 @@ function save(k, value) {
 const exclusive = fn => navigator.locks?.request ? navigator.locks.request(KEY, fn) : Promise.resolve().then(fn);
 let player = 'me';
 let revision;
+let session=null;
+let deviceMode=false;
+export const gameNow=()=>session?.now()??Date.now();
+export const onlineAvailable=()=>Boolean(apiAddress()&&launchData());
+export const serverConfigured=()=>Boolean(apiAddress());
 try { if (sessionStorage.getItem(ROOT+'player')==='friend') player='friend'; } catch {}
 export const currentPlayer = () => player;
 export const memoryOnly = () => volatile;
 export const switchPlayer = () => {
+  if (session) return;
   player=player==='me'?'friend':'me';
   try { sessionStorage.setItem(ROOT+'player',player); } catch {}
   loadPrefs();
@@ -32,7 +39,7 @@ const defaults = {
   theme:'ocean', typeface:'jet', trail:'classic', dial:'rainbow', hints:true, count:1,autoSell:false
 };
 export const prefs = {};
-const prefsKey = () => ROOT+'prefs:'+player;
+const prefsKey = () => ROOT+'prefs:'+(session?'online:'+session.current().label:player);
 function loadPrefs(){
   Object.assign(prefs,defaults);
   try {
@@ -55,7 +62,17 @@ function read() {
   }
   return null;
 }
-export async function connect() {
+export async function connect(device=deviceMode) {
+  deviceMode=device;
+  if (!deviceMode && onlineAvailable()) {
+    const next=onlineSession(apiAddress(),launchData());
+    const answer=await next.request();
+    session=next;
+    loadPrefs();
+    return answer.view;
+  }
+  session=null;
+  loadPrefs();
   return exclusive(()=>{
     let data=read();
     if(!data) {
@@ -69,12 +86,19 @@ export async function connect() {
   });
 }
 export function refresh() {
+  if(session)return session.current();
   const data=read();
   if(!data) throw new Error('Данные изменились. Обнови страницу.');
   revision=data.revision;
   return getView(data.state,player);
 }
-export function commit(action) {
+export async function sync() {
+  if(!session)return refresh();
+  return (await session.request()).view;
+}
+export const loadCatalog=(filter,revision)=>session.catalog(filter,revision);
+export function commit(action, expectedRevision) {
+  if(session)return session.request(action,expectedRevision);
   const id=player;
   const expected=revision;
   return exclusive(()=>{
@@ -93,8 +117,20 @@ export function commit(action) {
     return {view,result};
   });
 }
-export function pendingPrize() { return read()?.prizes?.[player]; }
+const lastSeenKey=()=>ROOT+'seen:'+session.current().label;
+export function pendingPrize() {
+  if(!session)return read()?.prizes?.[player];
+  const last=session.current().wheel.lastPrize;
+  return last && last.at>Number(load(lastSeenKey())||0) ? last : null;
+}
 export function seenPrize() {
+  if(session) {
+    const last=session.current().wheel.lastPrize;
+    if(last) {
+      try { save(lastSeenKey(),String(last.at)); } catch {}
+    }
+    return Promise.resolve();
+  }
   const id=player;
   return exclusive(()=>{
     const data=read();
@@ -102,5 +138,5 @@ export function seenPrize() {
   });
 }
 export function subscribe(callback) {
-  window.addEventListener('storage',e=>{ if(e.key===KEY) callback(); });
+  window.addEventListener('storage',e=>{ if(!session && e.key===KEY) callback(); });
 }
