@@ -21,6 +21,7 @@ export function soundIcon() {
   return `<button class="quiet speaker" data-action="sound" aria-label="${prefs.sound?'Выключить':'Включить'} звук" aria-pressed="${prefs.sound}">${icon(prefs.sound?'sound':'mute',20)}</button>`;
 }
 export function nameBadge(item) {
+  if(item.closed)return `<span class="edition">Выпуск закрыт</span>`;
   return item.edition===1 ? `<span class="seal">${icon('medal',14)}Оригинал</span>` : `<span class="edition">Выпуск №${item.edition}</span>`;
 }
 export function handle(item) {
@@ -66,13 +67,13 @@ function singleResult(item,v) {
     <div class="result-actions">${holding?`
       <button data-action="equip" ${itemAttrs(item)} aria-label="${item.equipped?'Снять':'В слот'}, удача ×${luck(v.luck)} → ×${luck(next)}">${item.equipped?icon('check',18):art('clover',17)}${item.equipped?'Снять':'В слот'} <small class="${next<v.luck?'decrease':''}">→ ×${luck(next)}</small></button>
       <button data-action="sell" ${itemAttrs(item)}>${icon('tag',17)}Продать ${coins(item.price,15)}</button>`:
-      `<button class="wide" data-action="detail" ${itemAttrs(item)}>${icon(item.listed?'market':'check',17)}${item.listed?'На рынке · '+money(item.ask):'Продано'} ${icon('right',16)}</button>`}
+      `<button class="wide" data-action="detail" ${itemAttrs(item)}>${icon(item.listed?'market':'check',17)}${item.listed?'На рынке · '+money(item.ask):item.closed?'Сдано игре · +'+money(item.price):'Продано игроку'} ${icon('right',16)}</button>`}
     </div>
   </section>`;
 }
 function multiResult(items) {
   return `<div class="series-results">${items.map(item => `<button style="--rarity:${rarity(item).color}" data-action="detail" ${itemAttrs(item)}>
-    ${handle(item)}${item.edition===1?icon('medal',16):''}<small>${item.mine?coins(item.price,16):'Продано'}</small>${icon('right',16)}
+    ${handle(item)}${item.edition===1&&!item.closed?icon('medal',16):''}<small>${item.listed?'На рынке':item.mine?coins(item.price,16):item.closed?'Сдано':'Продано'}</small>${icon('right',16)}
   </button>`).join('')}</div>`;
 }
 export const reveal = (v,items=v.last) => items?.length>1 ? multiResult(items) : items?.length?singleResult(items[0],v):initial();
@@ -92,12 +93,13 @@ export function rollControls(v,remaining,busy=false) {
   const free=count===1&&v.coins<100&&v.freeAt<=Date.now();
   const low=v.coins<100*count&&!free;
   const label=full?'Освободить места':low?'Пополнить баланс':free?'Крутить бесплатно':'Крутить';
-  const busyText=remaining>0?'Остановить':'Крутим';
+  const busyText=remaining>0?'Стоп':'Крутим';
+  const active=busy||remaining>0;
   return `<button data-action="mode" class="control mode" ${busy?'disabled':''} aria-label="Режим крутки"><b>×${count}</b>${icon('down',15)}</button>
     <button data-action="${remaining>0?'stop':'roll'}" class="roll-main primary ${busy?'waiting':''}" ${busy&&remaining<=0?'disabled':''}>
-      ${busy?(remaining>0?icon('stop',20):`<span class="shuttle"></span>`):icon(full?'cards':low?'gift':'dice',25)}
-      <strong>${busy?busyText:label}</strong>
-      ${busy?(remaining>0?`<span class="cost">${remaining}</span>`:''):(full||low||free?'':`<span class="cost">${coins(100*count,20)}</span>`)}
+      ${active?(remaining>0?icon('stop',20):`<span class="shuttle"></span>`):icon(full?'cards':low?'gift':'dice',25)}
+      <strong>${active?busyText:label}</strong>
+      ${active?(remaining>0?`<span class="cost">${remaining}</span>`:''):(full||low||free?'':`<span class="cost">${coins(100*count,20)}</span>`)}
     </button>
     <button data-action="${remaining>0?'stop':'auto'}" class="control auto ${remaining?'enabled':''}" ${busy&&remaining<=0?'disabled':''} aria-label="${remaining?'Остановить серию':'Автокрутка'}">${icon(remaining?'stop':'auto',24)}</button>`;
 }
@@ -147,10 +149,10 @@ export function listItems(v,market,f,selected) {
   }
   const html=visible.slice(0,f.limit).map(item=>{
     const r=rarity(item), active=selected?.has(item.name);
-    const meta=market?esc(item.owner):(item.listed?'На рынке':item.equipped?'В слоте':!item.mine?'В истории':esc(r.label));
+    const meta=market?esc(item.owner):(item.listed?'На рынке':item.equipped?'В слоте':item.closed?'Выпуск закрыт':!item.mine?'Продано':esc(r.label));
     return `<button class="item-row ${active?'selected':''}" data-action="${selected?'select-item':market?'lot':'detail'}" ${itemAttrs(item)} style="--rarity:${r.color}">
       <div class="item-main">
-        <div>${handle(item)}${item.favorite&&!market?icon('star',15):''}${item.edition===1?icon('medal',17):''}</div>
+        <div>${handle(item)}${item.favorite&&!market?icon('star',15):''}${item.edition===1&&!item.closed?icon('medal',17):''}</div>
         <small>${meta}<em>·</em>${lengthText(item.name.length)}${item.equipped&&item.mine?'':'<em>·</em>+'+luck(item.luck)}</small>
       </div>
       <span class="list-price">${coins(val(item))}</span>

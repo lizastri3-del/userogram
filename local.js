@@ -27,7 +27,10 @@ export const switchPlayer = () => {
   try { sessionStorage.setItem(ROOT+'player',player); } catch {}
   loadPrefs();
 };
-const defaults = {sound:true, haptic:true, fast:false, reduced:matchMedia('(prefers-reduced-motion: reduce)').matches, theme:'ocean', hints:true, count:1,autoSell:false};
+const defaults = {
+  sound:true, haptic:true, fast:false, reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
+  theme:'ocean', typeface:'jet', trail:'classic', dial:'rainbow', hints:true, count:1,autoSell:false
+};
 export const prefs = {};
 const prefsKey = () => ROOT+'prefs:'+player;
 function loadPrefs(){

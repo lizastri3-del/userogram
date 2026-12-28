@@ -268,6 +268,7 @@ function itemFor(state, id, name, edition = state.names[name].issues.length) {
   const mine = item.owner === id;
   return {
     name, edition, finder: publicLabel(state, record.finder), owner: publicLabel(state, item.owner),
+    closed: item.owner === null,
     foundAt: record.issues[0].issuedAt, issuedAt: item.issuedAt,
     price: PRICES[name.length - 1], probability: item.probability,
     luck: record.luck / 100, traits: record.traits.slice(),

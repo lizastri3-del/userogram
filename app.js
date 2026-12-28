@@ -54,6 +54,7 @@ function report(err) {
 function applyPrefs() {
   const t=themes.find(t=>t.id===prefs.theme);
   document.body.dataset.theme=t && (!t.special || view.wheel.tickets) ? t.id : 'ocean';
+  for(const key of ['typeface','trail','dial'])document.body.dataset[key]=prefs[key];
   document.body.classList.toggle('reduced',prefs.reduced);
   sound.setEnabled(prefs.sound);
 }
@@ -188,6 +189,17 @@ function showDemo(){
     <button class="control" data-action="home" aria-label="Вернуться в игру">${icon('close',22)}</button>`;
   backButton(true);
 }
+function finishReveal(stage,origin){
+  if(!origin || !origin.width || !origin.height)return;
+  const plate=$('.name-focus',stage);
+  if(!plate)return;
+  const end=plate.getBoundingClientRect();
+  if(!end.width || !end.height)return;
+  const dy=origin.top-end.top+(origin.height-end.height)/2;
+  plate.style.setProperty('--offset',`${dy}px`);
+  plate.style.setProperty('--zoom',String(Math.max(.68,Math.min(1.14,origin.width/end.width))));
+  plate.parentElement.classList.add('arrived');
+}
 function announcePrize(result) {
   openSheet('prize',result);
   seenPrize().catch(report);
@@ -260,6 +272,8 @@ async function spin(sample=-1) {
     if(needsRefresh){view=refresh();needsRefresh=false;}
     const rare=items.some(i=>i.name.length<=5||i.traits.length);
     if(rare || view.owned.length+count>view.capacity || view.coins<count*100 || document.hidden)autoLeft=0;
+    const origin=!signal.aborted&&!prefs.reduced&&items.length===1
+      ?$('.ug-roll-plate',stage)?.getBoundingClientRect():null;
     drawHud();
     $('.example-label')?.remove();
     stage.dataset.state=view.last.length?'result':'idle';
@@ -268,6 +282,7 @@ async function spin(sample=-1) {
     $('.mission').outerHTML=questLine(view);
     if(demo&&!signal.aborted){demoIndex=sample;showDemo();}
     else if(autoLeft) autoTimer=setTimeout(()=>spin().catch(report),prefs.fast?520:1100);
+    finishReveal(stage,origin);
     if(sold) toast(`Автопродажа · +${money(sold)}`);
   }
 }
@@ -300,6 +315,7 @@ async function handleClick(button) {
       update({[d.key]:!prefs[d.key]});applyPrefs();redrawSheet();render(true);tick('tap');return;
     case 'no-hints':update({hints:false});button.remove();return;
     case 'theme':update({theme:d.theme});render(true);redrawSheet();return;
+    case 'style':update({[d.key]:d.value});applyPrefs();redrawSheet();tick('tap');return;
     case 'fullscreen':fullscreen();return;
     case 'sample':return spin(Number(d.variant));
     case 'switch':switchPlayer();filters={market:emptyFilter(),names:emptyFilter()};go('roll');toast(`Игрок: ${view.label}`);return;

@@ -29,6 +29,9 @@ const toggle=(field,t,d='',on=prefs[field])=>`<button role="switch" aria-checked
 const focus=item=>`<div class="detail-hero" style="--rarity:${rarity(item).color}">${handle(item)}${nameBadge(item)}</div>`;
 const actionPair=(text,action,style='primary')=>`<div class="pair">${btn('close','Отмена')}${btn(action,text,style)}</div>`;
 const marketFee=amount=>Math.floor(amount*5/100);
+const styleOptions=(key,choices)=>`<div class="segments style-options">${choices.map(([value,title])=>
+  `<button data-action="style" data-key="${key}" data-value="${value}" aria-pressed="${prefs[key]===value}" class="${prefs[key]===value?'chosen':''}">${title}</button>`
+).join('')}</div>`;
 export function proceeds(amount) {
   const fee=marketFee(amount);
   return `Комиссия 5%: ${coins(fee,15)}<br>Ты получишь ${coins(amount-fee,16)}`;
@@ -92,10 +95,10 @@ export function sheetContent(key,data,v,filter) {
         ${keyValue('Удача','+'+luck(i.luck))}
         ${keyValue('Выпуск','№'+i.edition+' · '+date(i.issuedAt))}
         ${keyValue('Первооткрыватель',`${esc(i.finder)} · ${date(i.foundAt)}`)}
-        ${keyValue('Владелец',esc(i.owner||'В обороте'))}
+        ${keyValue('Владелец',i.closed?'Выпуск закрыт':esc(i.owner))}
         ${keyValue('Выкуп игрой',coins(i.price))}${price}
         ${mine&&onMarket ?btn('cancel-lot','Снять с рынка'):mine?`${btn('equip',art('clover',18)+label,'primary',itemAttrs(i))}${btn('sell',icon('tag',17)+'Продать…','secondary',itemAttrs(i))}`:
-          onMarket?btn('buy',`Купить за ${coins(i.ask)}`,'primary'):note('Этот экземпляр больше не в твоей коллекции.')}
+          onMarket?btn('buy',`Купить за ${coins(i.ask)}`,'primary'):note(i.closed?'Этот выпуск сдали игре. Следующие выпуски идут без метки «Оригинал».':'Этот экземпляр больше не в твоей коллекции.')}
         `];
     }
     case 'sell':return ['Как продать?',`${focus(i)}
@@ -146,8 +149,20 @@ export function sheetContent(key,data,v,filter) {
         ${btn('close','Отлично','primary')}`];
     }
     case 'themes':return ['Оформление',`
-      ${themes.map(t=>`<button class="choice" data-action="theme" data-theme="${t.id}" ${t.special&&!w.tickets?'disabled':''}><i class="swatch" style="background:${t.color}"></i><span>${t.label}${t.special?'<small>По билету с колеса</small>':''}</span>${prefs.theme===t.id?icon('check'):t.special&&!w.tickets?icon('lock'):''}</button>`).join('')}
-      ${note('Первые три темы доступны бесплатно. В тестовой версии покупки за Telegram Stars отключены.')}`];
+      <div class="look-preview">
+        <div class="sample-sign">${handle({name:'orbit01'})}${Array.from({length:12},(_,i)=>`<i style="--spin:${30*i}deg;--time:-${(i%4)*.36}s"></i>`).join('')}</div>
+        <i class="sample-dial">${icon('star',17)}</i>
+      </div>
+      <h3>Тема</h3>
+      <div class="theme-grid">${themes.map(t=>`<button class="choice" data-action="theme" data-theme="${t.id}" aria-pressed="${prefs.theme===t.id}" ${t.special&&!w.tickets?'disabled':''}><i class="swatch" style="background:${t.color}"></i><span>${t.label}${t.special?'<small>Билет с колеса</small>':''}</span>${prefs.theme===t.id?icon('check',16):t.special&&!w.tickets?icon('lock',16):''}</button>`).join('')}</div>
+      <h3>Шрифт ников</h3>
+      ${styleOptions('typeface',[['jet','JetBrains Mono'],['space','Space Mono']])}
+      <h3>Частицы</h3>
+      ${styleOptions('trail',[['classic','Искры'],['comet','Кометы'],['prism','Призмы']])}
+      <h3>Цвета колеса</h3>
+      ${styleOptions('dial',[['rainbow','Радуга'],['tide','Прилив'],['neon','Неон']])}
+      ${note('Выбор сохраняется сразу. Оформление не меняет шансы. Покупки за Telegram Stars отключены.')}
+      ${btn('close','Готово','primary')}`];
     case 'profile':return ['Профиль',`
       <div class="user-card">${art('avatar',66)}<div><h2>${esc(profiles[currentPlayer()])}</h2><small>Тестовый профиль · ${memoryOnly()?'до перезагрузки':'сохранение на устройстве'}</small></div></div>
       <div class="metrics">${[[v.rolls,'Круток'],[v.discoveries,'Открытий'],[v.owned.length,'Ников']].map(([n,s])=>`<div><b>${n}</b><small>${s}</small></div>`).join('')}</div>
