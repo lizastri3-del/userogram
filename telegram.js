@@ -1,0 +1,55 @@
+// The standalone site needs no Telegram script or account. A blocked SDK must not block first paint.
+let tg;
+let backVisible=false;
+let hideAction;
+const supports = version => tg?.isVersionAtLeast?.(version);
+export function backButton(visible) {
+  backVisible=visible;
+  if(supports('6.1')) visible ? tg.BackButton.show() : tg.BackButton.hide();
+}
+export function haptic() {
+  if(supports('6.1')) tg.HapticFeedback?.impactOccurred('light');
+  else navigator.vibrate?.(16);
+}
+export const canExpand = () => supports('8.0');
+export function fullscreen() {
+  if (canExpand()) tg.isFullscreen?tg.exitFullscreen():tg.requestFullscreen();
+}
+export function setupTelegram(back,hide) {
+  hideAction=hide;
+  const init=()=>{
+    tg=window.Telegram?.WebApp;
+    if (!tg) return;
+    const resize=()=>{
+      const s=document.documentElement.style;
+      if (tg.viewportStableHeight>0) s.setProperty('--app-height',`${tg.viewportStableHeight}px`);
+      for(const side of ['top','right','bottom','left']) {
+        const px=(tg.safeAreaInset?.[side]||0)+(tg.contentSafeAreaInset?.[side]||0);
+        s.setProperty(`--tg-${side}`,`${px}px`);
+      }
+    };
+    tg.ready();
+    tg.expand();
+    if(supports('6.1')) {
+      tg.BackButton.onClick(back);
+      backButton(backVisible);
+      if(supports('6.9')) tg.setHeaderColor('#090e1b');
+      tg.setBackgroundColor('#090e1b');
+    }
+    if(supports('8.0')) {
+      tg.setBottomBarColor?.('#090e1b');
+      for (const type of ['safeAreaChanged','contentSafeAreaChanged','fullscreenChanged']) tg.onEvent(type,resize);
+      tg.onEvent('deactivated',()=>hideAction?.());
+    }
+    tg.onEvent('viewportChanged',e=>{if(e?.isStateStable!==false)resize()});
+    resize();
+  };
+  if(window.Telegram?.WebApp) init();
+  else if(/tgWebApp(Version|Data|Platform)=/.test(location.hash) || window.TelegramWebviewProxy) {
+    const s=document.createElement('script');
+    s.async=true;
+    s.src='https://telegram.org/js/telegram-web-app.js';
+    s.onload=init;
+    document.head.append(s);
+  }
+}

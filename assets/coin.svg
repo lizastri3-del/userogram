@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">
+  <defs>
+    <linearGradient id="coin-edge">
+      <stop stop-color="#ffae13"/>
+      <stop offset=".13" stop-color="#da5904"/>
+      <stop offset=".3" stop-color="#ff9d06"/>
+      <stop offset=".43" stop-color="#ffdc3b"/>
+      <stop offset=".6" stop-color="#f58a00"/>
+      <stop offset=".77" stop-color="#c34605"/>
+      <stop offset=".9" stop-color="#ff9105"/>
+      <stop offset="1" stop-color="#ffc537"/>
+    </linearGradient>
+    <linearGradient id="coin-lip" x1=".3" y1="0" x2=".62" y2="1">
+      <stop stop-color="#ffffd5"/>
+      <stop offset=".45" stop-color="#ffcf19"/>
+      <stop offset=".71" stop-color="#ee7300"/>
+      <stop offset="1" stop-color="#fff081"/>
+    </linearGradient>
+    <linearGradient id="coin-rim" x1="0" y1=".15" x2="1" y2=".76">
+      <stop stop-color="#ffbb07"/>
+      <stop offset=".23" stop-color="#fff78b"/>
+      <stop offset=".37" stop-color="#ffdf29"/>
+      <stop offset=".63" stop-color="#ffab05"/>
+      <stop offset=".84" stop-color="#ffec5c"/>
+      <stop offset="1" stop-color="#ffbb12"/>
+    </linearGradient>
+    <linearGradient id="coin-groove" x1=".37" y1="0" x2=".6" y2="1">
+      <stop stop-color="#c95403"/>
+      <stop offset=".4" stop-color="#ef8704"/>
+      <stop offset=".75" stop-color="#ffbd13"/>
+      <stop offset="1" stop-color="#fff295"/>
+    </linearGradient>
+    <radialGradient id="coin-field" cx=".62" cy=".88" r=".92">
+      <stop stop-color="#ffc414"/>
+      <stop offset=".65" stop-color="#ff9604"/>
+      <stop offset="1" stop-color="#e86e00"/>
+    </radialGradient>
+    <linearGradient id="coin-star" x1=".25" y1="0" x2=".6" y2="1">
+      <stop stop-color="#fffde1"/>
+      <stop offset=".51" stop-color="#fff684"/>
+      <stop offset="1" stop-color="#ffdb24"/>
+    </linearGradient>
+  </defs>
+  <g transform="rotate(-24 50 50)">
+    <path d="M3.5 45.5V54.5a46.5 42.7 0 0 0 93 0v-9Z" fill="url(#coin-edge)"/>
+    <path d="M6.7 58v10M11 65v11M17 72v11M24 78v10M32 82v10M41 84v11M50 85v11M59 84v11M68 82v10M76 78v10M83 72v11M89 65v11M93.3 58v10" fill="none" stroke="#ad4300" stroke-opacity=".43" stroke-width="2"/>
+    <ellipse cx="50" cy="45.5" rx="46.5" ry="42.7" fill="url(#coin-lip)"/>
+    <ellipse cx="50" cy="45.5" rx="44.6" ry="40.7" fill="url(#coin-rim)"/>
+    <ellipse cx="50" cy="45.5" rx="37.7" ry="34.5" fill="url(#coin-groove)"/>
+    <ellipse cx="50" cy="46" rx="35.1" ry="31.8" fill="url(#coin-field)"/>
+    <g transform="rotate(13 50 46)">
+      <path d="M47.6 19.8Q50 15 52.4 19.8L59.5 33l15 2.3q5.5.8 1.6 4.7L65.2 50.9l2.5 14.9q.9 5.5-4 2.9L50 61.6l-13.7 7.1q-4.9 2.6-4-2.9l2.5-14.9L23.9 40q-3.9-3.9 1.6-4.7l15-2.3Z" fill="#dc6500" stroke="#dc6500" stroke-width="2.1" stroke-linejoin="round" transform="translate(.6 3.3)"/>
+      <path d="M47.6 19.8Q50 15 52.4 19.8L59.5 33l15 2.3q5.5.8 1.6 4.7L65.2 50.9l2.5 14.9q.9 5.5-4 2.9L50 61.6l-13.7 7.1q-4.9 2.6-4-2.9l2.5-14.9L23.9 40q-3.9-3.9 1.6-4.7l15-2.3Z" fill="url(#coin-star)"/>
+      <path d="M50 17.4V45L40.5 33l7.1-13.2q1.2-2.4 2.4-2.4M22.4 37.6L50 45l-15.2 5.9L23.9 40q-1.5-1.5-1.5-2.4" fill="#fffdd5"/>
+      <path d="M50 45l27.7-7.5Q77.6 38.5 76.1 40L65.2 50.9l2.5 14.9q.3 2-.3 2.9Z" fill="#ffcc0e" opacity=".8"/>
+      <path d="M50 45v16.6l-13.7 7.1q-3.1 1.6-3.9.1Z" fill="#ffcc0e"/>
+    </g>
+    <path d="M13 25C21 9 46 2 62 7 39 5 25 12 13 25Z" fill="#fffcc2"/>
+    <path d="M29 4c1.3 6.2 2 7 8.4 8.3-6.4 1-7.1 2-8.4 8.6-1.2-6.6-2-7.6-8.5-8.6C27 11 27.8 10.2 29 4Z" fill="#fff"/>
+    <path d="M69 81q13-6 19-17-5 13-19 17Z" fill="#fff9ac"/>
+  </g>
+</svg>

@@ -1,0 +1,238 @@
+/* Сцена занимает только выданное ей место. Размеры cqw/cqh относятся к одной строке. */
+.ug-roll {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
+  contain: layout paint;
+  isolation: isolate;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  direction: ltr;
+  text-transform: none;
+  letter-spacing: normal;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.ug-roll [hidden] { display: none; }
+.ug-roll * { box-sizing: border-box; }
+
+.ug-roll-row {
+  display: grid;
+  place-items: center;
+  container: ug-lane / size;
+  min-width: 0;
+  min-height: 0;
+}
+
+.ug-roll-body {
+  --pitch: .84;
+  --span: calc((var(--letters) + 1) * var(--pitch) + 1.08);
+  --rise: 0;
+  --lift: min(15cqh, 20cqh - 10px);
+  --shrink: .16;
+  --height: min(52cqh, 2.6em);
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: clamp(6px, 5cqh, 16px);
+  font: 700 30px/1 'JetBrains Mono', monospace;
+  font-size: min(86px, 26cqh, (100cqw - 18px) / var(--span));
+  font-variant-ligatures: none;
+  color: #a5bad4;
+  transform: translateY(calc(-1 * var(--lift) * var(--rise)));
+}
+
+.ug-roll-plate {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  height: var(--height);
+  padding-inline: .54em;
+  border-radius: clamp(12px, .54em, 28px);
+  background:
+    radial-gradient(ellipse at 42% -20%, #8ec7ff24 0%, transparent 68%),
+    linear-gradient(165deg, #162743f5, #0d1b32f5 51%, #0c1930f0);
+  box-shadow:
+    0 .24em .65em #01071852,
+    inset 0 1px 0 #dbf0ff33,
+    inset 0 -2px 6px #000b1d5e;
+  transform: scale(calc(1 - var(--shrink) * var(--rise)));
+}
+
+/* Светлый скос и цветной контур не участвуют в расчёте ширины. */
+.ug-roll-plate::before,
+.ug-roll-plate::after,
+.ug-roll-flare {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.ug-roll-plate::before {
+  border: 1px solid;
+  outline: 1px solid rgb(229 243 255 / var(--halo, 0));
+  outline-offset: 3px;
+  box-shadow: inset 0 0 .36em -.16em currentColor, 0 0 .58em -.24em currentColor;
+  opacity: .63;
+}
+
+.ug-roll-plate::after {
+  inset: 1px 8% auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #deefff55 26%, #d2eaff10 70%, transparent);
+}
+
+.ug-roll-flare {
+  inset: -2px;
+  border: 1.5px solid #ecf8ff;
+  box-shadow: 0 0 .26em currentColor, inset 0 0 .22em currentColor;
+  opacity: 0;
+  -webkit-mask: linear-gradient(110deg, transparent, #000 48%, transparent)
+    var(--sweep) 50% / 50% 100% no-repeat;
+  mask: linear-gradient(110deg, transparent, #000 48%, transparent)
+    var(--sweep) 50% / 50% 100% no-repeat;
+}
+
+.ug-roll-body[data-revealed] .ug-roll-plate::before {
+  opacity: .95;
+  box-shadow: inset 0 0 .46em -.2em currentColor, 0 0 .8em -.29em currentColor;
+}
+
+.ug-roll-at,
+.ug-roll-slot,
+.ug-roll-cursor {
+  --open: 1;
+  position: relative;
+  display: grid;
+  place-items: center;
+  grid-template-columns: 100%;
+  flex: none;
+  width: calc(1em * var(--pitch) * var(--open));
+  height: 1em;
+  opacity: var(--open);
+}
+
+.ug-roll-at {
+  color: #86caff;
+  text-shadow: 0 0 .34em #55afff66, 0 .035em .05em #001128;
+}
+
+.ug-roll-cursor {
+  color: #a9cbee;
+  text-shadow: 0 0 .25em #8acbff7a;
+}
+
+.ug-roll-glyph {
+  position: relative;
+  z-index: 1;
+  color: #8495ae;
+  transform-origin: 50% 55%;
+  text-shadow: 0 1px 2px #071327bf;
+}
+
+.ug-roll-locked {
+  color: #fbfdff;
+  text-shadow: 0 1px 2px #020d25c9, 0 0 .23em #d5eeff38;
+}
+
+.ug-roll-marked::before {
+  content: '';
+  position: absolute;
+  inset: 105% 10% auto;
+  height: max(1px, .044em);
+  border-radius: 2px;
+  background: currentColor;
+  box-shadow: 0 0 .16em currentColor;
+  opacity: .9;
+}
+
+.ug-roll-readout {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45em;
+  padding: .3em .82em;
+  border-radius: 2em;
+  background: #101f36ad;
+  box-shadow: inset 0 0 0 1px #bddfff16;
+  font: 650 clamp(11.5px, 5.4cqh, 16px)/1.3 'Manrope', sans-serif;
+  font-variant-numeric: tabular-nums;
+  transform: translateY(calc(-3cqh * var(--rise)));
+}
+
+.ug-roll-readout::before {
+  content: '';
+  width: .43em;
+  height: .43em;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 .58em currentColor;
+}
+
+.ug-roll-size { color: #cfdef2; }
+.ug-roll-odds:empty { display: none; }
+.ug-roll-odds::before { content: '·'; margin-right: .45em; color: #9eb4cf; }
+
+.ug-roll-field,
+.ug-roll-spark {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+}
+
+.ug-roll-spark {
+  width: max(2px, .085em);
+  height: max(2px, .085em);
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 .16em currentColor;
+}
+
+.ug-roll-spark:nth-child(4n) {
+  width: .22em;
+  height: .22em;
+  clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%);
+}
+
+.ug-roll-spark:nth-child(5n) { background: #effbff; }
+
+/* Узкая по высоте серия: постоянное место справа даже для «1 из 1 000 000». */
+@container ug-lane (height < 104px) {
+  .ug-roll-body {
+    --meta: clamp(85px, 31cqw, 108px);
+    --lift: 3cqh;
+    --shrink: .085;
+    --height: min(81cqh, 1.85em);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--meta);
+    justify-items: center;
+    width: min(100cqw - 12px, 380px);
+    gap: 6px;
+    font-size: min(50cqh, (min(100cqw - 12px, 380px) - 6px - var(--meta)) / var(--span));
+  }
+
+  .ug-roll-plate { border-radius: clamp(7px, .43em, 16px); }
+  .ug-roll-plate::before { box-shadow: none; outline-offset: 1px; }
+  .ug-roll-body[data-revealed] .ug-roll-plate::before { box-shadow: 0 0 .4em -.21em currentColor; }
+  .ug-roll-field { transform: scale(.74); }
+  .ug-roll-readout {
+    padding: .26em .4em;
+    font-size: clamp(10.5px, 3.5cqw, 12px);
+    transform: none;
+  }
+  .ug-roll-readout::before,
+  .ug-roll-odds::before,
+  .ug-roll-body[data-revealed="odds"] .ug-roll-size { display: none; }
+}
+
+.ug-roll-quiet .ug-roll-plate,
+.ug-roll-quiet .ug-roll-readout,
+.ug-roll-quiet .ug-roll-body { transform: none; }

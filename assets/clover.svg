@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">
+  <defs>
+    <linearGradient id="clover-stem" x1=".2" y1=".76" x2=".64" y2=".43">
+      <stop stop-color="#008759"/>
+      <stop offset=".52" stop-color="#22d65b"/>
+      <stop offset="1" stop-color="#9eff54"/>
+    </linearGradient>
+    <radialGradient id="clover-sun" cx=".28" cy=".02" r="1">
+      <stop stop-color="#d5ff78"/>
+      <stop offset=".29" stop-color="#86fb43"/>
+      <stop offset=".64" stop-color="#24df50"/>
+      <stop offset="1" stop-color="#00a054"/>
+    </radialGradient>
+    <radialGradient id="clover-mint" cx=".34" cy=".06" r="1.02">
+      <stop stop-color="#9cff69"/>
+      <stop offset=".36" stop-color="#43f257"/>
+      <stop offset=".74" stop-color="#09ce5e"/>
+      <stop offset="1" stop-color="#00905b"/>
+    </radialGradient>
+    <linearGradient id="clover-fold" x1=".3" y1="0" x2=".7" y2="1">
+      <stop stop-color="#75fb5d"/>
+      <stop offset=".42" stop-color="#0ddc55"/>
+      <stop offset=".88" stop-color="#009958"/>
+      <stop offset="1" stop-color="#007757"/>
+    </linearGradient>
+    <linearGradient id="clover-ridge" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#eeffb4" stop-opacity="0"/>
+      <stop offset=".6" stop-color="#edff91" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#baff66"/>
+    </linearGradient>
+  </defs>
+  <path d="M47 50C65 66 61 87 84.5 97c6 2.5 10.1-5.8 4.7-8.6C69 78 79 60 52 43Z" fill="url(#clover-stem)"/>
+  <path d="M70 69c5 9 7 15 18.5 20.6 1.6.8 2.1 2.1 1.4 3.2C78 88 73 79 70 69Z" fill="#caff7b" opacity=".8"/>
+  <g transform="translate(49.5 49) rotate(10)">
+    <g transform="rotate(180)">
+      <path d="M0 1C-2-6-20.7-20-22-30-24-44-11-50-1.4-40.5Q0-39 1.5-40.6C11-50 24.9-43.4 22.8-30 21-19 2-6 0 1Z" fill="url(#clover-mint)"/>
+      <path d="M0 1C-2-6-20.7-20-22-30-24-44-11-50-1.4-40.5L0-39.7C-4-29-2.7-14 0 1Z" fill="url(#clover-fold)"/>
+      <path d="M0 0Q-7-26 0-38-3-18 0 0Z" fill="url(#clover-ridge)"/>
+      <path d="M5-41C12-46 22-41 21-31 18-40 12-42 5-41Z" fill="#d0ff8d" opacity=".58"/>
+    </g>
+    <g transform="rotate(90)">
+      <path d="M0 1C-2-6-21.5-20-23-30-25-44.5-10.4-51-1.6-41.4Q0-39.6 1.6-41.2C11-50.5 25-43 22.4-30 20.3-19.5 2-6 0 1Z" fill="url(#clover-mint)"/>
+      <path d="M0 1C2-6 20.3-19.5 22.4-30 25-43 11-50.5 1.6-41.2L0-40.4C-3-28-1-12 0 1Z" fill="url(#clover-fold)"/>
+      <path d="M-21-30C-22-39-15-45-7-42-14-42-18-36-21-30Z" fill="#eaffad"/>
+      <path d="M0 0Q-6-21 0-39-2-19 0 0Z" fill="url(#clover-ridge)"/>
+    </g>
+    <g transform="rotate(-90)">
+      <path d="M0 1C-3-6-20-19.5-22-30.5-24.6-44.5-11.2-51-1.6-41.3Q0-39.5 1.5-41.2C11.3-52 25-44.4 22.6-30 20.8-19.5 2-6 0 1Z" fill="url(#clover-sun)"/>
+      <path d="M0 1C-3-6-20-19.5-22-30.5-24.6-44.5-11.2-51-1.6-41.3L0-40.5C3-27 4-15 0 1Z" fill="url(#clover-fold)"/>
+      <path d="M0 0Q6-19 0-40 2-25 0 0Z" fill="url(#clover-ridge)"/>
+      <path d="M5-41.5C12-47 21-42 20.8-32 18-41 12-42 5-41.5Z" fill="#efffc2"/>
+      <path d="M-17-40Q-11-46-5-41-12-43-17-40Z" fill="#c4ff7c"/>
+    </g>
+    <path d="M0 1C-2-6-20.5-20-22.1-30.2-24.6-43.5-11-50.3-1.7-40.8Q0-39 1.7-40.8C11-50.3 24.6-43.5 22.1-30.2 20.5-20 2-6 0 1Z" fill="url(#clover-sun)"/>
+    <path d="M0 1C2-6 20.5-20 22.1-30.2 24.6-43.5 11-50.3 1.7-40.8L0-39.9C3-27 1-13 0 1Z" fill="url(#clover-fold)"/>
+    <path d="M0 0Q-2-21 0-39 5-19 0 0Z" fill="url(#clover-ridge)"/>
+    <path d="M-20-30C-22-40-12-45-6-41-13-41-17-37-20-30Z" fill="#f3ffcf"/>
+    <path d="M5-41Q11-46 17-40 11-42 5-41Z" fill="#caff83"/>
+    <path d="M-10 0Q0-.8 0-11 .8 0 10 0 .4.7 0 10-.7.4-10 0Z" fill="#c6ff74"/>
+  </g>
+</svg>

@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">
+  <defs>
+    <clipPath id="avatar-disc">
+      <circle cx="50" cy="50" r="48.5"/>
+    </clipPath>
+    <radialGradient id="avatar-space" cx=".28" cy=".9" r="1">
+      <stop stop-color="#8265ff"/>
+      <stop offset=".43" stop-color="#5144c9"/>
+      <stop offset="1" stop-color="#191550"/>
+    </radialGradient>
+    <radialGradient id="avatar-suit" cx=".31" cy=".12" r=".86">
+      <stop stop-color="#fff"/>
+      <stop offset=".48" stop-color="#f8fcff"/>
+      <stop offset=".78" stop-color="#c1d9ff"/>
+      <stop offset=".93" stop-color="#91a2e8"/>
+      <stop offset="1" stop-color="#b3bcfc"/>
+    </radialGradient>
+    <linearGradient id="avatar-shell" x1=".1" y1="0" x2=".95" y2=".84">
+      <stop stop-color="#f7fcff"/>
+      <stop offset=".46" stop-color="#b6ceff"/>
+      <stop offset=".76" stop-color="#6e79c6"/>
+      <stop offset="1" stop-color="#474592"/>
+    </linearGradient>
+    <linearGradient id="avatar-rim" x1=".41" y1="0" x2=".6" y2="1">
+      <stop stop-color="#788ed2"/>
+      <stop offset=".43" stop-color="#adbdf8"/>
+      <stop offset="1" stop-color="#f1fbff"/>
+    </linearGradient>
+    <radialGradient id="avatar-glass" cx=".32" cy=".02" r=".98">
+      <stop stop-color="#32549a"/>
+      <stop offset=".47" stop-color="#142754"/>
+      <stop offset=".81" stop-color="#07142d"/>
+      <stop offset="1" stop-color="#233971"/>
+    </radialGradient>
+    <linearGradient id="avatar-gloss" x1=".32" y1=".04" x2=".48" y2=".81">
+      <stop stop-color="#b2ecff" stop-opacity=".85"/>
+      <stop offset="1" stop-color="#7eb8ff" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="avatar-glow">
+      <stop stop-color="#13ffe2" stop-opacity=".88"/>
+      <stop offset=".52" stop-color="#16ffee" stop-opacity=".25"/>
+      <stop offset="1" stop-color="#11fffe" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="avatar-eyes" x1="0" y1="0" x2=".1" y2="1">
+      <stop stop-color="#e3ffff"/>
+      <stop offset=".36" stop-color="#77ffef"/>
+      <stop offset="1" stop-color="#22ffdc"/>
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#avatar-disc)">
+    <circle cx="50" cy="50" r="48.5" fill="url(#avatar-space)"/>
+    <path d="M19 15.4q.8 4.5 5.2 5.2-4.4.8-5.2 5.3-.6-4.5-5.1-5.3 4.5-.7 5.1-5.2ZM81 17q.4 3.9 4.3 4.6Q81.4 22 81 26q-.6-4-4.5-4.4 3.9-.7 4.5-4.6ZM11 63q.5 4 4.3 4.5-3.8.6-4.3 4.5-.5-3.9-4.3-4.5Q10.5 67 11 63Z" fill="#c1fbff"/>
+    <g fill="#c6bcff">
+      <circle cx="34" cy="10.6" r="1.5"/>
+      <circle cx="64" cy="10.2" r="1"/>
+      <circle cx="12" cy="37" r="1.1"/>
+      <circle cx="90" cy="32" r="1.2"/>
+      <circle cx="89" cy="63" r="1.6"/>
+      <circle cx="71" cy="16.5" r=".8"/>
+      <circle cx="6" cy="53.2" r=".8"/>
+    </g>
+    <path d="M16 99Q20 78 39 74L58 72Q78 75 84 99Z" fill="url(#avatar-shell)"/>
+    <path d="M17 99Q20 83 32 79L38 85 34 99ZM66 99 59 81 65 75Q78 78 84 99Z" fill="url(#avatar-suit)"/>
+    <path d="M28 80Q50 68 70 78L68.6 99H30Z" fill="url(#avatar-suit)"/>
+    <path d="M28 84q4 5 4 14M70 82q-4 5-4 17" fill="none" stroke="#7488d3" stroke-width="2.8"/>
+    <rect x="39" y="88" width="22" height="14" rx="4" fill="#788bd6"/>
+    <rect x="41" y="90" width="18" height="10" rx="3" fill="#243274"/>
+    <path d="M45 94h5" fill="none" stroke="#53ffe2" stroke-width="2.6" stroke-linecap="round"/>
+    <circle cx="55.3" cy="94" r="1.5" fill="#ffc859"/>
+    <ellipse cx="49.4" cy="75" rx="22.6" ry="10.8" fill="#5465aa"/>
+    <ellipse cx="49" cy="73.7" rx="21.8" ry="9.6" fill="#67ffe3"/>
+    <ellipse cx="49.3" cy="72.5" rx="22.4" ry="9.4" fill="#252859"/>
+    <g transform="rotate(-8 49.5 47.5)">
+      <rect x="10.8" y="39.2" width="78.3" height="22.7" rx="8" fill="#454888"/>
+      <rect x="10.4" y="39" width="78.9" height="20.7" rx="7.8" fill="url(#avatar-shell)"/>
+      <path d="M13.5 46.3V52M86.2 46.3V52" fill="none" stroke="#72ffe6" stroke-width="3" stroke-linecap="round"/>
+      <path d="M15.5 48.4C15.5 25.9 29.8 13.8 50 13.8 71.2 13.8 84 27.1 84 48.4 84 68.7 71.5 78.9 49.6 78.9 27.2 78.9 15.5 68.8 15.5 48.4Z" fill="url(#avatar-suit)"/>
+      <path d="M24.1 32.8Q34 14 57 17.4 36.3 17.3 24.1 32.8Z" fill="#fff"/>
+      <path d="M18.5 49C18.5 32.4 30.8 25.2 50.8 25.2 71.6 25.2 81.7 33.2 81.7 49S71.8 74.4 50.8 74.4C29.4 74.4 18.5 65.4 18.5 49Z" fill="url(#avatar-rim)"/>
+      <path d="M20.7 49.3C20.7 34.8 30.9 27.9 50.8 27.9 69.6 27.9 79.6 35.6 79.6 49.3 79.6 63.9 69.1 71.2 50.8 71.2 31.7 71.2 20.7 64 20.7 49.3Z" fill="url(#avatar-glass)" stroke="#141b44" stroke-width="1.6"/>
+      <path d="M23 51C21.7 36.6 34.2 30.5 49 30.5 62.4 30.5 69.2 34.1 72.6 38 55 31.4 36 42.8 27.4 55.8 24.9 59.4 23.2 55.2 23 51Z" fill="url(#avatar-gloss)"/>
+      <path d="M28.5 40Q32 34.6 40 33.4" fill="none" stroke="#c3efff" stroke-opacity=".86" stroke-width="2.6" stroke-linecap="round"/>
+      <path d="M77 48C79 61 67 70 51 68.6 66 66.8 74.1 62.5 77 48Z" fill="#70bbff" opacity=".44"/>
+      <ellipse cx="40" cy="51" rx="12.2" ry="15.8" fill="url(#avatar-glow)"/>
+      <ellipse cx="62.6" cy="51" rx="12.2" ry="15.8" fill="url(#avatar-glow)"/>
+      <rect x="35.9" y="43.2" width="8.2" height="15.6" rx="4.1" fill="url(#avatar-eyes)"/>
+      <rect x="58.5" y="43.2" width="8.2" height="15.6" rx="4.1" fill="url(#avatar-eyes)"/>
+    </g>
+  </g>
+  <circle cx="50" cy="50" r="47.75" fill="none" stroke="#bfc6ff" stroke-opacity=".46" stroke-width="1.5"/>
+</svg>
