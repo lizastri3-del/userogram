@@ -12,6 +12,12 @@
 .inventory .catalog-pages:empty {display:none}
 .catalog-pages button {min-width:52px;border-radius:14px;background:var(--panel);color:var(--accent)}
 .inventory .list[aria-busy=true] {opacity:.65}
+.inventory .list {container-type:inline-size}
+@container (width < 320px) {
+  .inventory .item-row:has(.nickname-long) {display:grid;grid-template-columns:minmax(0,1fr) auto}
+  .inventory .item-row:has(.nickname-long) .list-price {grid-area:2/1;justify-items:start}
+  .inventory .item-row:has(.nickname-long)>:last-child {grid-area:1/2/3}
+}
 .inventory .item-row {
   padding: 11px 12px 11px 17px;
   gap: 10px;
@@ -20,8 +26,9 @@
   outline-offset: -3px;
 }
 .inventory .item-main {gap: 3px; grid-template-columns: minmax(0,1fr)}
-.inventory .item-title {display: flex; align-items: center; gap: 5px}
-.inventory .nickname {overflow: hidden; text-overflow: ellipsis}
+.inventory .item-title {display: flex; align-items: center; gap: 5px; flex-wrap:wrap; container-type:inline-size}
+.inventory .nickname {white-space:normal;overflow-wrap:anywhere}
+.inventory .nickname-long {font-size:clamp(14px,13cqw,19px)}
 .inventory .list-price {display: grid; justify-items: end; gap: 3px}
 .inventory .list-price small {display: flex; align-items: center; gap: 4px}
 .inventory .word-value {

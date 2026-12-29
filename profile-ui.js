@@ -45,7 +45,7 @@ function showcase(v,preview) {
       <span style="color:${grade.color}">${icon('gem',17)}${esc(grade.label)}${best.design?' · '+esc(best.design):''}</span></div>
       ${cardButton(best,'full')}`:preview?note('В коллекции пока нет ников.'):
       `<button class="pf-empty secondary" data-page="roll">${icon('sparkle',22)}Выпусти первый ник ${icon('right',17)}</button>`}
-    ${pins.length?`<div class="pf-pins"><h3>Витрина</h3><div>${pins.map(i=>cardButton(i,'mini')).join('')}</div></div>`:''}
+    ${pins.length?`<div class="pf-pins${pins.some(i=>i.name.length>8)?' present-long':''}"><h3>Витрина</h3><div>${pins.map(i=>cardButton(i,'mini')).join('')}</div></div>`:''}
     ${preview?'':`<div class="pf-shortcuts">
       <button data-page="names">${icon('archive',19)}Коллекция</button>
       ${button('rankings',icon('chart',19)+'Рейтинг','pf-shortcut')}${button('network',icon('people',19)+'Моя сеть','pf-shortcut')}</div>`}
@@ -152,6 +152,7 @@ function details(v,i) {
       ${button('open-album','Открыть в альбоме слов',secondary,itemAttrs(i))}`:''}`;
   return [grade.label,`<div class="pf-root pf-detail">
     <div class="pf-face${showPrice?'':' pf-no-price'}">${card(showPrice?i:{...i,price:0})}</div>
+    ${i.word && !i.closed ? row(`${esc(i.word.label)} слово`,'+'+price(i.word.bonus)) : ''}
     ${controls(v,i)}
     ${fold('Характеристики ника',traits+history)}
   </div>`];

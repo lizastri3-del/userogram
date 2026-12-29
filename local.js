@@ -254,12 +254,15 @@ export async function switchProfile() {
   revision=view.revision;
   return view;
 }
+export const systemMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const defaults = {
-  sound:true, haptic:true, fast:false, reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
+  sound:true, haptic:true, fast:false, reduced:false,
   theme:'ocean', typeface:'jet', trail:'classic', dial:'rainbow', hints:true, count:1,autoSell:false,
   classicRoll:true
 };
 export const prefs = {};
+// Не записывать временное системное ограничение в настройки профиля.
+export const reducedMotion = () => systemMotion.matches || prefs.reduced;
 const prefsKey = () => ROOT+'prefs:'+(session?'online:'+session.current().label:player);
 const newsKey = () => prefsKey()+':news';
 const readNews = new Set();

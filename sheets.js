@@ -1,6 +1,6 @@
 import { icon, art, coins, escape as esc, lengthText, money, luck, percent, countdown, date } from './icons.js';
 import { extraSheet } from './extras-ui.js';
-import { prefs, gameNow, memoryOnly, onlineAvailable, serverConfigured } from './local.js';
+import { prefs, gameNow, memoryOnly, onlineAvailable, serverConfigured, reducedMotion, systemMotion } from './local.js';
 import { balance, price, rub, UNIT } from './currency.js';
 import { autoCost, spinCost } from './energy.js';
 import { bonusOf, designRates, finishCard, grades, gradeOf } from './editions.js';
@@ -11,7 +11,7 @@ import { purchaseSheet } from './shop-ui.js';
 import { gradeSheet, furnaceSheet } from './collection.js';
 import { gameArt } from './game-art.js';
 import { newsSheet } from './news-ui.js';
-import { PRIZES } from './engine.js';
+import { PRIZES, priceFor } from './engine.js';
 import { canExpand } from './telegram.js';
 import { handle, nameBadge, itemAttrs } from './pages.js';
 import { rarity } from './motion.js';
@@ -20,7 +20,7 @@ import { rankingsSheet } from './rankings-ui.js';
 import { albumTopic, beforeSale, journalSheet } from './journal-ui.js';
 import { matchingOrders, ordersSheet } from './orders-ui.js';
 import { traits as allTraits } from './catalog.js';
-import { wordInfo } from './words.js';
+import { wordInfo, wordBonuses } from './words.js';
 import { ordinary, valuable, bulkEligible } from './inventory.js';
 
 export const examples = [
@@ -32,7 +32,7 @@ export const examples = [
   {name:'5oc5wbvs', traits:[], probability:1/3},
   {name:'7', traits:[], probability:1e-6},
   {name:'xo', traits:[], probability:2e-5},
-  ...['noon','pixel','crypto'].map(name=>({name,traits:['Слово'],word:wordInfo(name),probability:0}))
+  ...['noon','pixel','crypto','pizza','interstellar'].map(name=>({name,traits:['Слово'],word:wordInfo(name),probability:0}))
 ];
 export const themes=[
   {id:'ocean',label:'Полярное сияние',color:'#65f0cf'},
@@ -95,14 +95,14 @@ function reserves(v) {
     ${note(`Сначала расходуются гарантированные крутки, затем энергия, потом по ${price(100)} за ник. Энергия восстанавливается до ${max} зарядов.`)}
     ${v.events.energy>gameNow()?keyValue('Energy Time · заряд за 40 с',timer(v.events.energy)):''}`;
 }
-const autoSale=()=>toggle('autoSell','Автопродажа','Только повторные выпуски на 6–8 знаков без слов, свойств и особого дизайна, до редкого включительно. Оригиналы останутся у тебя.');
+const autoSale=()=>toggle('autoSell','Автопродажа','Только повторные выпуски на 6–12 знаков без слов, свойств и особого дизайна, до редкого включительно. Оригиналы останутся у тебя.');
 function rollOptions(v) {
   const {fastUntil,multi,multiUntil}=v.shop;
   const fast=fastUntil>gameNow();
   return `${multi>1?keyValue(`Мультикрутка до ×${multi}`,timer(multiUntil)):''}
     ${fast?toggle('fast','Быстрая крутка',timer(fastUntil),prefs.fast):''}
     ${shop('energy',fast?'Энергия и режимы':'Купить ускорение или мультикрутку')}
-    ${toggle('classicRoll','Классическая анимация',prefs.reduced?'Сейчас включено «Меньше движения». Выбранный стиль появится после отключения этой настройки.':'Раскрытие по символам. Выключи, чтобы крутить барабаны.')}
+    ${toggle('classicRoll','Классическая анимация',reducedMotion()?'Сейчас включено «Меньше движения». Выбранный стиль появится после отключения этой настройки.':'Раскрытие по символам. Выключи, чтобы крутить барабаны.')}
     ${autoSale()}${link('auto','auto','Автокрутка',`×${countFor(v)}`)}${link('examples','dice','Посмотреть анимации')}`;
 }
 function boosts(v) {
@@ -120,7 +120,7 @@ function commonSale(v) {
   if(!common.length)return '';
   const total=common.reduce((sum,item)=>sum+item.price,0);
   return `<button class="choice" data-action="sell-common">${icon('tag',22)}
-    <span>Сдать обычные (${common.length}) · ${coins(total)}<small>6–8 знаков без свойств и дизайна, до редкого включительно. Сначала покажем список и оригиналы.</small></span>${icon('right',16)}</button>`;
+    <span>Сдать обычные (${common.length}) · ${coins(total)}<small>6–12 знаков без свойств и дизайна, до редкого включительно. Сначала покажем список и оригиналы.</small></span>${icon('right',16)}</button>`;
 }
 function orderOffer(v,items) {
   if(!v.orders.ready)return '';
@@ -168,15 +168,31 @@ export function sheetContent(key,data,v,filter) {
       const daily=bonusOf(Math.floor(now/86400000));
       const factor=v.events.edition>now?3:1;
       // Пример без слов, свойств, издания и символа дня.
-      const sample='2805137964'.replace(daily.symbol,'');
+      const sample='2805137964p8q'.replaceAll(daily.symbol,'');
+      const bonuses=wordBonuses(5);
+      const pizza=priceFor('pizza'), premium=wordInfo('pizza').bonus;
       const plain=o=>finishCard({name:sample.slice(0,o.length),traits:[],price:o.price},now).value;
       return ['Шансы выпадения',`
       <div class="info-bar">${art('clover')} Твоя удача <strong>×${luck(v.luck)}</strong></div>
       ${boosts(v)}
+      ${note('Удача повышает шанс на короткие ники из 1–5 знаков, английские слова и редкие комбинации.')}
+      ${keyValue('Поиск слова · 5–12 знаков',percent(v.wordRate/100))}
+      ${keyValue('Поиск узора · 5–12 знаков',percent(v.patternRate/100))}
+      ${note('Узор — это зеркало, три одинаковых знака подряд или лесенка вроде abc. При удаче выше ×1 игра специально ищет такие ники. Слова и узоры могут выпасть и при обычном наборе.')}
       <div class="odds-table"><div><small>Длина</small><small>Вероятность</small><small>Выкуп</small></div>
         ${v.odds.map(o=>`<div><span>${lengthText(o.length)}${o.length<=2?`<small>Свободно ${o.free}/${o.length===1?36:1296}</small>`:''}</span><b>${percent(o.probability)}</b>${coins(plain(o))}</div>`).join('')}
       </div>
-      ${note('В таблице — шанс длины за одну попытку и выкуп простого ника без надбавок. Удача повышает шанс 3–5 знаков. Для комбинаций из 6–8 знаков без слов выкуп зависит от редкости ника.')}
+      ${note('В таблице — шанс длины за одну попытку и выкуп простого ника без надбавок. Во время Luck Time игра делает три попытки и выдаёт самый дорогой ник. Если длина полностью занята, её шанс переходит к самой большой доступной длине.')}
+      ${note('У ников из 6–12 знаков без слов выкуп зависит от редкости.')}
+      <h3>Словарь · ${v.wordCount.toLocaleString('ru-RU')} слов</h3>
+      ${keyValue('@pizza · 5 букв',coins(pizza-premium))}
+      ${keyValue('Легендарное слово','+'+coins(premium))}
+      ${keyValue('Выкуп до множителей',coins(pizza))}
+      ${note('При длине 5–12 знаков игра может выбрать свободное слово из словаря. Если все слова этой длины заняты, выпадет обычная комбинация. За каждое слово получаешь ещё 2 пылинки.')}
+      ${['Обычное','Редкое','Легендарное'].map((name,i)=>keyValue(`${name} · 5–12 букв`,'+'+coins(bonuses[i]))).join('')}
+      ${note(`У слов из 3–4 букв надбавка выше: у @fox +${price(wordInfo('fox').bonus)}. Такие слова выпадают только при обычном наборе.`)}
+      ${btn('open-album',icon('cards',18)+' Проверить слово в альбоме')}
+      ${btn('tree-open',icon('tree',18)+' Улучшить поиск слов','secondary','data-id="words"')}
       ${btn('rarities',icon('gem',18)+' Все 10 редкостей')}
       <h3>Бонусы дня</h3>
       ${keyValue(`Символ дня · «${esc(daily.symbol)}»`,'×1,3')}
@@ -190,12 +206,6 @@ export function sheetContent(key,data,v,filter) {
       }).join('')}
       ${note('Edition Time утраивает шансы особых изданий. Kintsugi доступен только в Exclusive Time. Гарантия Imperial заменяет случайное оформление. В Luck Time из трёх попыток остаётся ник с самым высоким выкупом.')}
       ${btn('events','События')}
-      <h3>Словарь · ${v.wordCount.toLocaleString('ru-RU')} слов</h3>
-      ${note(`После выбора длины 5–8 игра с вероятностью ${v.wordRate}% ищет свободное английское слово. Слова также встречаются при обычном наборе. За слово ты получаешь ещё 2 пылинки и надбавку к выкупу.`)}
-      ${keyValue('Обычное · 5–8 букв','+'+coins(200))}${keyValue('Редкое · 5–8 букв','+'+coins(800))}${keyValue('Легендарное · 5–8 букв','+'+coins(3000))}
-      ${note(`У слов из 3–4 букв надбавка выше: у @fox +${price(wordInfo('fox').bonus)}. Если слов нужной длины нет, выпадет обычная комбинация.`)}
-      ${btn('open-album',icon('cards',18)+' Проверить слово в альбоме')}
-      ${btn('tree-open',icon('tree',18)+' Улучшить поиск слов','secondary','data-id="words"')}
       ${btn('rules',icon('medal',18)+' Как работают оригиналы?')}`];
     }
     case 'rules': return ['Что такое оригинал?',`
@@ -272,6 +282,10 @@ export function sheetContent(key,data,v,filter) {
     }
     case 'luck': return ['Удача и улучшения',`
       <div class="info-bar">${art('clover',29)} Удача <strong>×${luck(v.luck)}</strong></div>
+      ${note('Чем выше удача, тем чаще выпадают короткие ники, английские слова и редкие комбинации.')}
+      ${keyValue('Ник из 1–5 знаков',percent(v.odds.slice(0,5).reduce((sum,o)=>sum+o.probability,0)))}
+      ${keyValue('Поиск слова · 5–12 знаков',percent(v.wordRate/100))}
+      ${keyValue('Поиск узора · 5–12 знаков',percent(v.patternRate/100))}
       ${boosts(v)}${shop('luck','Усилители удачи')}${btn('odds','Шансы и надбавки')}
       <h3>Активные слоты · ${v.owned.filter(a=>a.equipped).length}/${v.slots}</h3>
       <div class="equip-list">${v.owned.filter(a=>a.equipped).map(a=>`<button data-action="detail" ${itemAttrs(a)}>${handle(a)}<span>+${luck(a.luck)}</span></button>`).join('') || '<span>Установи ник в слот, чтобы повысить удачу.</span>'}</div>
@@ -279,7 +293,7 @@ export function sheetContent(key,data,v,filter) {
       ${btn('tree-open',icon('tree',19)+` Дерево улучшений · Этап ${v.tree.stage}`)}
       <h3>Постоянные улучшения</h3>
       ${v.upgrades.map(u=>`<button class="upgrade" data-action="upgrade" data-id="${esc(u.id)}" ${u.maxed?'disabled':''}><span>${esc(u.title)}<small>${esc(u.description)}</small></span><b>${u.maxed?'Макс.':coins(u.price)}</b></button>`).join('')}
-      ${note(`Предел до усилителя ×${luck((150+v.tree.bonuses.cap)/100)}. Множитель магазина применяется после ограничения. Удача повышает шанс получить ник длиной 3–5 символов.`)}`];
+      ${note(`Предел до усилителя ×${luck((150+v.tree.bonuses.cap)/100)}. Множитель магазина применяется после ограничения.`)}`];
     case 'upgrade':return ['Купить улучшение?',`
       <h2>${esc(data.upgrade.title)}</h2>${note(esc(data.upgrade.description))}
       ${keyValue('Баланс',rub(balance(v)))}${keyValue('Стоимость',coins(data.upgrade.price))}
@@ -378,7 +392,8 @@ export function sheetContent(key,data,v,filter) {
       ${note('Выбор сохраняется сразу. Оформление не меняет шансы.'+(v.payments?'':' Реальные списания отключены.'))}
       ${btn('close','Готово','primary')}`];
     case 'settings':return ['Настройки',`
-      ${toggle('sound','Звук')}${toggle('haptic','Вибрация')}${toggle('reduced','Меньше движения','Мягкое раскрытие без ярких вспышек')}
+      ${toggle('sound','Звук')}${toggle('haptic','Вибрация')}
+      ${systemMotion.matches?'<button role="switch" aria-checked="true" class="toggle" data-key="reduced" disabled><span>Меньше движения<small>Включено в настройках устройства</small></span><i></i></button>':toggle('reduced','Меньше движения','Мягкое раскрытие без ярких вспышек')}
       ${link('mode','dice','Режим крутки',`×${countFor(v)} · ${costText(spinCost(v,countFor(v),now))}`)}
       ${rollOptions(v)}
       ${toggle('hints','Подсказки')}${toggle('privacy','Скрыть имя','Скрывает псевдоним в истории, на рынке и в рейтинге',v.hidden)}

@@ -42,7 +42,7 @@ export function builderPreview(input,v) {
   let name,stars;
   try { ({name,stars}=builderQuote(input)); }
   catch(error) {
-    return `<div class="ug-builder-face">${card(null)}</div>${note(input?esc(error.message):'Выбери от 6 до 8 знаков. Подойдут латинские буквы, цифры и одно подчёркивание внутри ника.')}`;
+    return `<div class="ug-builder-face">${card(null)}</div>${note(input?esc(error.message):'Выбери от 6 до 12 знаков. Подойдут латинские буквы, цифры и одно подчёркивание внутри ника.')}`;
   }
   const afford=stars<=v.shop.stars;
   return `<div class="ug-builder-face">${card({name})}</div>
@@ -95,9 +95,9 @@ export function extraSheet(keyName,v,data) {
     case 'network':return network(v);
     case 'stars':return stars(v,data);
     case 'builder':return ['Свой ник',`
-      <label>Игровой ник<input id="build-name" type="text" value="${esc(data.input)}" placeholder="@nova_777" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <label>Игровой ник с @ или без<input id="build-name" type="text" value="${esc(data.input)}" placeholder="@nova_777" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
       <div class="ug-builder-preview">${builderPreview(data.input,v)}</div>
-      ${note('8 знаков — 79 ★, 7 — 119 ★, 6 — 179 ★. За зеркало или три одинаковых знака подряд — ещё 100 ★. Словарные слова доступны в крутках и на рынке.')}
+      ${note('8–12 знаков — 79 ★, 7 — 119 ★, 6 — 179 ★. За зеркало или три одинаковых знака подряд — ещё 100 ★. Словарные слова доступны в крутках и на рынке.')}
       ${note('Игра проверит имя при выпуске. За занятое имя звёзды не спишутся. Конструктор учитывается в заданиях на оригиналы, а крутки и случайные находки считаются отдельно.')}`];
     case 'review-build':return ['Выпустить ник?',`
       <h2 class="nickname">@${esc(data.name)}</h2>${key('Стоимость выпуска',`${data.stars} ★`)}

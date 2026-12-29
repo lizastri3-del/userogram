@@ -1,5 +1,5 @@
 // Деньги — сотые монеты, удача внутри расчётов — целые проценты,
-// веса длин — миллионные доли. В сохранение попадают только данные JSON.
+// шаг вероятности длины — одна стомиллионная. В сохранении только данные JSON.
 import { wordInfo, wordsFor, WORD_COUNT } from './words.js';
 import { safeBalance } from './currency.js';
 import { addDust, applyTree, treeView } from './tree.js';
@@ -20,10 +20,13 @@ const DAY = 86_400_000;
 const MINUTE = 60_000;
 const ROLL_COST = 100;
 const INITIAL_CAPACITY = 40;
-const TOTAL = 1_000_000;
-const WEIGHTS = [1, 20, 500, 10_000, 50_000, 150_000, 300_000, 489_479];
-const PRICES = [300_000, 40_000, 5_000, 800, 200, 100, 65, 40];
-const LUCK = [30, 26, 22, 19, 16, 13, 11, 10];
+const TOTAL = 100_000_000;
+// Базовые миллионные доли. На каждую единицу удачи сверх ×1 переносим
+// 60 521 долю от длин 6–12 к 1–5. Даже при ×4,92 все веса положительны.
+const WEIGHTS = [1, 20, 500, 10_000, 50_000, 100_000, 120_000, 130_000, 140_000, 145_000, 150_000, 154_479];
+const SHIFT = [...WEIGHTS.slice(0,5), -5_000, -6_000, -7_000, -8_000, -9_000, -11_000, -14_521];
+const PRICES = [300_000, 40_000, 5_000, 800, 200, 100, 65, 40, 36, 32, 28, 25];
+const LUCK = [30, 26, 22, 19, 16, 13, 11, 10, 9, 8, 7, 6];
 const ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789';
 const BASE = ALPHABET.length;
 
@@ -47,9 +50,11 @@ const QUESTS = [
 ];
 
 const TRANSLIT = new Set(['kot','lis','mir','nebo','svet','zima','vesna']);
-export const priceFor = name => PRICES[name.length - 1] + (wordInfo(name)?.bonus || 0);
+export const priceFor = (name,issue) => PRICES[name.length - 1] + (wordInfo(name,issue)?.bonus || 0);
 const boosted = (value, percent) => Math.floor(value * (100 + percent) / 100);
-const wordRate = bonuses => 3 + bonuses.words;
+// Сотые доли процента. Навык «Слова» по-прежнему прибавляет до 2 п. п.
+const wordRate = (luck, bonuses) => 300 + 100 * bonuses.words + (luck - 100);
+const patternRate = luck => 2 * (luck - 100);
 
 function check(ok, message) {
   if (!ok) throw new Error(message);
@@ -67,6 +72,23 @@ function secureFloat() {
 }
 
 function draw(random, bound) {
+  if (typeof bound === 'bigint') {
+    check(bound > 0n, 'Свободных ников этой длины нет.');
+    if (random !== secureFloat) {
+      // Заданный тестом квантиль. В реальной игре используем все 64 бита.
+      const sample = random();
+      check(Number.isFinite(sample) && sample >= 0 && sample < 1, 'Ошибка генерации. Попробуй ещё раз.');
+      return BigInt(Math.floor(sample * 2 ** 53)) * bound / (1n << 53n);
+    }
+    const range = 1n << 64n;
+    const limit = range - range % bound;
+    let sample;
+    do {
+      const [hi, lo] = globalThis.crypto.getRandomValues(new Uint32Array(2));
+      sample = (BigInt(hi) << 32n) | BigInt(lo);
+    } while (sample >= limit);
+    return sample % bound;
+  }
   check(Number.isSafeInteger(bound) && bound > 0, 'Свободных ников этой длины нет.');
   if (random === secureFloat) {
     // Убираем неполную группу исходов даже для триллионов длинных строк.
@@ -85,7 +107,7 @@ function draw(random, bound) {
 function normalize(name) {
   check(typeof name === 'string', 'Некорректный ник.');
   const text = name.trim().replace(/^@/, '');
-  check(text.length <= 8 && /^[a-zA-Z0-9]+(?:_[a-zA-Z0-9]+)?$/.test(text), 'Некорректный ник.');
+  check(text.length <= WEIGHTS.length && /^[a-zA-Z0-9]+(?:_[a-zA-Z0-9]+)?$/.test(text), 'Некорректный ник.');
   return text.toLowerCase();
 }
 
@@ -104,7 +126,7 @@ function properties(name) {
   return traits;
 }
 
-// Ранее открытые слова получают новую оценку и свойство при чтении.
+// Ранее открытые слова получают свойство при чтении. Цена привязана к выпуску.
 function traitsFor(state, name) {
   const { traits } = state.names[name];
   return wordInfo(name) && !traits.includes('Слово') ? ['Слово', ...traits] : traits;
@@ -113,22 +135,43 @@ function itemLuck(state, name) {
   return LUCK[name.length-1] + Math.min(3, traitsFor(state, name).length) * 2;
 }
 
-// Сначала идут все строки без подчёркивания. Затем для каждой внутренней
-// позиции '_' — отдельный блок из 36^(length-1) строк. Все номера точны в JS.
-function size(length) {
-  return BASE ** length + Math.max(0, length - 2) * BASE ** (length - 1);
-}
-
-function rank(name) {
+// Сначала идут строки без '_', затем блоки для каждой внутренней позиции.
+// Для 1–10 сохраняется числовой формат старых миров. У 11–12 номер
+// выходит за 2^53: для JSON и сортировки используем строки одинаковой ширины.
+const sizes = WEIGHTS.map((_,i) => {
+  const blocks = BASE + Math.max(0,i-1);
+  return i < 10 ? blocks * BASE ** i : BigInt(blocks) * 36n ** BigInt(i);
+});
+const poolKey = n => typeof n === 'bigint' ? n.toString().padStart(19,'0') : n;
+export function rank(name) {
   const pos = name.indexOf('_');
-  let value = 0;
+  const block = pos < 0 ? 0 : BASE + pos - 1;
+  if (name.length >= 11) {
+    let value = BigInt(block);
+    for (const char of name) {
+      if (char !== '_') value = value * 36n + BigInt(ALPHABET.indexOf(char));
+    }
+    return poolKey(value);
+  }
+  let value = block;
   for (const char of name) {
     if (char !== '_') value = value * BASE + ALPHABET.indexOf(char);
   }
-  return pos < 0 ? value : value + BASE ** name.length + (pos - 1) * BASE ** (name.length - 1);
+  return value;
 }
 
 function unrank(length, value) {
+  if (length >= 11) {
+    // У блока без '_' старший разряд задаёт первую букву, у остальных — позицию '_'.
+    const n = BigInt(value);
+    const block = 36n ** BigInt(length-1);
+    const head = Number(n / block);
+    const tail = n % block;
+    const digits = tail.toString(36).padStart(length-1,'0').replace(/./g,c=>ALPHABET[parseInt(c,36)]);
+    if (head < BASE) return ALPHABET[head] + digits;
+    const pos = head - BASE + 1;
+    return digits.slice(0,pos) + '_' + digits.slice(pos);
+  }
   let pos = -1;
   if (value >= BASE ** length) {
     value -= BASE ** length;
@@ -147,11 +190,11 @@ function unrank(length, value) {
   return name;
 }
 
-// Для длин 1–3 used содержит только занятые номера, для 4–8 — все
+// Для длин 1–3 used содержит только занятые номера, для 4–12 — все
 // когда-либо открытые. Во втором случае возвраты имеют свою долю шанса.
 function takeName(pool, length, random) {
   const { used, returned } = pool;
-  const unseen = size(length) - used.length;
+  const unseen = remaining(length, used.length);
   if (returned.length && (!unseen || draw(random, 400) < Math.min(100, returned.length))) {
     const index = draw(random, returned.length);
     const value = returned[index];
@@ -167,19 +210,24 @@ function takeName(pool, length, random) {
   let high = used.length;
   while (low < high) {
     const mid = Math.floor((low + high) / 2);
-    if (used[mid] - mid <= k) low = mid + 1;
+    if (used[mid] <= (length < 11 ? k + mid : poolKey(k + BigInt(mid)))) low = mid + 1;
     else high = mid;
   }
-  const value = k + low;
+  const value = length < 11 ? k + low : poolKey(k + BigInt(low));
   used.splice(low, 0, value);
   return unrank(length, value);
 }
 
-function available(pool, length) {
-  return size(length) - pool.used.length + pool.returned.length;
+function remaining(length, count) {
+  return sizes[length-1] - (length < 11 ? count : BigInt(count));
 }
 
-const vocabulary = Array.from({length:9},(_,len)=>wordsFor(len).map(name=>({name,value:rank(name)})));
+function available(pool, length) {
+  return remaining(length, pool ? pool.used.length - pool.returned.length : 0);
+}
+// Старый мир с восьмью пулами расширяем только при успешном выпуске.
+const poolsFor = pools => WEIGHTS.map((_,i)=>pools[i] ?? {used:[], returned:[]});
+const vocabulary = Array.from({length:WEIGHTS.length+1},(_,len)=>wordsFor(len).map(name=>({name,value:rank(name)})));
 function position(used, value) {
   let low = 0, high = used.length;
   while (low < high) {
@@ -201,13 +249,42 @@ function takeWord(pool, length, random) {
   return name;
 }
 
-function weightsFor(pools, luck) {
-  const weights = WEIGHTS.slice();
-  for (let i = 2; i <= 4; i++) {
-    const extra = WEIGHTS[i] * (luck - 100) / 100;
-    weights[i] += extra;
-    weights[7] -= extra;
+// Ровно 64 тройки: в пределах букв или цифр, в обоих направлениях.
+const sequences = ['abcdefghijklmnopqrstuvwxyz','0123456789'].flatMap(chars =>
+  [chars,[...chars].reverse().join('')].flatMap(s =>
+    Array.from({length:s.length-2},(_,i)=>s.slice(i,i+3))));
+function takePattern({used, returned}, length, random) {
+  for (let attempt=0; attempt<4; attempt++) {
+    const drawId = draw(random,3 * (length-2) * sequences.length);
+    const pos = Math.floor(drawId / 3) % (length-2);
+    const letters = n => unrank(n,draw(random,BASE ** n));
+    let name;
+    if (drawId % 3 === 0) {
+      const half = letters(Math.ceil(length/2));
+      name = half + [...half.slice(0,Math.floor(length/2))].reverse().join('');
+    } else if (drawId % 3 === 1) {
+      const text = letters(length-2);
+      name = text.slice(0,pos) + text[pos].repeat(2) + text.slice(pos);
+    } else {
+      const text = letters(length-3);
+      const sequence = sequences[Math.floor(drawId / (3*(length-2)))];
+      name = text.slice(0,pos) + sequence + text.slice(pos);
+    }
+    const value = rank(name);
+    const index = position(used,value);
+    if (used[index] !== value) used.splice(index,0,value);
+    else {
+      const back = returned.indexOf(value);
+      if (back === -1) continue;
+      returned.splice(back,1);
+    }
+    return name;
   }
+  return null;
+}
+
+function weightsFor(pools, luck) {
+  const weights = WEIGHTS.map((base,i) => base * 100 + SHIFT[i] * (luck - 100));
   let longest = -1;
   let excess = 0;
   for (let i = 0; i < weights.length; i++) {
@@ -222,22 +299,28 @@ function weightsFor(pools, luck) {
 }
 
 function planRoll(state, count, luck, bonuses, random) {
-  const pools = state.pools.slice();
+  const pools = poolsFor(state.pools);
   const picks = [];
+  const words = wordRate(luck,bonuses);
+  const patterns = patternRate(luck);
   for (let n = 0; n < count; n++) {
     const weights = weightsFor(pools, luck);
-    // У каждой миллионной доли ровно 100 подбилетов. Словарь не меняет ни
-    // распределение длин, ни вероятность одного или двух символов.
-    const drawId = draw(random, TOTAL * 100);
-    let ticket = Math.floor(drawId / 100);
+    // При целой удаче все границы кратны 100: сохраняем старый порядок
+    // 100 подбилетов на миллионную долю. Дробной удаче нужны ещё 4 разряда.
+    const whole = luck % 100 === 0;
+    const drawId = draw(random, whole ? TOTAL : TOTAL * 10_000);
+    let ticket = whole ? Math.floor(drawId/100)*100 : Math.floor(drawId/10_000);
+    const feature = whole ? drawId % 100 * 100 : drawId % 10_000;
     const i = weights.findIndex(weight => (ticket -= weight) < 0);
     check(i >= 0, 'Свободных ников для всей серии не осталось.');
     // Резервируем всю серию до списания. Ошибка в середине не меняет реестр.
     if (pools[i] === state.pools[i]) {
       pools[i] = { used: pools[i].used.slice(), returned: pools[i].returned.slice() };
     }
-    const chooseWord = i >= 4 && drawId % 100 >= 100 - wordRate(bonuses);
-    const name = (chooseWord && takeWord(pools[i], i+1, random)) || takeName(pools[i], i + 1, random);
+    let special;
+    if (i>=4 && feature >= 10_000-words) special = takeWord(pools[i], i+1, random);
+    else if (i>=4 && feature >= 10_000-words-patterns) special = takePattern(pools[i], i+1, random);
+    const name = special || takeName(pools[i], i + 1, random);
     check(!Object.hasOwn(state.names, name) || current(state, name).owner === null,
       'Ник уже занят. Обнови игру.');
     picks.push({ name, probability: weights[i] / TOTAL });
@@ -248,7 +331,7 @@ function planRoll(state, count, luck, bonuses, random) {
 export function createGame({ demo = false, now = Date.now() } = {}) {
   const state = {
     players: {}, names: {}, listings: {}, nextListing: 1,
-    pools: WEIGHTS.map(() => ({ used: [], returned: [] })),
+    pools: poolsFor([]),
   };
   if (demo) createMarket(state, now);
   return state;
@@ -291,7 +374,7 @@ function current(state, name) {
 // Страница истории и сортировка всего реестра должны использовать одну цену.
 const issuePrice = (name,item) => item.owner === null
   ? item.paid ?? item.value ?? PRICES[name.length-1]
-  : item.value ?? priceFor(name);
+  : item.value ?? priceFor(name,item);
 const valuation = (state,name) => issuePrice(name,current(state,name));
 const earnings = (state,p,now) => incomeAt(p,p.owned.reduce((total,name)=>total+valuation(state,name),0),now);
 
@@ -305,8 +388,10 @@ function issue(state, id, name, probability, now, card) {
     p.discoveries++;
   }
   const record = state.names[name];
+  const word = wordInfo(name);
   const edition = record.issues.push({
     owner: id, issuedAt: now, probability, favorite: false, equipped: false, listingId: null, ...card,
+    ...(word && {wordTier:word.tier, wordBonus:word.bonus}),
   });
   const ref = { name, edition };
   p.owned.unshift(name);
@@ -318,6 +403,7 @@ function itemFor(state, id, name, edition = state.names[name].issues.length) {
   const record = state.names[name];
   const item = record.issues[edition - 1];
   const mine = item.owner === id;
+  const word = wordInfo(name,item);
   return {
     name, edition, finder: publicLabel(state, record.finder), owner: publicLabel(state, item.owner),
     closed: item.owner === null,
@@ -325,10 +411,10 @@ function itemFor(state, id, name, edition = state.names[name].issues.length) {
     foundAt: record.issues[0].issuedAt, issuedAt: item.issuedAt,
     price: issuePrice(name,item),
     design:item.design??'',
-    grade:item.grade??gradeOf({name,traits:traitsFor(state,name),word:wordInfo(name)}),
+    grade:item.grade??gradeOf({name,traits:traitsFor(state,name),word}),
     pinned:mine && !!item.pinned, symbolRate:item.symbolRate??10, traitRate:item.traitRate??10,
     source:item.source??'roll', closedBy:item.closedBy??'',
-    probability: item.probability, word: wordInfo(name),
+    probability: item.probability, word,
     luck: itemLuck(state,name) / 100, traits: traitsFor(state,name).slice(),
     favorite: mine && item.favorite, equipped: mine && item.equipped, mine,
     listed: item.listingId !== null, listingId: item.listingId,
@@ -339,7 +425,7 @@ function itemFor(state, id, name, edition = state.names[name].issues.length) {
 function ownedName(state, id, ref) {
   const name = normalize(ref?.name);
   const record = state.names[name];
-  check(record && record.issues.length === ref.edition && current(state, name).owner === id,
+  check(Object.hasOwn(state.names,name) && record.issues.length === ref.edition && current(state, name).owner === id,
     'Этот выпуск уже недоступен. Обнови коллекцию.');
   check(!current(state, name).listingId, 'Сначала сними ник с рынка.');
   return name;
@@ -505,7 +591,7 @@ function countsFor(state,p) {
     const rec=state.names[name];
     const item=rec.issues[edition-1];
     if(item.source==='builder')continue;
-    counts[item.grade??gradeOf({name,word:wordInfo(name),traits:rec.traits})]++;
+    counts[item.grade??gradeOf({name,word:wordInfo(name,item),traits:rec.traits})]++;
   }
   return counts;
 }
@@ -529,7 +615,7 @@ export function getView(state, id, now = Date.now(), {historyLimit=Infinity,mark
     passive:earnings(state,p,now).view, season:seasonView(p,now,shop.vip),
     network:networkView(state,id),community:communityView(state,id,now), events,
     contribution:p.contribution??0,...titlesFor(p,journal),
-    tree, wordCount:WORD_COUNT, wordRate:wordRate(tree.bonuses),
+    tree, wordCount:WORD_COUNT, wordRate:wordRate(luck,tree.bonuses)/100, patternRate:patternRate(luck)/100,
     rankings: rankingIndex ? rankingIndex.view(id) : rankings(state,id,priceFor,wordInfo),
     journal,
     orders: ordersView(p,owned,now),
@@ -559,13 +645,13 @@ function closeIssue(state, p, name, premium=0,reason='') {
   if (name.length <= 3) pool.used.splice(pool.used.indexOf(value), 1);
   else pool.returned.push(value);
   const item = current(state, name);
+  const price = reason ? 0 : issuePrice(name,item)+premium;
   if(reason)item.closedBy=reason;
   else item.paidTo = item.owner;
   item.owner = null;
   item.equipped = false;
   item.favorite = false;
   p.owned.splice(p.owned.indexOf(name), 1);
-  const price = reason ? 0 : (item.value ?? priceFor(name))+premium;
   if(!reason){
     item.paid=price;
     p.coins += price;
@@ -592,7 +678,7 @@ function priced(name,now,design,minimum,grade) {
 function prepareFinds(state,id,results,now,autoSell,spent=0) {
   const p=state.players[id];
   const found=results.map(({pick:{name},card})=>{
-    const record=state.names[name];
+    const record=Object.hasOwn(state.names,name) ? state.names[name] : null;
     return {name,edition:(record?.issues.length??0)+1,issuedAt:now,price:card.value,
       ...card,traits:record?traitsFor(state,name):properties(name),word:wordInfo(name)};
   });
@@ -675,7 +761,8 @@ function buildName(state,id,action,now) {
   const taken=Object.hasOwn(state.names,name);
   check(!taken || current(state,name).owner===null,'Этот ник уже занят. Выбери другой.');
   check((p.shop?.stars??0)>=stars,'Недостаточно игровых звёзд.');
-  const pool=state.pools[name.length-1], value=rank(name);
+  const pools=poolsFor(state.pools);
+  const pool=pools[name.length-1], value=rank(name);
   const card={...priced(name,now),source:'builder'};
   treeView({...p,history:{length:p.history.length+1}});
   if(taken){
@@ -688,6 +775,7 @@ function buildName(state,id,action,now) {
     progressQuests(state,p,[{name,edition:1,source:'builder'}],now);
     pool.used.splice(position(pool.used,value),0,value);
   }
+  state.pools=pools;
   p.shop.stars-=stars;
   const ref=issue(state,id,name,0,now,card);
   p.lastCount=1;
@@ -759,7 +847,7 @@ function roll(state, id, { count, autoSell = false }, now, random) {
   check(free || p.coins >= ROLL_COST * count, 'Не хватает монет для крутки.');
   const {bonuses}=treeView(p);
   const { pools, picks } = planRoll(state, count, luckFor(state, p, now,bonuses), bonuses, random);
-  const sales = autoSell ? picks.filter(({name}) => state.names[name]?.issues.length &&
+  const sales = autoSell ? picks.filter(({name}) => Object.hasOwn(state.names,name) &&
     name.length >= 6 && !traitsFor(state,name).length) : [];
   const sold = sales.reduce((sum,{name}) => sum + priceFor(name), 0);
   checkCredit(p, sold - (free ? 0 : count * ROLL_COST));
@@ -874,9 +962,9 @@ function createMarket(state, now) {
     checkCredit(p, -ROLL_COST);
     if (returned < 0) {
       pool.used.push(value);
-      pool.used.sort((a, b) => a - b);
+      pool.used.sort((a, b) => a < b ? -1 : a > b ? 1 : 0);
     } else pool.returned.splice(returned, 1);
-    const probability = WEIGHTS[name.length - 1] / TOTAL;
+    const probability = WEIGHTS[name.length - 1] * 100 / TOTAL;
     p.coins -= ROLL_COST;
     const ref = issue(state, id, name, probability, at);
     p.lastCount = 1;

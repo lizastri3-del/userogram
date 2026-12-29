@@ -9,6 +9,13 @@ export function apiAddress() {
   return document.querySelector('meta[name="userogram-api"]')?.content || '';
 }
 
+// Домен разделён с другим Mini App. Отклоняем неверный путь до
+// нормализации URL и до отправки параметров запуска Telegram.
+const gameEndpoint = /^https:\/\/(?:telegramapps\.rest\/userogram|userogram-game\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.workers\.dev)\/api\/game$/;
+export function isGameEndpoint(url) {
+  return typeof url === 'string' && gameEndpoint.test(url);
+}
+
 const errorText = {
   unauthorized:'Вход истёк. Закрой игру и заново открой её через бота.',
   stale:'Профиль изменился. Обновляю данные, проверь действие ещё раз.',
@@ -27,9 +34,11 @@ function failure(code, message) {
 }
 
 export function onlineSession(endpoint, initData) {
+  // Локальная проверка Worker использует случайный HTTPS-порт на этом ПК.
+  const loopback=['localhost','127.0.0.1'].includes(globalThis.location?.hostname) &&
+    typeof endpoint==='string' && /^https:\/\/localhost:\d{1,5}\/api\/game$/.test(endpoint);
+  if(!loopback && !isGameEndpoint(endpoint))throw failure('invalid');
   const url = new URL(endpoint);
-  if(url.protocol!=='https:' || url.username || url.password || url.search || url.hash)
-    throw failure('invalid');
   let latest=null, offset=0, queue=Promise.resolve();
   async function send(action, revision, catalog) {
     // Повтор после обрыва содержит тот же requestId, revision и действие.
@@ -76,7 +85,7 @@ export function onlineSession(endpoint, initData) {
       throw Error('Укажи от 1 до 1 499 звёзд.');
     let response,data;
     try {
-      response=await fetch(new URL('/api/invoice',url).href,{
+      response=await fetch(new URL('invoice',url).href,{
         method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({initData,amount}),cache:'no-store',redirect:'error',
         credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(10500)

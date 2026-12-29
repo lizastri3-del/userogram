@@ -33,7 +33,7 @@ export function rankings(state, id, priceFor, wordInfo) {
     const issue = issues.at(-1);
     const player = players.get(issue?.owner);
     if (!player) continue;
-    const score = issue.value ?? priceFor(name);
+    const score = issue.value ?? priceFor(name,issue);
     player.value += score;
     player.score += score;
     if (issues.length === 1) {
@@ -45,7 +45,7 @@ export function rankings(state, id, priceFor, wordInfo) {
       label: player.label, mine: player.mine, demo: player.demo,
     };
     names.push(row);
-    const word = wordInfo(name);
+    const word = wordInfo(name,issue);
     if (word) words.push({ ...row, rarity: word.label });
   }
   return { bonuses, players: board([...players.values()]), names: board(names), words: board(words) };
@@ -187,11 +187,12 @@ export class RankingIndex {
       let row = player.owned.get(name);
       if (!row) {
         const { issues } = this.#state.names[name];
-        const word = this.#wordInfo(name);
+        const issue = issues.at(-1);
+        const word = this.#wordInfo(name,issue);
         if (!this.#order.has(name)) this.#order.set(name, keyOrder(name, this.#order.size));
         row = {
-          player, name, edition: issues.length, time: issues.at(-1).issuedAt,
-          score: issues.at(-1).value ?? this.#priceFor(name), order: this.#order.get(name), word: !!word, rarity: word?.label,
+          player, name, edition: issues.length, time: issue.issuedAt,
+          score: issue.value ?? this.#priceFor(name,issue), order: this.#order.get(name), word: !!word, rarity: word?.label,
         };
         player.owned.set(name, row);
         this.#insert(this.#names, row, initial);

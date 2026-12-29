@@ -25,6 +25,7 @@
 .rg-row:is([data-rank="1"],[data-rank="2"],[data-rank="3"]){background:linear-gradient(110deg,var(--glow),transparent 80%),var(--card)}
 .rg-place{display:grid;justify-items:center;gap:2px;color:var(--medal,var(--muted));font-weight:800;line-height:1.2}
 .rg-info{overflow-wrap:anywhere}
+.rg-info strong.rg-name{font-family:'JetBrains Mono',monospace}
 .rg-info small{display:block;color:var(--light);margin-top:2px}
 .rg-score{color:var(--medal,var(--text));text-align:right;max-width:9em;overflow-wrap:anywhere}
 .rg-score .coins{white-space:normal}

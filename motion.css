@@ -55,7 +55,8 @@
   padding-inline: .54em;
   border-radius: clamp(12px, .54em, 28px);
   background:
-    radial-gradient(ellipse at 42% -20%, #8ec7ff24 0%, transparent 68%),
+    radial-gradient(ellipse at 42% -20%, #8ec7ff38 0%, transparent 68%),
+    linear-gradient(118deg,transparent 11%,#c2e9ff0e 12%,#ccf0ff06 21%,transparent 23%),
     linear-gradient(165deg, #162743f5, #0d1b32f5 51%, #0c1930f0);
   box-shadow:
     0 .24em .65em #01071852,
@@ -93,6 +94,7 @@
   border: 1.5px solid #ecf8ff;
   box-shadow: 0 0 .26em currentColor, inset 0 0 .22em currentColor;
   opacity: 0;
+  background:linear-gradient(112deg,transparent 33%,#ecf8ff0c 46%,#d1ebff1a 52%,transparent 63%);
   -webkit-mask: linear-gradient(110deg, transparent, #000 48%, transparent)
     var(--sweep) 50% / 50% 100% no-repeat;
   mask: linear-gradient(110deg, transparent, #000 48%, transparent)
@@ -203,7 +205,7 @@
 
 .ug-roll-locked {
   color: #fbfdff;
-  text-shadow: 0 1px 2px #020d25c9, 0 0 .23em #d5eeff38;
+  text-shadow: 0 .04em .04em #020d25df, 0 0 .25em #b8e3ff52;
 }
 
 .ug-roll-marked::before {
@@ -268,6 +270,21 @@
 }
 
 .ug-roll-spark:nth-child(5n) { background: #effbff; }
+
+.ug-roll-pulse {
+  position:absolute;
+  left:-2.2em;top:-2.2em;
+  width:4.4em;height:4.4em;
+  background:url('assets/nova.webp?v=2.1.0') 0 0/400% 300% no-repeat;
+  opacity:0;
+  mix-blend-mode:screen;
+  pointer-events:none;
+}
+
+.ug-roll-quiet .ug-roll-pulse,body.reduced .ug-roll-pulse {display:none}
+@media(prefers-reduced-motion:reduce){
+  .ug-roll-pulse {display:none}
+}
 
 /* Узкая по высоте серия: постоянное место справа даже для «1 из 1 000 000». */
 @container ug-lane (height < 104px) {

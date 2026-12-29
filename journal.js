@@ -31,7 +31,8 @@ function findings(state, p, wordInfo) {
     // Уникальное имя из конструктора — полноценное открытие, но его
     // длина и узор выбраны вручную и не участвуют в заданиях на находки.
     const record = state.names[name];
-    const source = record?.issues?.[edition-1]?.source;
+    const issue = record?.issues?.[edition-1];
+    const source = issue?.source;
     if (source === 'builder') continue;
     if (isSpin(source)) rolls++;
     else rerolls++;
@@ -43,12 +44,13 @@ function findings(state, p, wordInfo) {
     for (const trait of properties) {
       if (['Повтор', 'Слово', 'Палиндром', 'Последовательность'].includes(trait)) traits.add(trait);
     }
-    const info = wordInfo(name);
+    // В альбоме остаётся первый найденный игроком выпуск, даже после сделки.
+    const info = wordInfo(name,issue);
     if (!info) continue;
     traits.add('Слово');
-    const { category, label, tier } = info;
+    const { category, label, tier, bonus } = info;
     if (!groups.has(category)) groups.set(category, { category, words: [] });
-    groups.get(category).words.push({ name, label, tier, first: edition === 1 });
+    groups.get(category).words.push({ name, label, tier, bonus, first: edition === 1 });
     words++;
   }
   const categories = [...groups.values()];

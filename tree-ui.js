@@ -1,4 +1,4 @@
-import { icon, coins, escape as esc } from './icons.js';
+import { icon, coins, percent, escape as esc } from './icons.js';
 
 // Coordinates shared by the SVG connections and the HTML buttons.
 const center = [50, 49];
@@ -50,7 +50,7 @@ function map(t, selected) {
   </div>`;
 }
 
-function detail(t,node) {
+function detail(t,node,wordRate) {
   if (!node) return `<div class="tree-detail tree-next">
     <h2>Этап ${t.stage+1} ${coins(t.reward)}</h2>
     <p>${t.stage<=10?'Навсегда: +1 п. п. к удаче и её пределу.':'Награда за завершение этапа.'}</p>
@@ -58,7 +58,7 @@ function detail(t,node) {
       `<button class="secondary" data-action="tree-info">${icon('lock',17)}Прокачай все узлы · ${t.filled}/${t.total}</button>`}
   </div>`;
   const b = t.bonuses;
-  const values = [`${100+b.luck}%`,`${150+b.cap}%`,`+${b.quests}%`,`+${b.wheel}%`,`${3+b.words}%`,`${10-b.freeMinutes} мин`];
+  const values = [`${100+b.luck}%`,`${150+b.cap}%`,`+${b.quests}%`,`+${b.wheel}%`,percent(wordRate/100),`${10-b.freeMinutes} мин`];
   const required = t.nodes.find(n=>n.id===node.requires);
   let action;
   if (node.locked && required) {
@@ -72,7 +72,7 @@ function detail(t,node) {
     </button>`;
   }
   return `<div class="tree-detail tree-b${node.branch}">
-    <h2><span>${esc(node.title)} <small>${node.level}/${node.max}</small></span><b>Сейчас ${values[t.nodes.indexOf(node)]}</b></h2>
+    <h2><span>${esc(node.title)} <small>${node.level}/${node.max}</small></span><b>${node.id==='luck'?'База':'Сейчас'} ${values[t.nodes.indexOf(node)]}</b></h2>
     <p>${node.id==='wheel'?'К выигрышу в ₽ на колесе: +10% / +20%.':node.id==='freeMinutes'?'Восстановление заряда и ожидание бесплатной крутки: −2 / −4 минуты.':esc(node.description)}</p>${action}
   </div>`;
 }
@@ -92,7 +92,7 @@ export function treePage(v,selectedId) {
       </div>
       ${map(t,selected)}
     </div>
-    <div aria-live="polite">${detail(t,selected)}</div>
+    <div aria-live="polite">${detail(t,selected,v.wordRate)}</div>
   </section>`;
 }
 

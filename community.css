@@ -3,7 +3,8 @@
 .cm-summary,.cm-event{display:flex;align-items:center;gap:12px;padding:14px;background:var(--card);border-radius:16px;text-align:left;width:100%;overflow-wrap:anywhere}
 .cm-link:is(.sheet-link)>.ug-avatar,.cm-link>.cm-hidden{flex:none}
 .cm-link>span:not(.ug-avatar,.cm-hidden),.cm-summary>span,.cm-event>div{flex:1;min-width:0}
-.cm-link small,.cm-info small,.cm-info strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cm-link small,.cm-info small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cm-link:is([data-action=weekly],[data-action=feed]) small{white-space:normal;overflow-wrap:anywhere}
 .cm-summary small{display:block;line-height:1.4;overflow-wrap:anywhere}
 .cm-link small,.cm-summary small{color:var(--muted);font-size:13px;font-weight:500;margin-top:3px}
 .cm-kicker,.cm-link i,#sheet:has(.cm-feed) #sheet-title:after{color:var(--accent);letter-spacing:.13em;text-transform:uppercase;font-size:11px;font-weight:800;font-style:normal}
@@ -30,7 +31,8 @@
 .cm-info{flex:1;min-width:0;line-height:1.45}
 .cm-info small{color:var(--muted);font-size:12px;font-weight:500}
 .cm-info small+small{font-weight:700}
-.cm-info strong{font-size:16px;font-weight:800}
+.cm-info strong,.cm-week div.cm-summary small{display:block;font-family:'JetBrains Mono',monospace}
+.cm-info strong{font-size:16px;font-weight:800;overflow-wrap:anywhere}
 .cm-find>b{white-space:nowrap;font-size:14px}
 .cm-mini{width:44px;flex:none;display:block}
 .cm-empty,.cm-events>p,.cm-week p,.cm-contest p{color:var(--light);font-size:14px;line-height:1.55;margin:16px 0}
@@ -66,7 +68,7 @@
 .cm-payment label{margin-top:10px}
 .cm-payment input{font:inherit;background:var(--back);color:var(--text);border:1px solid var(--line);padding:15px;border-radius:14px;width:100%;box-sizing:border-box}
 .cm-payment input:focus{outline:2px solid var(--accent)}
-@media(max-width:390px){
+@media(max-width:460px){
   .cm-person{width:38px}
   .cm-find{display:grid;grid-template-columns:38px minmax(0,1fr) 44px;padding-inline:3px;gap:3px 8px}
   .cm-person,.cm-mini{grid-row:1/3}

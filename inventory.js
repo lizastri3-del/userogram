@@ -65,7 +65,7 @@ export function multiFooter(v,f,selected) {
   const hidden=chosen.length-available.filter(i=>selected.has(i.name)).length;
   return `<div class="selection-tools">
       <button data-action="select-all" ${available.length?'':'disabled'}>Выбрать все (${available.length})</button>
-      <button data-action="select-common" title="6–8 знаков без свойств и дизайна, до редкого включительно. Включая оригиналы" ${available.some(ordinary)?'':'disabled'}>Обычные</button>
+      <button data-action="select-common" title="6–12 знаков без слов, свойств и дизайна, до редкого включительно. Включая оригиналы" ${available.some(ordinary)?'':'disabled'}>Обычные</button>
       <button data-action="select-none" ${selected.size?'':'disabled'}>Сбросить</button>
     </div>
     <div class="selection-total" aria-live="polite">

@@ -75,6 +75,7 @@
   border-radius:18px;
 }
 .pf-pins h3 {margin:4px 0 9px}
+.pf-pins.present-long>div {grid-template-columns:repeat(auto-fit,minmax(124px,1fr))}
 .pf-pins>div,.pf-shortcuts,.pf-tools,.pf-share {
   display:grid;
   grid-template-columns:repeat(3,minmax(0,1fr));

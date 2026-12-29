@@ -102,7 +102,9 @@
 }
 .collection-main,.collection-meta,.collection-meta strong {display:grid;min-width:0;gap:3px;overflow-wrap:anywhere}
 .collection-title {display:flex;align-items:center;gap:5px;min-width:0}
+.collection-title:has(.nickname-long) {container-type:inline-size;flex-wrap:wrap}
 .collection-title .nickname {font-size:clamp(17px,5cqw,21px);white-space:normal}
+.collection-title .nickname-long {font-size:clamp(14px,13cqw,21px)}
 .collection-main b {color:var(--rarity)}
 .collection-meta {justify-items:end;text-align:right;font-size:16px;font-variant-numeric:tabular-nums}
 .collection-meta>small {display:flex;align-items:center;gap:4px;color:var(--gold)}
@@ -280,7 +282,8 @@
   height:clamp(112px,22vh,170px);
   border-radius:18px;
   overflow:hidden;
-  background:radial-gradient(ellipse,#f2924233,transparent 72%),var(--card);
+  background:radial-gradient(ellipse,#e589454d,transparent 72%),linear-gradient(#1b173672,#180d29c9),
+    url('assets/nebula.webp?v=2.1.0') center / cover no-repeat,var(--card);
 }
 .fn-card,.fn-flash {position:absolute}
 .fn-card {width:100px;opacity:0}
@@ -290,6 +293,11 @@
   color:#ffe9aa;
   filter:drop-shadow(0 0 12px #ff9a47);
 }
+.fn-flash::before {
+  content:"";position:absolute;width:72px;height:72px;pointer-events:none;
+  background:url('assets/shards.webp?v=2.1.0') 0 100% / 200% 200% no-repeat;
+}
+.fn-flash .ic {visibility:hidden}
 .fn-flash::after {
   content:"";
   position:absolute;
@@ -301,6 +309,12 @@
 @media (prefers-reduced-motion:no-preference) {
   body:not(.reduced) .fn-play .fn-card {animation:fn-merge .46s ease-in both}
   body:not(.reduced) .fn-play .fn-flash {animation:fn-burst .48s .34s ease-out both}
+  body:not(.reduced) .fn-play::before {
+    content:"";pointer-events:none;position:absolute;aspect-ratio:1;height:143%;
+    background:url('assets/nova.webp?v=2.1.0') 0 0 / 400% 300% no-repeat;
+    mix-blend-mode:screen;filter:hue-rotate(184deg);
+    opacity:0;animation:ug-nova .61s .34s steps(1,end) forwards;
+  }
 }
 @keyframes fn-merge {
   0%,22% {opacity:1;transform:translateX(calc(var(--fn-pos)*65px)) rotate(calc(var(--fn-pos)*16deg))}

@@ -42,8 +42,30 @@
   background:linear-gradient(164deg,transparent 14%,#46eaaa55 38%,#8287ff44 55%,transparent 84%),
     radial-gradient(ellipse at 30% 20%,#122440,#163e55 41%,#271951 80%);
 }
+/* Одна текстура на четыре издания: в коллекции, на барабанах и в результате.
+   Контрастная середина остаётся читаемой даже у ников из двенадцати знаков. */
+.uc-aurora,[data-design="Aurora Edition"] {--ug-finish:0% 0%;--ug-metal:#82ffe2}
+.uc-black,[data-design="Black Edition"] {--ug-finish:100% 0%;--ug-metal:#e3eaff}
+.uc-kintsugi,[data-design="Kintsugi Edition"] {--ug-finish:0% 100%;--ug-metal:#ffda8a}
+.uc-imperial,[data-design="Imperial Edition"] {--ug-finish:100% 100%;--ug-metal:#ffe39a}
+.uc-card:is(.uc-aurora,.uc-black,.uc-kintsugi,.uc-imperial),
+.ug-roll-plate[data-design],
+.result .name-focus:is([data-design="Aurora Edition"],[data-design="Black Edition"],[data-design="Kintsugi Edition"],[data-design="Imperial Edition"]) {
+  background:radial-gradient(ellipse,#06102d36 25%,transparent 73%),
+    url('assets/finishes.webp?v=2.1.0') var(--ug-finish) / 200% 200% no-repeat,#101529;
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ug-metal) 64%,transparent),
+    inset 0 2px 3px #def5ff21,0 0 24px -11px color-mix(in srgb,var(--ug-metal) 58%,transparent);
+}
+.uc-card:is(.uc-aurora,.uc-black,.uc-kintsugi,.uc-imperial)::before {opacity:.27}
+.uc-card :is(.uc-label,.uc-foot) {text-shadow:0 1px 3px #02061b,0 0 6px #060e22}
+.uc-card .uc-seams,.uc-card .uc-crest {opacity:.11}
+.uc-card .uc-eclipse {opacity:.38}
+.uc-card.uc-aurora .uc-orbit {opacity:.31}
+.ug-roll-plate[data-design] .ug-roll-at {color:var(--ug-metal)}
+.ug-roll-plate[data-design]::before {color:var(--ug-metal)}
 .uc-card .uc-name {
   position:absolute;display:flex;align-items:center;justify-content:center;max-width:95%;
+  white-space:nowrap;overflow:visible;text-overflow:clip;
   color:#fafcff;font:700 var(--uc-font)/1.2 'JetBrains Mono',monospace;letter-spacing:-.04em;
   text-shadow:0 2px 6px #03061eaa,0 0 6cqw color-mix(in srgb,var(--beam) 25%,transparent);
 }
@@ -97,13 +119,33 @@
   color:var(--beam);filter:drop-shadow(0 0 .45cqw currentColor);
   animation:uc-open var(--uc-hold) cubic-bezier(.14,.66,.5,1) both;
 }
+.uc-reveal .uc-lit::before {
+  content:"";position:absolute;inset:50% auto auto 50%;width:92%;aspect-ratio:1;
+  transform:translate(-50%,-50%);mix-blend-mode:screen;
+  background:url('assets/nova.webp?v=2.1.0') 0 0/400% 300% no-repeat;
+  pointer-events:none;animation:ug-nova var(--uc-hold) steps(1,end) both;
+}
+@keyframes ug-nova {
+  0% {background-position:0 0;opacity:.65}
+  8.33% {background-position:33.333% 0}
+  16.67% {background-position:66.667% 0}
+  25% {background-position:100% 0}
+  33.33% {background-position:0 50%}
+  41.67% {background-position:33.333% 50%}
+  50% {background-position:66.667% 50%}
+  58.33% {background-position:100% 50%}
+  66.67% {background-position:0 100%}
+  75% {background-position:33.333% 100%}
+  83.33% {background-position:66.667% 100%}
+  91.67% {background-position:100% 100%}
+  100% {opacity:0}
+}
 .uc-reveal .uc-foot>span {animation:uc-amount var(--uc-hold) ease-out both}
 .uc-spark {
   position:absolute;pointer-events:none;top:50%;left:50%;width:1cqw;height:3.5cqw;border-radius:50%;
   background:#fff3c9;box-shadow:0 0 1.5cqw #ffb82b;animation:uc-scatter var(--uc-hold) ease-out both;
 }
 body[data-trail=comet] .uc-spark {background:linear-gradient(transparent,#fff0c1);height:5cqw;border-radius:.5cqw}
-body[data-trail=prism] .uc-spark {width:2.4cqw;clip-path:polygon(50% 0,95% 55%,50% 100%,5% 55%);background:linear-gradient(90deg,#bb86f9 50%,#81edff 50%)}
 @keyframes uc-arrive {from{transform:scale(.8)}80%{transform:scale(1.015)}to{transform:scale(1)}}
 @keyframes uc-rays {0%,100%{opacity:0}32%,76%{opacity:1}}
 @keyframes uc-gloss {from{background-position:120% 0}to{background-position:-80% 0}}

@@ -50,11 +50,11 @@ function achievements({ badges, completed, title, next }) {
 }
 
 function wordCard(word, owned) {
-  const {name, label, first, tier} = word;
-  const info = wordInfo(name);
+  const {name, first} = word;
+  const {label,tier,bonus} = {...wordInfo(name), ...word, ...(first == null && owned.get(name)?.word)};
   return `<li data-tier="${esc(tier)}">
     <b lang="en">@${esc(name)}</b>
-    <span>${esc(label)}${info ? ` · +${coins(info.bonus)}` : ''}</span>
+    <span>${esc(label)}${bonus != null ? ` · +${coins(bonus)}` : ''}</span>
     ${first ? '<small>Первооткрытие</small>' : ''}
     ${owned.has(name) ? '<small class="jr-mine">В коллекции</small>' : ''}
   </li>`;
@@ -70,7 +70,7 @@ function topicLink(category, count, goal) {
 export function wordLookup(v, input) {
   const text = input.trim();
   if (!text) return '';
-  if (!/^@?[a-zA-Z]{1,8}$/.test(text)) return '<p>Введи английское слово из 3–8 букв, можно с @.</p>';
+  if (!/^@?[a-zA-Z]{1,12}$/.test(text)) return '<p>Введи английское слово из 3–12 букв, можно с @.</p>';
   const name = text.replace(/^@/,'').toLowerCase();
   const info = wordInfo(name);
   if (!info) {
@@ -83,9 +83,11 @@ export function wordLookup(v, input) {
   const group = v.journal.album.categories.find(g => g.category === info.category);
   const found = group?.words.find(w => w.name === name);
   const mine = v.owned?.find(i => i.name === name);
-  return `<article class="jr-card jr-match" data-tier="${info.tier}">
-    <div class="jr-line"><b lang="en">@${esc(name)}</b><span>Выкуп ${coins(mine?.price??priceFor(name))}</span></div>
-    <p>${esc(info.label)} слово · Надбавка +${coins(info.bonus)}${mine?'':' · Цена без бонусов серии и дизайна'}</p>
+  const price = mine?.price ?? priceFor(name);
+  const issue = {...info,...mine?.word};
+  return `<article class="jr-card jr-match" data-tier="${issue.tier}">
+    <div class="jr-line"><b lang="en">@${esc(name)}</b>${Number.isFinite(price) ? `<span>Выкуп ${coins(price)}</span>` : ''}</div>
+    <p>${esc(issue.label)} слово · Надбавка +${coins(issue.bonus)}${mine?'':' · Цена нового выпуска без бонусов дня и дизайна'}</p>
     <p>${found ? found.first ? 'Твоё первооткрытие' : 'Есть в альбоме' : 'В крутках не найдено'}${mine ? ' · В коллекции' : ''}</p>
     ${topicLink(info.category,group?.words.length??0,v.journal.album.goal)}
   </article>`;
@@ -97,13 +99,13 @@ export function albumTopic(v, category) {
   const { categories, goal } = v.journal.album;
   const words = categories.find(g => g.category === category)?.words ?? [];
   const found = new Set(words.map(w => w.name));
-  const owned = new Set(v.owned.map(i => i.name));
+  const owned = new Map(v.owned.map(i => [i.name,i]));
   const missing = group.words.filter(name => !found.has(name));
   return [category, `<section class="jr">
     <header class="jr-summary">
       <div class="jr-line"><strong>Открыто ${words.length} из ${group.words.length}</strong>${words.length>=goal?'Трио собрано':'До трио: '+(goal-words.length)}</div>
       ${meter(Math.min(words.length,goal),goal)}
-      <p>У слов указана надбавка к выкупу. В альбом засчитываются только твои крутки.</p>
+      <p>У найденных слов указана надбавка первой находки. В альбом засчитываются только твои крутки.</p>
     </header>
     ${words.length ? `<h3>Твои находки</h3><ul class="jr-words">${words.map(w=>wordCard(w,owned)).join('')}</ul>` : ''}
     ${missing.length ? `<h3>Осталось найти · ${missing.length}</h3>
@@ -113,7 +115,7 @@ export function albumTopic(v, category) {
 
 function albumView(v, input) {
   const { words, categories, sets, goal } = v.journal.album;
-  const owned = new Set(v.owned?.map(i => i.name));
+  const owned = new Map(v.owned?.map(i => [i.name,i]));
   const opened = new Set(categories.map(g=>g.category));
   const unopened = WORD_CATEGORIES.filter(g=>!opened.has(g.category));
   const remaining = g => g.words.length >= goal ? Infinity : goal - g.words.length;
@@ -124,7 +126,7 @@ function albumView(v, input) {
     <p>В альбом попадают слова из твоих круток. После продажи они остаются здесь.</p>
   </header>
   <div class="search">${icon('search',18)}<input type="search" autocapitalize="off" autocomplete="off" spellcheck="false"
-    id="word-search" maxlength="12" value="${esc(input)}" placeholder="Проверить слово · @fox" aria-label="Поиск по словарю"></div>
+    id="word-search" maxlength="13" value="${esc(input)}" placeholder="Слово из 3–12 букв · @fox" aria-label="Поиск по словарю"></div>
   <div class="jr-result" role="status">${wordLookup(v,input)}</div>
   ${words ? sorted.map(({ category, words }) => `<article class="jr-card">
     ${topicLink(category,words.length,goal)}

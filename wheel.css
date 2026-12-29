@@ -21,6 +21,28 @@
   box-shadow: 0 3px 0 #30527b, 0 7px 15px #03092180, 0 0 24px #48caff40;
 }
 
+/* Стекло и звезда остаются неподвижны при вращении секторов.
+   Под прозрачным ободом сохраняется исходное векторное колесо. */
+.ugw::after {
+  content:'';
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  z-index:1;
+  background:url('assets/wheel.webp?v=2.1.0') center / contain no-repeat;
+}
+.ugw.ugw-won::after {filter:drop-shadow(0 0 7px #78fbe980)}
+.ugw .ugw-pointer {z-index:2}
+.ugw .ugw-hint {z-index:3}
+@media(prefers-reduced-motion:no-preference) {
+  body:not(.reduced) .ugw-layer .ugw-won::after {animation:ug-hit .54s ease-out both}
+}
+@keyframes ug-hit {
+  0% {filter:brightness(1)}
+  23% {filter:brightness(1.34) drop-shadow(0 0 12px #fff2aaac)}
+  100% {filter:brightness(1) drop-shadow(0 0 7px #78fbe980)}
+}
+
 .ugw .ugw-dial,
 .ugw .ugw-hub,
 .ugw .ugw-pointer {
@@ -91,24 +113,59 @@
   stroke-width: 6;
 }
 
+/* Keep the title's line box in place while the live status is shown. */
+.daily:has(.ugw-hint:not([hidden])) .daily-details h2 {visibility:hidden}
 .ugw .ugw-hint:not([hidden]) {
   position: absolute;
   left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
+  top: calc(100% + 6px);
+  transform: translateX(-50%);
   box-sizing: border-box;
   width: max-content;
-  max-width: 96%;
-  padding: 8px 11px;
+  white-space: nowrap;
+  padding: 0 10px;
   border: 1px solid #8affe4;
   border-radius: 15px;
   color: #f0fffc;
   background: #071731f7;
   box-shadow: 0 5px 16px #02092470;
-  font: 800 clamp(11px, 3.3vw, 14px)/1.25 'Manrope', sans-serif;
+  font: 800 clamp(13px, 3.5vw, 15px)/20px 'Manrope', sans-serif;
   text-align: center;
-  text-wrap: balance;
   pointer-events: none;
+}
+
+/* In a row, target the centre of the remaining column (capped at 322px). */
+.daily {
+  container-type:inline-size;
+  justify-content:center;
+  gap:var(--wheel-gap,6px);
+}
+.daily .daily-details {width:min(100%,322px)}
+.daily .daily-details h2 {line-height:24px}
+.daily .ugw-hint:not([hidden]) {
+  left:var(--hint-x,50%);
+  top:var(--hint-y,calc(100% + 7px));
+}
+@media (min-width:671px) {
+  .daily {
+    align-items:flex-start;
+    --wheel-gap:16px;
+    --hint-x:calc(100% + var(--wheel-gap) + min(161px,(100cqw - 100% - var(--wheel-gap))/2));
+    --hint-y:1px;
+  }
+}
+@container screen (height < 420px) and (width > 490px) {
+  .daily {
+    align-items:flex-start;
+    --wheel-gap:6px;
+    --hint-x:calc(100% + var(--wheel-gap) + min(161px,(100cqw - 100% - var(--wheel-gap))/2));
+    --hint-y:1px;
+  }
+  .daily .daily-details h2 {
+    display:block;
+    font-size:16px;
+  }
+  .ugw .ugw-hint:not([hidden]) {font-size:13px}
 }
 
 dialog.ugw-layer {
@@ -149,7 +206,8 @@ dialog.ugw-layer::backdrop {
 .ugw-layer .ugw-veil {
   position: absolute;
   inset: 0;
-  background: radial-gradient(ellipse at center, #144971ed, #06132af2 53%, #03091bf7);
+  background: radial-gradient(ellipse at center, #14497188, #06132ade 65%, #03091bf7),
+    url('assets/nebula.webp?v=2.1.0') center / cover no-repeat, #06132a;
   will-change: opacity;
 }
 

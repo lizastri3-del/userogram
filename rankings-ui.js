@@ -53,7 +53,7 @@ function entry(row, players) {
   const medal = rank <= 3 ? icon(rank === 1 ? 'crown' : 'medal', 18) : '';
   return `<li class="rg-row${mine ? ' rg-mine' : ''}" data-rank="${esc(rank)}" value="${esc(rank)}">
     <span class="rg-place">${medal}${esc(rank)}</span>
-    <div class="rg-info"><strong>${title}${mine ? ' <b>Ты</b>' : ''}</strong>
+    <div class="rg-info"><strong${!players && row.name.length>8?' class="rg-name"':''}>${title}${mine ? ' <b>Ты</b>' : ''}</strong>
       <small>${detail}</small></div>
     <strong class="rg-score">${players ? points(score) : coins(Number(score))}</strong>
   </li>`;

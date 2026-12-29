@@ -4,7 +4,7 @@ import { listPage, listItems, visibleItems, bulkEligible, ordinary, multiFooter,
 import { PAGE_SIZE, filtered, query, quickSale, valuable } from './catalog.js';
 import { treePage } from './tree-ui.js';
 import { wordLookup } from './journal-ui.js';
-import { connect, commit, refresh, pendingPrize, seenPrize, memoryOnly, storageWarning, subscribe, prefs, update, switchProfile, needsDatabaseSync, sync, gameNow, loadCatalog, markNewsRead, newContest, seenContest, invoice } from './local.js';
+import { connect, commit, refresh, pendingPrize, seenPrize, memoryOnly, storageWarning, subscribe, prefs, update, switchProfile, needsDatabaseSync, sync, gameNow, loadCatalog, markNewsRead, newContest, seenContest, invoice, reducedMotion, systemMotion } from './local.js';
 import { sheetContent, proceeds, examples, themes, wheelPrizes } from './sheets.js';
 import { setupTelegram, backButton, haptic, fullscreen, share, showInvoice, canPay } from './telegram.js';
 import { createWheel } from './wheel.js';
@@ -90,7 +90,7 @@ function applyPrefs() {
   const t=themes.find(t=>t.id===prefs.theme);
   document.body.dataset.theme=t && (!t.special || view.wheel.tickets) ? t.id : 'ocean';
   for(const key of ['typeface','trail','dial'])document.body.dataset[key]=prefs[key];
-  document.body.classList.toggle('reduced',prefs.reduced);
+  document.body.classList.toggle('reduced',reducedMotion());
   sound.setEnabled(prefs.sound);
 }
 function drawHud() {
@@ -478,7 +478,7 @@ async function spinWheel() {
     result=last?.day===answer.result.day && last.index===answer.result.index &&
       last.amount===answer.result.amount ? last : answer.result;
     tick('wheel');
-    await wheel.spin(result.index,{reduced:prefs.reduced,fast:prefs.fast&&view.shop.fastUntil>gameNow(),signal});
+    await wheel.spin(result.index,{reduced:reducedMotion(),fast:prefs.fast&&view.shop.fastUntil>gameNow(),signal});
   } catch(e) { if(!signal.aborted)report(e); }
   finally {
     await refreshAfterSpin();
@@ -553,8 +553,9 @@ async function spin(sample=-1,imperial=null) {
     }
     tick('start');
     if(!signal.aborted){
-      const animate=demo||prefs.classicRoll||prefs.reduced?playRoll:playCardRoll;
-      await animate(stage,items,{variant:demo?sample:undefined,fast,reduced:prefs.reduced,signal,tick});
+      const reduced=reducedMotion();
+      const animate=demo||prefs.classicRoll||reduced?playRoll:playCardRoll;
+      await animate(stage,items,{variant:demo?sample:undefined,fast,reduced,signal,tick});
     }
     if(!signal.aborted){
       if(prefs.haptic)haptic();
@@ -569,10 +570,10 @@ async function spin(sample=-1,imperial=null) {
     const rare=items.some(i=>i.name.length<=5||i.traits.length||i.design||gradeOf(i)>=1);
     if(rare || view.owned.length+count>view.capacity || view.coins<spinCost(view,count,gameNow()).units ||
       document.hidden||inactive||signal.aborted||count!==spinCount(view)||!items.length)autoLeft=0;
-    const origin=!signal.aborted&&!prefs.reduced&&items.length===1&&(demo||match(view.last[0]??{},items[0]))
+    const origin=!signal.aborted&&!reducedMotion()&&items.length===1&&(demo||match(view.last[0]??{},items[0]))
       ?$('.ug-roll-plate',stage)?.getBoundingClientRect():null;
     render();
-    if(!demo && view.tree.dust>dustBefore && !signal.aborted && !prefs.reduced){
+    if(!demo && view.tree.dust>dustBefore && !signal.aborted && !reducedMotion()){
       const dust=$('.dust-quick');
       dust.dataset.gained='+'+(view.tree.dust-dustBefore);
       dust.classList.add('earned');
@@ -753,7 +754,7 @@ async function handleClick(button) {
       const {items}=data;
       if(items.some(r=>r.edition===1||valuable(r))&&!$('#furnace-risk',sheet)?.checked)
         throw Error('Подтверди закрытие оригиналов и ценных ников.');
-      const skip=prefs.reduced||prefs.fast&&view.shop.fastUntil>gameNow();
+      const skip=reducedMotion()||prefs.fast&&view.shop.fastUntil>gameNow();
       const result=await confirmMelt(items,data);
       if(result)openSheet('furnace-result',{items,dust:result.dust,skip});
       return;
@@ -969,6 +970,12 @@ document.addEventListener('input',e=>{
   }
 });
 sheet.addEventListener('cancel',e=>{e.preventDefault();back();});
+systemMotion.addEventListener?.('change',()=>{
+  document.body.classList.toggle('reduced',reducedMotion());
+  if(!view)return;
+  if(systemMotion.matches && controller && !prefs.reduced)hide();
+  if(sheet.open && ['settings','mode'].includes(current()?.key))redrawSheet();
+});
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden)hide();
   else if(view&&!inactive)syncView();
@@ -985,7 +992,7 @@ async function enter(device=false) {
   filters={market:emptyFilter(),names:emptyFilter()};
   backButton(false);
   hud.replaceChildren();navbar.replaceChildren();
-  main.innerHTML=`<section class="login-panel" role="status"><img src="assets/mark.webp" alt=""><h2>Юзерограм</h2><p>Загружаем твою коллекцию…</p></section>`;
+  main.innerHTML=`<section class="login-panel" role="status"><img src="assets/mark.webp?v=2.1.0" alt=""><h2>Юзерограм</h2><p>Загружаем твою коллекцию…</p></section>`;
   try {
     view=await connect(device);
     // У миров разные часы. Остаток ожидания LIVE прежней сессии не переносим.
@@ -997,7 +1004,7 @@ async function enter(device=false) {
     if(!view.online&&storageWarning())toast(storageWarning(),true);
   }catch(e){
     view=null;
-    main.innerHTML=`<section class="login-panel"><img src="assets/mark.webp" alt=""><h2>Не удалось открыть игру</h2><p>${esc(e.message)}</p>
+    main.innerHTML=`<section class="login-panel"><img src="assets/mark.webp?v=2.1.0" alt=""><h2>Не удалось открыть игру</h2><p>${esc(e.message)}</p>
       <button class="primary" data-action="${device?'play-offline':'play-online'}">Повторить</button>
       ${!device&&e.reconnect?'<button class="secondary" data-action="play-offline">Играть на устройстве</button><small>У местной игры отдельное сохранение.</small>':''}</section>`;
   }finally{connecting=false;}

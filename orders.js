@@ -5,7 +5,7 @@ const collectors = [
   {
     id: 'orbit', title: 'Орбита', bonus: 100,
     rules: [
-      ['Ровно 8 символов', s => s.length === 8],
+      ['8–12 символов', s => s.length >= 8],
       ['Ровно 7 символов', s => s.length === 7],
       ['6 или 7 символов', s => s.length <= 7],
     ],
@@ -39,7 +39,7 @@ function ruleFor(collector, day) {
 function eligible(item) {
   return item?.mine && !item.closed && !item.protected && !item.favorite && !item.pinned &&
     !item.equipped && !item.listed && item.listingId == null &&
-    item.name.length >= 6 && item.name.length <= 8 && !item.traits.includes('Слово');
+    item.name.length >= 6 && item.name.length <= 12 && !item.word && !item.traits.includes('Слово');
 }
 
 export function ordersView(p, owned, now) {

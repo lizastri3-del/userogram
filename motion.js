@@ -17,7 +17,7 @@ const waveDuration = 720;
 const tones = ['#7ecaff', '#92aaff', '#b69bff', '#bd95ed', '#8ca7ff',
   '#6ddcd4', '#78c6f5', '#93b4e0', '#a8bdd9'];
 const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
-const number = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 5 });
+const number = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 6 });
 
 function pattern({ traits = [] }) {
   if (traits.some(t => /последоват|sequence/i.test(t))) return 'sequence';
@@ -86,14 +86,17 @@ function schedule(length, scene) {
   if(scene===calm)return Array.from({length},(_,i)=>({
     enter:0,lock:2040*(i+1)/length,slow:0,final:i===length-1,last:i===length-1,
   }));
-  const ready = 250 + 175 * length;
+  // После восьми знаков уплотняем набор и проход по обычным ячейкам.
+  // Время до первой задержки и обе вспышки остаются как у восьми знаков.
+  const ready = 250 + 175 * Math.min(length, 8);
   const reveal = scene.duration - 880;
   // Переносим места задержек на имена другой длины, сохраняя порядок раскрытия.
   const map = pos => Math.round((pos - 1) * (length - 1) / ((scene.span || 8) - 1));
   const held = length === 1 ? [0] : [...new Set(scene.wait.map(map))];
   const regular = length - held.length;
   const start = ready + 275;
-  const interval = held.length ? 195 : (reveal - start) / (regular - 1);
+  const sweep = held.length ? 195 * Math.max(0, Math.min(length, 8) - held.length - 1) : reveal - start;
+  const interval = regular > 1 ? sweep / (regular - 1) : 195;
   const sweepEnd = regular ? start + interval * (regular - 1) : ready;
   let order = 0;
   return Array.from({ length }, (_, i) => {
@@ -105,7 +108,7 @@ function schedule(length, scene) {
     const lock = final ? reveal : wait >= 0 ? scene.first : start + interval * order++;
     const previous = wait === 1 ? scene.first : sweepEnd;
     // У первой задержки оставляем время на разлёт частиц перед сменой ячейки.
-    const slow = wait < 0 ? 0 : Math.min(1950, lock - previous - (wait === 1 ? burstDuration : 100));
+    const slow = wait < 0 ? 0 : Math.max(0, Math.min(1950, lock - previous - (wait === 1 ? burstDuration : 100)));
     return { enter, lock, slow, final, last };
   });
 }
@@ -121,7 +124,7 @@ function part(parent, name, text) {
 // Один набор частиц на строку. Центр привязан к ячейке даже при смене ориентации.
 function particles(count) {
   const stars = [];
-  let field;
+  let field, pulse, tile = -1;
   return (cell, age, focus, lowFPS) => {
     if (age >= burstDuration) {
       if (field?.parentNode === cell) field.remove();
@@ -129,6 +132,8 @@ function particles(count) {
     }
     if (!field) {
       field = part(cell, 'field');
+      field.setAttribute('aria-hidden', 'true');
+      if (!lowFPS) pulse = part(field, 'pulse');
       for (let i = 0; i < count; i++) {
         stars.push({ el: part(field, 'spark'), angle: i * 2.4, seed: Math.random() });
       }
@@ -136,6 +141,21 @@ function particles(count) {
     if (field.parentNode !== cell) cell.append(field);
     const burst = clamp(age / burstDuration);
     const gathering = age < 0;
+    // В атласе 4 × 3 кадра. Меняем фон только при переходе между кадрами.
+    // После сворачивания сразу переходим к нужной фазе.
+    if (pulse) {
+      if (lowFPS) {
+        pulse.remove();
+        pulse = null;
+      } else {
+        const index = gathering ? -1 : Math.min(11, Math.floor(burst * 12));
+        if (index !== tile) {
+          tile = index;
+          pulse.style.backgroundPosition = `${index % 4 * 100 / 3}% ${Math.floor(index / 4) * 50}%`;
+        }
+        pulse.style.opacity = gathering ? 0 : .9 - burst * .34;
+      }
+    }
     stars.forEach(({ el, angle, seed }, i) => {
       if (lowFPS && i >= count / 2) {
         if (!el.hidden) el.hidden = true;
@@ -149,7 +169,7 @@ function particles(count) {
       const y = Math.sin(a) * radius * 0.86 + burst * burst * 0.38;
       const light = gathering ? Math.sin(phase * Math.PI) * Math.cbrt(focus) : (1 - burst) ** 1.5;
       el.style.opacity = light;
-      el.style.transform = `translate(${x}em, ${y}em) scale(${(0.6 + seed) * (gathering ? 0.66 : 1 - burst * 0.5)})`;
+      el.style.transform = `translate(${x}em, ${y}em) rotate(${a}rad) scale(${(0.6 + seed) * (gathering ? 0.66 : 1 - burst * 0.5)})`;
     });
   };
 }
@@ -255,7 +275,7 @@ function makeRow(host, item, scene, count, reduced) {
       cell.done = reduced || since >= (slow || cell.final ? burstDuration : 205);
     }
 
-    let nextTint = tones[visible];
+    let nextTint = tones[Math.min(visible, 8)];
     if (age >= 0) nextTint = color;
     else if (reduced) nextTint = tones[8];
     else if (chosen >= 0) {
@@ -280,6 +300,7 @@ function makeRow(host, item, scene, count, reduced) {
       const showOdds = probability > 0 && probability <= 1;
       if (!body.hasAttribute('data-revealed')) {
         body.setAttribute('data-revealed', '');
+        if (item.design) plate.setAttribute('data-design', item.design);
         if (word) {
           plate.setAttribute('data-word', String(item.word.tier));
           const orbit = part(plate, 'orbit');

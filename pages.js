@@ -21,7 +21,7 @@ export function header(v) {
   const short=amount>=1e7?amount.toLocaleString('ru-RU',{notation:'compact',maximumFractionDigits:1})+' ₽':cost;
   const now=gameNow(),boosted=luckDeadline(v,now);
   const timer=t=>`<time data-until="${t}">${countdown(t-now)}</time>`;
-  return `<div class="brand"><img src="assets/mark.webp" width="36" height="36" alt="">Юзерограм</div>
+  return `<div class="brand"><img src="assets/mark.webp?v=2.1.0" width="36" height="36" alt="">Юзерограм</div>
     <div class="counters">
       <button class="stat balance ug-wallet${short.length>9?' large':''}" data-action="balance" aria-label="Баланс ${cost}, энергия ${count} из ${max}">
         ${art('coin',23)}<span><b>${short}</b><small>${icon('bolt',12)}${count}/${max} ${nextAt?timer(nextAt):''}</small></span>
@@ -54,10 +54,11 @@ export function nameBadge(item) {
   return item.edition===1 ? `<span class="seal">${icon('medal',14)}Оригинал</span>` : `<span class="edition">Выпуск №${item.edition}</span>`;
 }
 export function handle(item) {
-  return `<span class="nickname"><span>@</span>${esc(item.name)}</span>`;
+  return `<span class="nickname${item.name.length>8?' nickname-long':''}"><span>@</span>${esc(item.name)}</span>`;
 }
 export function itemAttrs(item) {
-  return `data-name="${esc(item.name)}" data-edition="${item.edition}"`;
+  return `data-name="${esc(item.name)}" data-edition="${item.edition}"`+
+    (item.design?` data-design="${esc(item.design)}"`:'');
 }
 function stars() {
   const vals = [[15,19,4],[32,20,7],[66,14,4],[85,30,3],[25,51,5],[73,61,6],[12,64,3],[55,17,3],[78,37,8],[42,62,4],[21,32,8],[59,42,5]];
@@ -69,8 +70,9 @@ function initial() {
       <div class="beam"></div>
       <div class="orbit"><i></i><i></i><i></i></div>
       <i class="key k1">a</i><i class="key k2">7</i><i class="key k3">x</i>
-      <img class="emblem" width="280" height="280" alt="" draggable="false" src="assets/orbit.webp">
-      <i class="glint" style="--gx:41%;--gy:15%;--gs:18px;--delay:-1s"></i>
+      <img class="emblem" width="280" height="280" alt="" draggable="false" src="assets/orbit.webp?v=2.1.0">
+      <i class="glint" style="--gx:27%;--gy:16%;--delay:-1s"></i>
+      <i class="glint" style="--gx:71%;--gy:69%;--delay:-3s"></i>
     </div>
     <div class="welcome"><h1>Найди свой первый ник</h1><p>Лови короткие ники и английские слова</p></div>
   </div>`;
@@ -94,7 +96,7 @@ function singleResult(item,v) {
   const note=item.design|| (item.word?`${item.word.label} слово`:item.traits[0]);
   return `<section class="result" style="--rarity:${grade.color}">
     <button data-action="rarities" class="rarity">${item.word?icon('sparkle',16):'<span></span>'}${esc(grade.label)}${note?' · '+esc(note):''}</button>
-    <button class="name-focus" data-action="detail" ${attrs} data-design="${esc(item.design)}">${handle(item)}</button>
+    <button class="name-focus" data-action="detail" ${attrs}>${handle(item)}</button>
     <div class="name-meta">${nameBadge(item)}<small>${lengthText(item.name.length)}</small><button data-action="odds" aria-label="Шансы и цены">${chance}</button></div>
     ${help?`<button class="tip" data-action="no-hints"><span>Нажми на ник, чтобы увидеть его историю</span><span>История — по нажатию на ник</span> ${icon('close',13)}</button>`:''}
     <div class="result-actions ug-actions">${holding?`

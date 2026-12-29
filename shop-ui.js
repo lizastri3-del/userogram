@@ -81,7 +81,7 @@ function energy(v) {
 }
 function luckInfo(times) {
   const effect=times===2?'×2 удваивает':times===3?'×3 утраивает':'×2 удваивает, а ×3 утраивает';
-  return `<p class="sh-luck-info">${effect} шанс получить ник из 3–5 знаков. Шанс на 1–2 знака не меняется. Крутки оплачиваются отдельно. Прибыль не гарантирована.</p>`;
+  return `<p class="sh-luck-info">${effect} шанс на 1–5 знаков. Чаще выпадают английские слова, зеркала, тройные повторы и лесенки. Крутки оплачиваются отдельно. Прибыль не гарантирована.</p>`;
 }
 function luckQueue(s) {
   if (s.luck!==3 || !(s.luckUntil>s.now)) return '';
