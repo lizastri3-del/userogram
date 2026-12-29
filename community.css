@@ -1,4 +1,10 @@
-.cm-page,.cm-payment{display:flex;flex-direction:column;gap:12px;padding-bottom:16px}
+.cm-page,.cm-payment{display:flex;flex-direction:column;padding-bottom:16px}
+.cm-payment{gap:12px}
+.cm-page{padding-inline:2px}
+.cm-page h1{display:flex;align-items:center;min-height:44px;margin-bottom:10px}
+.cm-page .cm-link{display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:12px;padding:clamp(12px,1.9cqh,20px) 10px;background:transparent;border-radius:0;font-size:15px}
+.cm-page .cm-link+.cm-link{border-top:1px solid var(--line)}
+.cm-page .cm-link>:first-child{justify-self:center}
 .cm-page>*{flex:none}
 .cm-summary,.cm-event{display:flex;align-items:center;gap:12px;padding:14px;background:var(--card);border-radius:16px;text-align:left;width:100%;overflow-wrap:anywhere}
 .cm-link:is(.sheet-link)>.ug-avatar,.cm-link>.cm-hidden{flex:none}
@@ -7,17 +13,27 @@
 .cm-link:is([data-action=weekly],[data-action=feed]) small{white-space:normal;overflow-wrap:anywhere}
 .cm-summary small{display:block;line-height:1.4;overflow-wrap:anywhere}
 .cm-link small,.cm-summary small{color:var(--muted);font-size:13px;font-weight:500;margin-top:3px}
-.cm-kicker,.cm-link i,#sheet:has(.cm-feed) #sheet-title:after{color:var(--accent);letter-spacing:.13em;text-transform:uppercase;font-size:11px;font-weight:800;font-style:normal}
+.cm-kicker,.cm-link i,#sheet:has(.cm-feed) #sheet-title:after{color:var(--accent);font-size:13px;font-weight:750;font-style:normal}
 .cm-link i{margin-left:5px}
-.cm-page .cm-feature,.cm-prize{
+.cm-prize{
   background:radial-gradient(ellipse at 85% 20%,color-mix(in srgb,var(--blue) 20%,transparent),transparent 65%),linear-gradient(130deg,var(--card),var(--sub));
   border:1px solid var(--line);border-radius:18px
 }
-.cm-page .cm-feature{display:block;padding:16px 30% 16px 16px;position:relative;font-size:13px;text-align:left}
-.cm-feature .ic{position:absolute;right:7%;top:50%;transform:translateY(-50%) rotate(9deg);max-width:19%}
-.cm-feature .ic,.cm-prize .ic,.cm-summary .ic-crown{color:var(--gold)}
+.cm-page .cm-feature{
+  display:block;padding:clamp(17px,3cqh,32px) 30% clamp(17px,3cqh,32px) clamp(16px,4cqw,32px);
+  margin-bottom:8px;position:relative;font-size:14px;text-align:left;border-radius:18px;
+  background:linear-gradient(105deg,#131d38 12%,#111a35c9 52%,#15204366),
+    url('assets/nebula.webp?v=2.4.1') center 40% / cover,var(--panel);
+}
+.cm-feature .ug-art{position:absolute;right:2%;top:50%;transform:translateY(-50%);width:min(30%,160px);height:auto}
+.cm-prize .ic,.cm-summary .ic-crown{color:var(--gold)}
+@container screen (width >= 680px){
+  .cm-page .cm-feature{min-height:clamp(165px,26cqh,230px);padding-left:5%}
+  .cm-feature .ug-art{right:7%;width:clamp(156px,24cqh,210px)}
+  .cm-page .cm-link{padding-inline:4%;font-size:17px}
+}
 .cm-feature strong,.cm-feature b{display:block;position:relative}
-.cm-feature strong{font-size:24px;letter-spacing:-.04em;margin:6px 0}
+.cm-feature strong{font-size:clamp(23px,6.6cqw,32px);letter-spacing:-.02em;margin:6px 0}
 .cm-feature b{color:var(--gold);margin-top:16px}
 .sheet-body>:is(.cm-feed,.cm-week,.cm-contest,.cm-events,.cm-payment){flex:none}
 #sheet:has(.cm-feed) #sheet-title:after{content:"● Лента";float:right;line-height:2.6;letter-spacing:.05em;text-transform:none}

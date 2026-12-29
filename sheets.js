@@ -4,7 +4,7 @@ import { prefs, gameNow, memoryOnly, onlineAvailable, serverConfigured, reducedM
 import { balance, price, rub, UNIT } from './currency.js';
 import { autoCost, spinCost } from './energy.js';
 import { bonusOf, designRates, finishCard, grades, gradeOf } from './editions.js';
-import { profileSheet } from './profile-ui.js';
+import { profileSheet, tip } from './profile-ui.js';
 import { communitySheet } from './community-ui.js';
 import { passSheet } from './season-ui.js';
 import { purchaseSheet } from './shop-ui.js';
@@ -19,13 +19,13 @@ import { treeSheet } from './tree-ui.js';
 import { rankingsSheet } from './rankings-ui.js';
 import { albumTopic, beforeSale, journalSheet } from './journal-ui.js';
 import { matchingOrders, ordersSheet } from './orders-ui.js';
-import { traits as allTraits } from './catalog.js';
+import { traits as allTraits, quickSale, filtered, query } from './catalog.js';
 import { mutations, mutationChance, mutationOf } from './mutations.js';
-import { mutationSheet } from './mutation-ui.js';
+import { mutationSheet, mutationProgress } from './mutation-ui.js';
 import { ownerPanel, ownerAvailable } from './owner-ui.js';
 import { wordInfo, wordBonuses } from './words.js';
 import { lightOf, sampleSeal } from './spectacle.js';
-import { ordinary, valuable, bulkEligible } from './inventory.js';
+import { ordinary, valuable, bulkEligible, visibleItems } from './inventory.js';
 
 export const examples = [
   {name:'4bc6wj4g', traits:[], probability:1/3},
@@ -101,7 +101,7 @@ export function wheelPrizes(v) {
     return {...p,label:price(units),short:`+${Math.round(units*UNIT/1000)}к`};
   });
 }
-const worldNote = v=>v.online?'Один ник может принадлежать только одному игроку в общем мире Telegram.':
+const worldNote = v=>v.online?'Прогресс сохранён на сервере. Один ник может принадлежать только одному игроку в общем мире Telegram.':
   memoryOnly()?'Временная игра до закрытия страницы. Новые находки и изменения исчезнут при перезагрузке.':
   'Твоя коллекция хранится на этом устройстве. В рейтинге видны только твои результаты.';
 const priceHint=()=>note(`Вводи целые игровые ₽. Минимум — ${price(1)}, максимум — ${price(1_000_000_000)}. Округлим до ближайшей цены с шагом ${price(1)}.`);
@@ -111,9 +111,27 @@ const priceField=(id,units,placeholder='230')=>`<input id="${id}" type="text" in
 const shop=(section,title)=>btn('shop-section',title,'secondary',`data-section="${section}"`);
 const timer=until=>until===Number.MAX_SAFE_INTEGER?'Навсегда':`<time data-until="${until}">${countdown(until-gameNow())}</time>`;
 const countFor=v=>Math.min(prefs.count??1,v.shop.multi);
+const spinTabs=key=>`<div class="ug-switch" role="group" aria-label="Как крутить">
+  <button data-action="spin-mode" data-mode="mode" aria-pressed="${key==='mode'}">Вручную</button>
+  <button data-action="spin-mode" data-mode="auto" aria-pressed="${key==='auto'}">Авто</button>
+</div>`;
+export function simpleOdds(probability){
+  if(!(probability>0))return 'Нет свободных';
+  if(probability>=1)return 'Всегда';
+  if(probability>.5)return percent(probability);
+  const inverse=1/probability;
+  const n=Math.max(2,Math.round(inverse));
+  return `${Math.abs(n-inverse)>1e-8?'≈ ':''}1 из ${n.toLocaleString('ru-RU')}`;
+}
 function costText({tickets,charges,units,rescue}) {
   if(rescue)return 'Бесплатно';
   return [tickets&&`Гарантии: ${tickets}`,charges&&`${charges} ⚡`,units&&price(units)].filter(Boolean).join(' + ');
+}
+function seriesCost(v,count,runs,budget,now){
+  const {tickets,charges}=spinCost(v,count*runs,now);
+  const {rescue}=spinCost(v,count,now);
+  return [tickets&&`Гарантии: ${tickets}`,charges&&`Энергия: ${charges}`,rescue&&'1 бесплатно',
+    `до ${price(budget)}`].filter(Boolean).join(' · ');
 }
 function reserves(v) {
   const {count,max,nextAt}=v.energy;
@@ -123,7 +141,8 @@ function reserves(v) {
     ${note(`Сначала расходуются гарантированные крутки, затем энергия, потом по ${price(100)} за ник. Энергия восстанавливается до ${max} зарядов.`)}
     ${v.events.energy>gameNow()?keyValue('Energy Time · заряд за 40 с',timer(v.events.energy)):''}`;
 }
-const autoSale=()=>toggle('autoSell','Автопродажа','Только повторные выпуски на 6–12 знаков без слов, свойств и особого дизайна, до редкого включительно. Оригиналы и мутации останутся у тебя.');
+const saleTerms='Только повторные выпуски на 6–12 знаков без слов, свойств и особого дизайна, до редкого включительно. Оригиналы и мутации останутся у тебя.';
+const autoSale=(compact=false)=>toggle('autoSell','Автопродажа',compact?'Только обычные повторы':saleTerms);
 function rollOptions(v) {
   const {fastUntil,multi,multiUntil}=v.shop;
   const fast=fastUntil>gameNow();
@@ -131,7 +150,7 @@ function rollOptions(v) {
     ${fast?toggle('fast','Быстрая крутка',timer(fastUntil),prefs.fast):''}
     ${shop('energy',fast?'Энергия и режимы':'Купить ускорение или мультикрутку')}
     ${toggle('classicRoll','Классическая анимация',reducedMotion()?'Сейчас все ники появляются сразу. Выбранный стиль включится после отключения «Меньше движения».':'Знаки останавливаются по очереди. Выключи для короткой прокрутки на карточках. Эффекты — только у особых находок.')}
-    ${autoSale()}${link('auto','auto','Автокрутка',`×${countFor(v)}`)}${link('examples','dice','Посмотреть анимации')}`;
+    ${autoSale()}${link('examples','dice','Посмотреть анимации')}`;
 }
 function boosts(v) {
   const now=gameNow(),s=v.shop,e=v.events;
@@ -148,7 +167,31 @@ function commonSale(v) {
   if(!common.length)return '';
   const total=common.reduce((sum,item)=>sum+item.price,0);
   return `<button class="choice" data-action="sell-common">${icon('tag',22)}
-    <span>Сдать обычные (${common.length}) · ${coins(total)}<small>6–12 знаков без свойств и дизайна, до редкого включительно. Сначала покажем список и оригиналы.</small></span>${icon('right',16)}</button>`;
+    <span>Продать обычные (${common.length}) · ${coins(total)}<small>6–12 знаков без свойств и дизайна, до редкого включительно. Сначала покажем список и оригиналы.</small></span>${icon('right',16)}</button>`;
+}
+function salesMenu(v,f){
+  const visible=f.tab===0?visibleItems(v,false,f):[];
+  const available=visible.filter(bulkEligible),repeats=available.filter(quickSale);
+  const common=available.filter(ordinary);
+  const originals=common.filter(i=>i.edition===1).length;
+  const locked=visible.length-available.length;
+  const sum=list=>coins(list.reduce((n,item)=>n+item.price,0));
+  const option=(action,label,description,list)=>`<button class="choice ug-sell-option" data-action="${action}"
+    aria-haspopup="dialog" ${list.length?'':'disabled'}>
+    <span>${label} · ${list.length}<small>${description}</small></span>
+    ${list.length?sum(list):''}${icon('right',16)}</button>`;
+  const byFilter=!!(filtered(f)||query(f)||['repeat','rare'].includes(f.quick));
+  return ['Продать несколько',`
+    <div class="ug-counts"><b>${byFilter?'Поиск и фильтры':'Вся коллекция'} · ${visible.length}</b>
+      <span>Доступно: ${available.length}${locked?` · Защищено: ${locked}`:''}</span></div>
+    ${!available.length?note(!visible.length?'Нет совпадений. Измени поиск или фильтры.':
+      'Все эти ники защищены. В карточке можно снять защиту или убрать ник из избранного.'):''}
+    ${option('sell-repeats','Обычные повторы','Без оригиналов, мутаций и ценных ников',repeats)}
+    ${originals?option('sell-visible-common','Продать обычные',`Включая оригиналы: ${originals}`,common):''}
+    <button class="sheet-link" data-action="sell-grades" ${available.length?'':'disabled'}>${icon('gem',20)}<span>По редкости</span>${icon('right',16)}</button>
+    <button class="sheet-link" data-action="select" ${available.length?'':'disabled'}>${icon('check',20)}<span>Выбрать вручную</span>${icon('right',16)}</button>
+    ${option('sell-all',byFilter?'Все по фильтру':'Все доступные','На всех страницах, включая ценные',available)}
+    ${note('Сначала покажем список и сумму. Продажа произойдёт только после подтверждения.')}`];
 }
 function orderOffer(v,items) {
   if(!v.orders.ready)return '';
@@ -156,9 +199,10 @@ function orderOffer(v,items) {
     .sort((a,b)=>b.bonus-a.bonus)[0];
   if(!best)return '';
   if(items.length>1)return `<button class="choice order-offer" data-action="orders">${icon('target',22)}
-    <span>Есть заказы на эти ники<small>Премия к выкупу за один ник — до ${coins(best.bonus)}.</small></span>${icon('right',16)}</button>`;
+    <span>Заказы · до +${coins(best.bonus)} за ник</span>${icon('right',16)}</button>`;
   return `<button class="choice order-offer" data-action="order-review" data-id="${esc(best.id)}" ${itemAttrs(items[0])}>${icon('target',22)}
-    <span>Заказ «${esc(best.title)}» · ${coins(items[0].price+best.bonus)}<small>Включая премию ${coins(best.bonus)}. Выпуск закроется.</small></span>${icon('right',16)}</button>`;
+    <span>Заказ «${esc(best.title)}» · ${coins(items[0].price+best.bonus)}
+      <small>На ${coins(best.bonus)} больше, чем при продаже игре. Посмотреть заказ</small></span>${icon('right',16)}</button>`;
 }
 export function sheetContent(key,data,v,filter) {
   const i=data.item;
@@ -169,10 +213,18 @@ export function sheetContent(key,data,v,filter) {
   }
   switch(key) {
     case 'owner':return ['Панель владельца',ownerAvailable(v,now)?ownerPanel(data):note('Открой игру заново из Telegram.')];
-    case 'profile':case 'detail':case 'lot':case 'profile-preview':case 'titles':return profileSheet(key,v,data);
+    case 'profile':case 'profile-progress':case 'detail':case 'lot':case 'profile-preview':case 'titles':return profileSheet(key,v,data);
     case 'feed':case 'contest':case 'weekly':case 'events':case 'contribute':return communitySheet(key,v,data);
     case 'pass':return passSheet(v);
     case 'purchase':return purchaseSheet(v,data.sku);
+    case 'collection-more':return ['Мои ники',`
+      ${link('luck','sparkle','Удача и слоты',`×${luck(v.luck)}`)}
+      ${link('mutations','gem','Мутации',mutationProgress(v))}
+      ${link('orders','target','Заказы коллекционеров',v.orders.ready?`Подходят: ${v.orders.ready}`:'')}
+      <button class="sheet-link" data-page="market">${icon('market')}<span>Рынок</span><small>${v.online?'Торговля':'Мои лоты'}</small>${icon('right',16)}</button>
+      ${link('furnace','tree','Переплавить ники','В пыль')}
+      ${link('world','info','Где хранится прогресс',v.online?'Общий мир':memoryOnly()?'Временно':'На устройстве')}`];
+    case 'sales-menu':return salesMenu(v,filter);
     case 'sell-grades':return gradeSheet(v,filter);
     case 'furnace':case 'furnace-review':case 'furnace-result':return furnaceSheet(key,v,data,now);
     case 'connection':return ['Связь с сервером',`
@@ -184,12 +236,15 @@ export function sheetContent(key,data,v,filter) {
     case 'orders':return ordersSheet(v,data);
     case 'journal':return journalSheet(v,data.tab,data.word);
     case 'album-topic':return albumTopic(v,data.category);
-    case 'mutations':return mutationSheet(v,data.id);
+    case 'mutations':{
+      const [title,content]=mutationSheet(v,data.id);
+      return [title,(v.owned.some(mutationOf)?tip('mutation','Мутация меняет вид ника. Шанс любой мутации — 2% на ник и не зависит от удачи.'):'')+content];
+    }
     case 'news':return newsSheet();
     case 'world':return ['Режим игры',`
       <div class="info-bar">${icon('tree')}Сейчас <strong>${v.online?'Общий мир':memoryOnly()?'До закрытия':'На устройстве'}</strong></div>
       ${note(worldNote(v))}
-      ${note('Профиль общего мира привязан к Telegram. Местные коллекции остаются в своём браузере. Баланс и ники между мирами не переносятся.')}
+      ${note('У каждого режима своя коллекция. Общий мир привязан к аккаунту Telegram, местная игра — к этому браузеру. При переключении баланс и ники между мирами не переносятся.')}
       ${v.online?btn('play-offline','Открыть местную коллекцию','secondary'):
         onlineAvailable()?btn('play-online','Войти в общий мир','primary'):
         serverConfigured()?'<a class="primary wide bot-link" target="_blank" rel="noopener noreferrer" href="https://t.me/UserogramGameBot?startapp">Играть в Telegram</a>':''}
@@ -202,19 +257,25 @@ export function sheetContent(key,data,v,filter) {
       const bonuses=wordBonuses(5);
       const pizza=priceFor('pizza'), premium=wordInfo('pizza').bonus;
       const plain=o=>finishCard({name:sample.slice(0,o.length),traits:[],price:o.price},now).value;
+      const detailed=!!data.detailed;
       return ['Шансы выпадения',`
+      <div class="ug-switch" role="group" aria-label="Показать шансы">
+        <button data-action="odds-format" data-format="simple" aria-pressed="${!detailed}">Просто</button>
+        <button data-action="odds-format" data-format="detail" aria-pressed="${detailed}">Подробно</button>
+      </div>
       <div class="info-bar">${art('clover')} Твоя удача <strong>×${luck(v.luck)}</strong></div>
       ${boosts(v)}
-      ${note('Удача повышает шанс на короткие ники из 1–5 знаков, английские слова и редкие комбинации.')}
+      ${note(detailed?'Шанс длины за одну попытку. Выкуп указан для простого ника без надбавок.':
+        'Шанс за одну попытку. «1 из 100» не гарантирует выигрыш за 100 попыток. ≈ означает «примерно».')}
+      <div class="odds-table${detailed?'':' ug-simple-odds'}"><div><small>Длина</small><small>Вероятность</small><small>Выкуп</small></div>
+        ${v.odds.map(o=>`<div><span>${lengthText(o.length)}${detailed&&o.length<=2?`<small>Свободно ${o.free}/${o.length===1?36:1296}</small>`:''}</span><b>${detailed?percent(o.probability):simpleOdds(o.probability)}</b>${coins(plain(o))}</div>`).join('')}
+      </div>
+      ${link('mutations','sparkle','Мутации · '+mutations.length+' видов',percent(mutationChance))}
       ${keyValue('Поиск слова · 5–12 знаков',percent(v.wordRate/100))}
       ${keyValue('Поиск узора · 5–12 знаков',percent(v.patternRate/100))}
-      ${link('mutations','sparkle','Мутации · '+mutations.length+' видов',percent(mutationChance))}
+      ${note('Выкуп указан без надбавок. Во время Luck Time игра делает три попытки и выдаёт самый дорогой ник. Если длина полностью занята, её шанс переходит к самой большой доступной длине.')}
+      ${!detailed?btn('odds-format','Проценты, бонусы и издания','secondary','data-format="detail"'):`${note('У ников из 6–12 знаков без слов выкуп зависит от редкости.')}
       ${note('Узор — это зеркало, три одинаковых знака подряд или лесенка вроде abc. При удаче выше ×1 игра специально ищет такие ники. Слова и узоры могут выпасть и при обычном наборе.')}
-      <div class="odds-table"><div><small>Длина</small><small>Вероятность</small><small>Выкуп</small></div>
-        ${v.odds.map(o=>`<div><span>${lengthText(o.length)}${o.length<=2?`<small>Свободно ${o.free}/${o.length===1?36:1296}</small>`:''}</span><b>${percent(o.probability)}</b>${coins(plain(o))}</div>`).join('')}
-      </div>
-      ${note('В таблице — шанс длины за одну попытку и выкуп простого ника без надбавок. Во время Luck Time игра делает три попытки и выдаёт самый дорогой ник. Если длина полностью занята, её шанс переходит к самой большой доступной длине.')}
-      ${note('У ников из 6–12 знаков без слов выкуп зависит от редкости.')}
       <h3>Словарь · ${v.wordCount.toLocaleString('ru-RU')} слов</h3>
       ${keyValue('@pizza · 5 букв',coins(pizza-premium))}
       ${keyValue('Легендарное слово','+'+coins(premium))}
@@ -237,27 +298,27 @@ export function sheetContent(key,data,v,filter) {
       }).join('')}
       ${note('Edition Time утраивает шансы особых изданий. Kintsugi доступен только в Exclusive Time. Гарантия Imperial заменяет случайное оформление. В Luck Time из трёх попыток остаётся ник с самым высоким выкупом.')}
       ${btn('events','События')}
-      ${btn('rules',icon('medal',18)+' Как работают оригиналы?')}`];
+      ${btn('rules',icon('medal',18)+' Как работают оригиналы?')}`}`];
     }
     case 'rules': return ['Что такое оригинал?',`
       <div class="detail-hero" style="--rarity:#ffc65c">${handle({name:'fox'})}${nameBadge({edition:1})}</div>
       <div class="instructions"><p><b>Первое открытие.</b> Когда ник выпадает впервые, его владелец получает выпуск №1 с золотой меткой.</p>
         <p><b>Продажа на рынке.</b> Покупатель получает тот же экземпляр с меткой. В истории навсегда остаётся имя первооткрывателя.</p>
-        <p><b>Сдача игре.</b> Ник возвращается в оборот. Следующий выпуск уже без метки, даже если его снова найдёшь ты.</p></div>
+        <p><b>Продажа игре.</b> Ник возвращается в оборот. Следующий выпуск уже без метки, даже если его снова найдёшь ты.</p></div>
         ${note('Игровые ники не регистрируются в Telegram. '+worldNote(v))}`];
     case 'space':{
       const available=Math.max(0,v.capacity-v.owned.length),count=countFor(v);
       const upgrade=v.upgrades.find(u=>u.id==='capacity'&&!u.maxed);
       return ['Места для крутки',`
         <div class="info-bar">${art('case',24)}В коллекции <strong>${v.owned.length} / ${v.capacity}</strong></div>
-        ${note(`Свободно мест: ${available}. Для ×${count} нужно ${count} до автопродажи.`)}
-        ${available&&count>1?btn('count','Выбрать ×1 · '+costText(spinCost(v,1,now)),'primary','data-count="1"'):''}
+        ${note(`Свободно мест: ${available}. Для крутки нужно ${count} до автопродажи.`)}
+        ${available&&count>1?btn('count','1 ник · '+costText(spinCost(v,1,now)),'primary','data-count="1"'):''}
         ${v.orders.ready?btn('orders',icon('target',18)+' Заказы с премией · '+v.orders.ready):''}
         ${commonSale(v)}
         ${btn('storage','Выбрать ники вручную')}
         ${upgrade?btn('upgrade',`${esc(upgrade.description)} за ${coins(upgrade.price)}`,'secondary',`data-id="capacity" ${v.coins<upgrade.price?'disabled':''}`):''}
         ${shop('storage','Места в магазине')}
-        ${note('Автопродажа сохраняет все оригиналы. При массовой сдаче закреплённые ники, избранные, ники в слотах и на рынке остаются у тебя.')}`];
+        ${note('Автопродажа сохраняет все оригиналы. При массовой продаже закреплённые ники, избранные, ники на удаче и на рынке остаются у тебя.')}`];
     }
     case 'balance': {
       const count=countFor(v),single=spinCost(v,1,now);
@@ -265,9 +326,9 @@ export function sheetContent(key,data,v,filter) {
         ${note('Игровые ₽ нужны для круток, улучшений и рынка. Вывести их нельзя.'+(v.payments?'':' Реальные списания отключены.'))}
         ${keyValue(`Следующая крутка ×${count}`,costText(spinCost(v,count,now)))}
         ${reserves(v)}
-        ${single.rescue?btn('free-mode','Выбрать бесплатную ×1','primary'):single.units>v.coins?
-          `<div class="info-bar">Бесплатная крутка ×1 ${timer(v.freeAt)}</div>${btn('free-mode','Выбрать бесплатную ×1','primary','hidden')}`:
-          count>1?btn('count','Выбрать ×1 · '+costText(single),'primary','data-count="1"'):''}
+        ${single.rescue?btn('free-mode','1 ник бесплатно','primary'):single.units>v.coins?
+          `<div class="info-bar">Бесплатная крутка ${timer(v.freeAt)}</div>${btn('free-mode','1 ник бесплатно','primary','hidden')}`:
+          count>1?btn('count','1 ник · '+costText(single),'primary','data-count="1"'):''}
         ${btn('stars',v.online?`Telegram Stars · ${v.shop.stars} ★`:'Telegram Stars')}
         ${shop('energy','Энергия и режимы')}
         ${btn('quests','Задания','primary')}
@@ -282,34 +343,38 @@ export function sheetContent(key,data,v,filter) {
         <div class="ug-gift">${gameArt('imperial',72)}<span>${n>1?`Ников Imperial: ${n}`:'Следующий ник'}<small>Imperial Edition · выкуп ×10</small></span></div>
         ${note('Гарантия даёт нику имперское оформление. Длина и символы выпадают как обычно. Стоимость крутки не меняется.')}
         ${keyValue(`Крутка ×${count}`,costText(spinCost(v,count,now)))}
-        ${data.runs?keyValue(`До ${data.runs} запусков`, `до ${price(data.budget)}`):''}
+        ${data.runs?keyValue(`До ${data.runs} запусков`,seriesCost(v,count,data.runs,data.budget,now)):''}
         ${btn('imperial-spin',data.runs?'Начать серию':'Крутить · Imperial Edition','primary')}
         ${btn('close','Отложить крутку')}`];
     }
-    case 'mode':return ['Режим крутки',`
+    case 'mode':return ['Режим крутки',`${spinTabs(key)}
       ${note('Выбери количество ников за одно нажатие.')}
       <div class="modes">${[1,2,3,4].map(n=>n>v.shop.multi?
         `<button data-action="shop-section" data-section="energy"><b>×${n}</b>${icon('lock',15)} Купить</button>`:
-        `<button data-action="count" data-count="${n}" class="${n===countFor(v)?'active':''}"><b>×${n}</b><small>${costText(spinCost(v,n,now))}</small></button>`).join('')}</div>
+        `<button data-action="count" data-count="${n}" aria-pressed="${n===countFor(v)}" class="${n===countFor(v)?'active':''}"><b>${n} ${n===1?'ник':'ника'}</b><small>${costText(spinCost(v,n,now))}</small></button>`).join('')}</div>
       ${v.imperial?keyValue('Гарантия Imperial · выкуп ×10',v.imperial):''}
       ${v.shop.freeSpins.length?keyValue('Ближайшая бесплатная крутка',esc(grades[v.shop.freeSpins[0]].label)+'+'):''}
-      ${reserves(v)}${rollOptions(v)}
+      ${toggle('sound','Звук')}${rollOptions(v)}${reserves(v)}
       ${btn('close','Готово','primary')}`];
     case 'auto': {
       const count=countFor(v),cost=spinCost(v,count,now);
       const full=v.capacity-v.owned.length<count,poor=cost.units>v.coins;
-      return ['Автокрутка',`
-      ${note(`По ${count} ${count===1?'нику':'ника'} за раз. Стоп на редком нике и выше, при мутации, любом свойстве, особом дизайне или длине до 5 знаков. Серия прервётся при нехватке мест, денег или сворачивании игры.`)}
-      ${keyValue('Первый запуск',costText(cost))}
-      ${keyValue('Баланс',rub(balance(v)))}
+      const limits=[3,5,10,20],runs=limits.includes(data.runs)?data.runs:3;
+      const budget=autoCost(v,count,runs,now);
+      return ['Автокрутка',`${spinTabs(key)}
+      <div class="ug-auto-caption"><strong>Лимит запусков</strong><span>По ${count} ${count===1?'нику':'ника'} за раз</span></div>
+      <div class="ug-switch ug-auto-limits" role="group" aria-label="Лимит запусков">${limits.map(n=>
+        `<button data-action="auto-limit" data-count="${n}" aria-pressed="${n===runs}">${n}</button>`).join('')}</div>
+      ${autoSale(true)}
+      <div class="ug-auto-info">${keyValue('Первый запуск',costText(cost))}${keyValue('Баланс',rub(balance(v)))}</div>
       ${full?btn('storage','Освободить места'):''}${poor?btn('balance','Не хватает игровых ₽'):''}
-      ${autoSale()}
-      <h3>Лимит запусков</h3>
-      ${[3,5,10,20].map(n=>{
-        const budget=autoCost(v,count,n,now);
-        return `<button class="sheet-link" data-action="start-auto" data-count="${n}" data-width="${count}" data-budget="${budget}" ${full||poor?'disabled':''}>${icon('dice')}<span>${n} ${n===3?'крутки':'круток'}</span><small>до ${price(budget)}</small>${icon('right',18)}</button>`;
-      }).join('')}
-      ${note('Сумма — предел на всю серию. Списание происходит перед каждой круткой. «Остановить» завершает текущую и отменяет оставшиеся.')}`];
+      <details class="ug-help"><summary>Что продаётся автоматически ${icon('down',16)}</summary>${note(saleTerms)}</details>
+      <details class="ug-help"><summary>Условия остановки ${icon('down',16)}</summary>
+      ${note('«Стоп» завершит текущую крутку и отменит остальные. Серия остановится на редком нике и выше, при мутации, любом свойстве, особом дизайне или длине до 5 знаков. Также при нехватке мест, денег или сворачивании игры. Списание происходит перед каждой круткой.')}</details>`,
+      `<div class="ug-auto-start">
+        <div id="series-cost" aria-live="polite">${keyValue('На всю серию',seriesCost(v,count,runs,budget,now))}</div>
+        ${btn('start-auto',`Начать ${runs} ${runs===3?'крутки':'круток'}`,'primary',`data-count="${runs}" data-width="${count}" data-budget="${budget}" aria-describedby="series-cost" ${full||poor?'disabled':''}`)}
+      </div>`];
     }
     case 'luck': return ['Удача и улучшения',`
       <div class="info-bar">${art('clover',29)} Удача <strong>×${luck(v.luck)}</strong></div>
@@ -329,40 +394,43 @@ export function sheetContent(key,data,v,filter) {
       <h2>${esc(data.upgrade.title)}</h2>${note(esc(data.upgrade.description))}
       ${keyValue('Баланс',rub(balance(v)))}${keyValue('Стоимость',coins(data.upgrade.price))}
       ${actionPair('Купить','confirm-upgrade')}`];
-    case 'sell':
-      if(!bulkEligible(i))return ['Ник защищён',`${focus(i)}
-        ${note('Чтобы продать ник, сначала сними защиту. После этого сможешь выбрать способ продажи.')}
-        ${i.pinned?btn('pin','Открепить от профиля','secondary',itemAttrs(i)):''}
-        ${i.equipped?btn('equip','Снять со слота удачи','secondary',itemAttrs(i)):''}
-        ${i.favorite?btn('favorite','Убрать из избранного','secondary',itemAttrs(i)):''}
-        ${btn('close','Оставить в коллекции','primary')}`];
-      return ['Как продать?',`${focus(i)}
-      ${mutationOf(i)?note(`Мутация «${mutationOf(i).label}» передаётся вместе с ником. При сдаче игре она останется только в истории этого выпуска.`):''}
-      ${beforeSale(v,[i])}
-      ${orderOffer(v,[i])}
-      ${v.online?`<button class="choice" data-action="sell-form">${icon('market',23)}<span>На рынок<small>Установи цену. Выпуск и метка сохранятся.</small></span>${icon('right',18)}</button>`:''}
-      <button class="choice" data-action="cashout">${icon('tag',23)}<span>Сдать игре · ${coins(i.price)}<small>Ник вернётся в генератор. ${i.edition===1?'Оригинал исчезнет.':'Выпуск закроется.'}</small></span>${icon('right',18)}</button>
-      ${btn('close','Оставить')}`];
-    case 'cashout': {
-      const items=data.items;
+    case 'sell':case 'cashout': {
+      const single=key==='sell';
+      const items=single?[i]:data.items;
       const locked=items.find(a=>!bulkEligible(a));
-      if(locked)return sheetContent('sell',{item:locked},v,filter);
-      if(!items.length)return ['Сдать игре?',note('Нет доступных ников.')+btn('close','Закрыть')];
+      if(locked)return ['Ник защищён',`${focus(locked)}
+        ${note('Чтобы продать ник, сначала сними защиту.')}
+        ${locked.pinned?btn('pin','Открепить от профиля','secondary',itemAttrs(locked)):''}
+        ${locked.equipped?btn('equip','Снять с удачи','secondary',itemAttrs(locked)):''}
+        ${locked.favorite?btn('favorite','Убрать из избранного','secondary',itemAttrs(locked)):''}
+        ${btn('close','Оставить в коллекции','primary')}`];
+      if(!items.length)return ['Продать игре?',note('Нет доступных ников.')+btn('close','Закрыть')];
       const originals=items.filter(a=>a.edition===1).length;
       const risky=items.filter(valuable);
       const confirmRisk=(data.bulk||items.length>1)&&risky.length>0;
       const total=items.reduce((sum,a)=>sum+a.price,0);
-      return ['Сдать игре?',`
-        <div class="cash-summary">Ников: ${items.length}${coins(total)}</div>
-        ${beforeSale(v,items)}
-        ${data.bulk?orderOffer(v,items):''}
-        ${data.skipped?note(`Останутся в коллекции: ${data.skipped}. Закреплённые ники, избранные, ники в слотах и на рынке защищены.`):''}
-        <div class="sell-list">${[...items].sort((a,b)=>b.price-a.price).map(a=>`<div class="${valuable(a)?'costly':''}"><span>${handle(a)}${valuable(a)?`<small>${esc(a.design||grades[gradeOf(a)].label)}${mutationOf(a)?' · '+mutationOf(a).label:''}</small>`:''}</span>${a.edition===1?icon('medal',17):''}${coins(a.price)}</div>`).join('')}</div>
-        ${originals?`<div class="warning">${icon('shield',22)}<p>${originals===1?'Оригинал исчезнет навсегда.':`Будут утрачены оригиналы: ${originals}.`} Первое открытие останется в истории.</p></div>`:note('Ники вернутся в генератор. Отменить сдачу нельзя.')}
-        ${risky.length?`<p class="risk">Ценные ники: ${risky.length}. Это слова, ники до 5 знаков, мутации, особые издания и ники от легендарной редкости. При сдаче выпуск закроется навсегда.</p>`:''}
-        ${confirmRisk?`<label class="checkbox risk"><input type="checkbox" id="sell-valuable" ${data.confirmValuable?'checked':''}>Подтверждаю сдачу ценных ников (${risky.length})</label>`:''}
-        ${data.bulk&&data.common>0&&data.common<items.length?btn('cashout-common',`Оставить только обычные для сдачи (${data.common})`):''}
-        ${btn('close','Оставить в коллекции','primary')}${btn('confirm-sale',`Сдать за ${coins(total)}`,'danger',confirmRisk&&!data.confirmValuable?'disabled':'')}`];
+      const list=`<div class="sell-list">${[...items].sort((a,b)=>b.price-a.price).map(a=>{
+        const costly=valuable(a),mutation=mutationOf(a);
+        const title=costly?`<small>${esc(a.design||grades[gradeOf(a)].label)}${mutation?' · '+mutation.label:''}</small>`:'';
+        return `<div class="${costly?'costly':''}"><span>${handle(a)}${title}</span>${a.edition===1?icon('medal',17):''}${coins(a.price)}</div>`;
+      }).join('')}</div>`;
+      const warning=originals?`<div class="warning">${icon('shield',22)}<p>${originals===1?'Оригинал исчезнет навсегда.':`Оригиналы (${originals}) исчезнут навсегда.`} Первое открытие останется в истории.</p></div>`:'';
+      if(single)return ['Продать ник?',`${list}${warning}
+        ${risky.length?`<p class="risk">Ценный ник. ${mutationOf(i)?'Мутация останется в истории выпуска. ':''}Отменить продажу игре нельзя.</p>`:
+          originals?'':note('Выпуск закроется, ник вернётся в генератор. Отменить продажу нельзя.')}
+        ${orderOffer(v,items)}
+        <div class="sale-options">${btn('close','Оставить')}${btn('confirm-sale',`Продать за ${coins(total)}`,risky.length?'danger':'primary')}</div>
+        ${tip('sale','Сумма поступит на баланс сразу. «Оставить» вернёт тебя в игру с этим ником.')}
+        ${v.online?`<button class="choice" data-action="sell-form">${icon('market',23)}<span>На рынок<small>Установи цену. Выпуск и метка сохранятся.</small></span>${icon('right',18)}</button>`:''}
+        ${beforeSale(v,items)}`];
+      return ['Продать игре?',`
+        <div class="cash-summary">Ников: ${items.length}${data.skipped?` · Защищено: ${data.skipped}`:''}${coins(total)}</div>
+        ${orderOffer(v,items)}
+        ${list}${warning||note('Ники вернутся в генератор. Отменить продажу нельзя.')}
+        ${confirmRisk?`<label class="checkbox risk"><input type="checkbox" id="sell-valuable" ${data.confirmValuable?'checked':''}>Подтверждаю продажу ценных ников (${risky.length}). Отменить её нельзя.</label>`:''}
+        ${data.common>0&&data.common<items.length?btn('cashout-common',`Выбрать только обычные (${data.common})`):''}
+        <div class="sale-options">${btn('close','Оставить')}${btn('confirm-sale',`Продать за ${coins(total)}`,confirmRisk?'danger':'primary',confirmRisk&&!data.confirmValuable?'disabled':'')}</div>
+        ${beforeSale(v,items)}`];
     }
     case 'sell-form':{
       if(!v.online || !bulkEligible(i))return sheetContent('sell',{item:i},v,filter);
@@ -426,9 +494,11 @@ export function sheetContent(key,data,v,filter) {
     case 'settings':return ['Настройки',`
       ${toggle('sound','Звук')}${toggle('haptic','Вибрация')}
       ${systemMotion.matches?'<button role="switch" aria-checked="true" class="toggle" data-key="reduced" disabled><span>Меньше движения<small>Включено в настройках устройства</small></span><i></i></button>':toggle('reduced','Меньше движения','Показывать ники сразу, без прокрутки и вспышек')}
-      ${link('mode','dice','Режим крутки',`×${countFor(v)} · ${costText(spinCost(v,countFor(v),now))}`)}
+      ${link('mode','dice','Режим крутки',`${countFor(v)} ${countFor(v)===1?'ник':'ника'} · ${costText(spinCost(v,countFor(v),now))}`)}
+      ${link('themes','palette','Оформление')}
       ${rollOptions(v)}
-      ${toggle('hints','Подсказки')}${toggle('privacy','Скрыть имя','Скрывает имя из Telegram в рейтинге, ленте, истории и на рынке',v.hidden)}
+      ${toggle('hints','Подсказки','Пояснения рядом с новыми действиями')}
+      ${toggle('privacy','Скрыть имя','Скрывает имя из Telegram в рейтинге, ленте, истории и на рынке',v.hidden)}
       ${canExpand()?link('fullscreen','expand','Полноэкранный режим'):''}
       ${btn('close','Готово','primary')}`];
     case 'examples':return ['Анимации круток',`${note('Энергия и игровые ₽ не тратятся. Примеры не попадают в коллекцию. Шансы в примерах условные.')}

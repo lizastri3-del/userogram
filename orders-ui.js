@@ -31,7 +31,7 @@ export function ordersSheet(v, data = {}) {
   const entries = matchingOrders(available,data.scope);
   if (data.id == null) return ['Заказы', `
     ${data.updated ? '<p class="note" role="status">Начался новый день. Условия заказов обновились.</p>' : ''}
-    ${data.scope ? '<div class="info-bar">Только ники из списка сдачи</div>' : ''}
+    ${data.scope ? '<div class="info-bar">Только ники из списка продажи</div>' : ''}
     <p class="note">Игровые коллекционеры принимают по одному нику в сутки. Премия добавляется к выкупу. Новые заказы в 00:00 UTC.</p>
     ${entries.map(card).join('')}
     <p class="note">Подойдут ники из 6–12 символов без метки «Слово». Закреплённые в профиле, избранные, ники в слотах и на рынке не участвуют.</p>
@@ -55,18 +55,19 @@ export function ordersSheet(v, data = {}) {
 
   const item = items.find(i => i.name === data.item.name && i.edition === data.item.edition);
   if (!item || data.day !== day) return ['Заказы', `<p class="note">Выбери ник заново.</p>${back}`];
-  return ['Сдать ник?', `
+  return ['Продать по заказу?', `
     <div class="kv"><span>${esc(title)}</span><b>@${esc(item.name)} · №${item.edition}</b></div>
-    <div class="kv"><span>Выкуп</span>${coins(item.price)}</div>
-    <div class="kv"><span>Премия</span>${coins(bonus)}</div>
+    <div class="kv"><span>Продажа игре</span>${coins(item.price)}</div>
+    <div class="kv"><span>Премия за заказ</span><b>+${coins(bonus)}</b></div>
+    <div class="kv"><span>Итого за заказ</span>${coins(item.price+bonus)}</div>
     ${beforeSale(v,[item])}
     <div class="warning">${icon('shield', 22)}<p>
       ${item.edition === 1 ? '<b>Оригинал исчезнет навсегда.</b>' : ''}
-      ${valuable(item)?'<b>Ты сдаёшь ценный ник.</b>':''}
+      ${valuable(item)?'<b>Ты продаёшь ценный ник.</b>':''}
       ${mutationOf(item)?`Мутация «${mutationOf(item).label}» останется только в истории выпуска.`:''}
-      Выпуск закроется, ник вернётся в генератор. История сохранится. Отменить сдачу нельзя.
+      Выпуск закроется, ник вернётся в генератор. История сохранится. Отменить продажу нельзя.
     </p></div>
     <button class="primary wide" data-action="close">Оставить в коллекции</button>
-    <button class="danger wide" data-action="confirm-order">Сдать за ${coins(item.price + bonus)}</button>
+    <button class="danger wide" data-action="confirm-order">Продать за ${coins(item.price + bonus)}</button>
     ${back}`];
 }

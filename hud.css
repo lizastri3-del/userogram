@@ -12,6 +12,14 @@
   box-shadow:inset 0 1px #ffffff06;
 }
 #hud .counters {display:contents}
+/* Чек занимает место показателей в той же строке, без слоя поверх кнопок. */
+#hud #notice {
+  position:static;flex:1;min-width:0;width:auto;transform:none;
+  pointer-events:auto;transition:none;background:none;border:0;box-shadow:none;
+  text-align:left;padding:0 6px;line-height:1.25;text-wrap:balance;
+  font-size:clamp(12px,3.8cqw,15px);font-variant-numeric:tabular-nums;
+}
+#hud #notice~.ug-profile,#hud #notice~.counters .stat:not(.ug-wallet){display:none}
 #hud button {
   height:100%;
   min-height:0;
@@ -77,15 +85,16 @@
   width:1px;
   background:#adc8ff24;
 }
-#hud .stat>span {display:grid;gap:3px;justify-items:center}
+#hud .stat>span:not([hidden]) {display:grid;gap:3px;justify-items:center}
 #hud .ug-capacity {gap:6px}
 #hud .ug-capacity .ic {color:var(--blue)}
 #hud .ug-capacity em {font-style:normal;color:var(--muted);font-size:inherit}
 #hud .ug-capacity.nearly-full :is(b,em,.ic) {color:var(--gold)}
-#hud .luck b {display:flex;align-items:center;gap:4px;color:#90edc6}
-#hud .luck img {width:16px;height:16px;filter:none}
+#app[data-page-id=names] #hud .ug-capacity,
+#app[data-page-id=roll] #hud .ug-capacity:not(.nearly-full) {display:none}
+#hud .ug-capacity.nearly-full {background:color-mix(in srgb,var(--gold) 9%,transparent);font-size:12px}
 #hud .ug-wallet {justify-content:flex-end;padding-right:0;min-width:clamp(104px,22cqw,162px)}
-#hud .ug-wallet>span {justify-items:end}
+#hud .ug-wallet>span:not([hidden]) {justify-items:end}
 #hud .ug-wallet b {font-size:17px;letter-spacing:-.02em}
 #hud .ug-wallet small {color:var(--accent);font-weight:800}
 #hud time {color:var(--light);font-weight:600}
@@ -119,13 +128,11 @@
 }
 @container screen (width < 280px) {
   #hud .ug-capacity.large .ic {display:none}
-  #hud .luck img {width:12px;height:12px}
-  #hud .luck b {gap:2px;font-size:11px}
 }
 @container screen (height < 420px) {
   #hud:not(:empty) {--portrait:28px;height:38px;border-radius:12px}
   #hud button {font-size:13px}
   #hud small {font-size:10px}
-  #hud .stat>span {gap:1px}
+  #hud .stat>span:not([hidden]) {gap:1px}
   #hud .ug-wallet b {font-size:14px}
 }

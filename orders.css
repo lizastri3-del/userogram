@@ -5,7 +5,7 @@
 .order-card {
   --ink:var(--accent);
   display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;
-  border-left:3px solid var(--ink);
+  border-color:color-mix(in srgb,var(--ink) 30%,transparent);
   background:linear-gradient(115deg,color-mix(in srgb,var(--ink) 9%,transparent),transparent 65%),var(--card);
 }
 .order-card[data-id=byte]{--ink:var(--blue)}
@@ -16,7 +16,7 @@
 .order-rule,.order-card small{grid-column:1/-1}
 .order-rule{font-size:14px;color:var(--light);font-weight:600}
 .order-bonus,.order-card small{display:flex;align-items:center;gap:3px}
-.order-bonus{color:var(--gold)}
+.order-bonus{color:var(--gold);font-variant-numeric:tabular-nums}
 .order-item>span:first-child{min-width:0;margin-right:auto}
 .order-item small{display:block;margin-top:3px}
 @media(max-width:360px),(max-height:540px){

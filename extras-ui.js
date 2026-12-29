@@ -54,7 +54,7 @@ export function builderPreview(input,v) {
 
 function network(v) {
   const {people,ready,active,code}=v.network;
-  return ['Моя сеть',`<div class="ug-gift">${gameArt('gift',68)}<span>+5 зарядов<small>За каждого активного друга</small></span></div>
+  return ['Друзья',`<div class="ug-gift">${gameArt('gift',68)}<span>+5 зарядов<small>За каждого активного друга</small></span></div>
     ${note('Пригласи нового игрока своей ссылкой. Когда он сделает 10 круток, забери награду здесь.')}
     ${v.online&&code?button('invite',`${icon('share',18)} Пригласить друга`,'','primary'):
       `${note('Приглашения с наградой доступны в общем мире Telegram. Сейчас можно поделиться ссылкой на игру.')}
@@ -75,9 +75,15 @@ function stars(v,data) {
     ${debt?note(`После возврата осталось погасить ${debt} ★. Следующее пополнение сначала покроет этот остаток.`):''}
     ${v.online&&v.payments?`
       <label>Сумма в Telegram Stars (от 1 до 1 499)<input id="stars-amount" type="text" value="${amount}" inputmode="numeric" autocomplete="off"></label>
-      ${note('1 Telegram Star = 1 ★ для покупок. Сумма появится на балансе после подтверждения платежа. Покупка товара оформляется отдельно. Поддержка по платежам: /paysupport в чате с ботом.')}
+      <div id="stars-conditions">
+        <b>Условия пополнения</b>
+        ${note('1 Telegram Star = 1 ★. Оплата разовая. После подтверждения Telegram сумма зачисляется в общий мир этого аккаунта. Покупка товара оформляется отдельно.')}
+        ${note('По вопросам оплаты и возврата отправь /paysupport в чат с ботом. Сохрани квитанцию. При возврате ★ вычитаются из баланса. Если их уже потратили, разница погашается при следующем пополнении.')}
+      </div>
+      <label class="checkbox"><input type="checkbox" id="stars-terms" autocomplete="off" aria-describedby="stars-conditions">Я прочитал и принимаю условия пополнения</label>
       ${button('invoice','Открыть счёт в Telegram','','primary')}${button('check-wallet','Проверить баланс')}`:
-      note('Пополнение за Telegram Stars пока отключено. Реальных списаний нет.')}
+      v.online?`${note('Пополнение за Telegram Stars пока отключено. Реальных списаний нет. По вопросам оплаты и возврата — /paysupport в чате с ботом.')}${button('check-wallet','Проверить баланс')}`:
+      `${note('На устройстве пополнение недоступно. Реальных списаний нет. Для покупок за ★ открой общий мир в Telegram. У него отдельная коллекция.')}${button('world','Режим игры')}`}
     ${button('back','Назад')}`];
 }
 

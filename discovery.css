@@ -5,7 +5,7 @@
 }
 .console:has(#stage:is([data-state="rolling"],[data-state="result"])) .galaxy {
   background-image:linear-gradient(180deg,#0c1830ba,#0a1429a8 42%,#0e192c 90%),
-    url('assets/nebula.webp?v=2.4.0');
+    url('assets/nebula.webp?v=2.4.1');
 }
 .play-controls .roll-main {transition:none}
 .play-controls .roll-main:not(:disabled):active {transform:none;filter:brightness(.93)}
@@ -24,9 +24,6 @@
   padding:0 0 var(--space);
 }
 .ug-result.ug-find {--overhead:calc(128px + 4 * var(--space))}
-@container stage (height >= 235px) {
-  .ug-result:has(.tip) {--extra:calc(25px + var(--space))}
-}
 .ug-result .rarity {
   color:var(--aura);
   font-weight:800;
@@ -39,7 +36,7 @@
 /* До трёх единиц ширины на одну высоты. Резервируем место для подписи,
    метаданных и кнопок, включая подсказку на первой крутке. */
 #stage .ug-result .name-focus {
-  --room:max(48px,100cqh - var(--overhead) - var(--extra,0px));
+  --room:max(48px,100cqh - var(--overhead));
   display:block;
   padding:0;
   width:min(96cqw,442px,3 * var(--room));
@@ -60,16 +57,48 @@
 }
 .ug-result .name-meta {gap:clamp(6px,3cqw,16px);font-variant-numeric:tabular-nums}
 .ug-result .name-meta small {color:#bac9e4}
-.ug-result .name-meta button {text-decoration:none;gap:5px;color:#bed3fc}
+.ug-result .name-meta button {
+  min-height:44px;min-width:44px;border:0;text-decoration:none;gap:5px;
+  color:#c8ddff;background:linear-gradient(#fff2,#fff2) left center / 1px 52% no-repeat;
+}
 .ug-result .name-meta button .ic {color:var(--blue)}
+.length-chance {display:none}
+@container stage (width >= 260px) {
+  .ug-result .name-meta button:has(.length-chance) {flex-direction:column;gap:2px;line-height:1.2}
+  .length-chance {display:block;color:var(--light);font-size:12px}
+}
+@container stage (260px <= width < 300px) {
+  .ug-result .name-meta button:has(.length-chance) {flex:none;white-space:nowrap;padding-left:4px}
+  .ug-result .length-chance {font-size:11px}
+  .ug-result .name-meta:has(.length-chance) .edition {padding-inline:2px;text-align:center}
+  .ug-result .name-meta:has(.length-chance) .seal .ic {display:none}
+}
 .ug-result .ug-actions {width:min(100%,442px)}
 .ug-result .ug-actions button {background:#a7c7ff0f;box-shadow:inset 0 1px #eff7ff08}
-.ug-result .ug-actions button:is([data-action=sell],[data-action=quick-sale]) {
-  color:var(--accent);border-color:color-mix(in srgb,var(--accent) 23%,transparent);
-  background:color-mix(in srgb,var(--accent) 8%,#0e1b31);
+.ug-result .ug-actions button:is([data-action=sell],[data-action=quick-sale]),.collection .sale-shortcut {
+  color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 33%,transparent);
+  border-radius:12px;background:color-mix(in srgb,var(--accent) 11%,var(--panel));
+  box-shadow:none;font-weight:750;
+}
+.ug-result .ug-actions button[data-action=quick-sale],.collection .sale-shortcut.is-instant {
+  color:#08232a;background:color-mix(in srgb,var(--accent) 82%,white);border-color:transparent;font-weight:800;
+  outline-color:#08232a;
 }
 .ug-result .ug-actions button .coins {color:inherit}
-.ug-result .tip {min-height:24px}
+.ug-result .name-meta .saved-name {color:var(--accent);white-space:nowrap}
+.ug-result .ug-actions [data-action=equip] {flex-direction:column;gap:2px;line-height:1.15}
+.ug-result .ug-actions [data-action=equip] small {font-variant-numeric:tabular-nums;white-space:normal;line-height:1.15}
+.ug-result .ug-actions [data-action=equip] .unchanged {color:var(--light)}
+.ug-series-row .series-lock {display:block;color:var(--light);font-weight:600;font-size:12px}
+.ug-series .ug-series-row small:has(.series-lock) {text-align:right}
+.ug-result .name-meta .saved-name:has(.first-tip) {
+  display:grid;place-items:start center;flex:none;line-height:1.15;
+}
+.saved-name:has(.first-tip)>span {grid-area:1/1;padding-top:6px;pointer-events:none}
+.ug-result .name-meta .first-tip {
+  position:relative;min-height:44px;gap:2px;color:var(--light);padding:16px 3px 0;
+  grid-area:1/1;background:none;outline-offset:-2px;
+}
 @container screen (490px <= height < 540px) {
   .play-page {gap:6px}
   .mission {min-height:40px;padding-block:4px;border-radius:14px}
@@ -77,8 +106,9 @@
   .task-summary {gap:3px}
 }
 @container (width < 285px) {
-  .ug-result .uc-full .uc-label {font-size:min(4.2cqw,11px);letter-spacing:0;padding:1cqw 1.5cqw;gap:1cqw}
-  .ug-result .uc-full .uc-mutation .um-badge {font-size:min(4.2cqw,11px);padding:.17em .44em;gap:.22em}
+  .ug-result .uc-full .uc-label {left:4%;font-size:min(4.3cqw,11px);letter-spacing:0;padding:1cqw 1.5cqw;gap:1cqw}
+  .ug-result .uc-full .uc-mutation {right:4%}
+  .ug-result .uc-full .uc-mutation .um-badge {font-size:min(4.3cqw,11px);padding:.17em .44em;gap:.22em}
   .ug-result .uc-full .uc-foot {font-size:min(4.45cqw,12px)}
 }
 .ug-series {gap:clamp(4px,2.4cqh,14px)}
@@ -90,8 +120,9 @@
   background:linear-gradient(116deg,color-mix(in srgb,var(--rarity) 12%,#111d31),#0e192be6 68%,#233656a9);
   padding-inline:clamp(9px,4cqw,20px);
 }
-.ug-series-row.ug-find {
-  box-shadow:inset 3px 0 var(--aura),inset 0 0 28px -13px var(--aura);
+.ug-series button.ug-series-row.ug-find {
+  border-color:color-mix(in srgb,var(--aura) 72%,var(--panel));
+  box-shadow:inset 0 0 28px -13px var(--aura);
 }
 .ug-series-row>.um-art {
   inset:0 0 0 auto;width:55%;opacity:.58;z-index:-1;mask-image:linear-gradient(90deg,transparent 30%,#000);
@@ -113,30 +144,66 @@
 .ug-series-row small {font-size:clamp(11px,3.9cqw,15px);font-weight:800;white-space:nowrap;line-height:1.2}
 .ug-series-row small .coins {font-variant-numeric:tabular-nums}
 .ug-series-row>.ic-right {color:var(--muted)}
+.ug-series .series-offer {
+  display:grid;grid-template-columns:minmax(0,1fr) clamp(104px,34%,146px);
+  flex:0 1 77px;gap:6px;min-height:0;
+}
+.series-offer .ug-series-row {justify-content:space-between;min-width:0}
+.ug-series .sale-shortcut,.ug-series [data-action=sell-series] {
+  min-width:0;min-height:0;padding:0 4px;gap:3px;
+  background:color-mix(in srgb,var(--accent) 10%,var(--sub));
+  border:1px solid color-mix(in srgb,var(--accent) 26%,transparent);
+  border-radius:13px;color:var(--accent);font-size:clamp(12px,3.8cqw,15px);
+  line-height:1.15;outline-offset:-3px;
+}
+.ug-series .sale-shortcut {flex-direction:column}
+.ug-series .sale-shortcut.is-instant {background:var(--accent);color:var(--back)}
+.ug-series .sale-shortcut .coins {font-size:clamp(11px,3.5cqw,13px)}
+.ug-series .series-footer {
+  grid-column:1/-1;display:flex;flex:0 0 clamp(34px,15cqh,48px);gap:6px;min-height:0;
+}
+.ug-series .series-footer button {
+  flex:1 1 0;gap:6px;min-height:0;min-width:0;padding:0 4px;
+  font-size:clamp(12px,3.9cqw,14px);line-height:1.2;
+}
+.ug-series [data-action=sell-series] b {color:var(--text);font-variant-numeric:tabular-nums}
+.ug-series .series-footer:has([data-action=sell-series]) .ug-receipt {flex-wrap:wrap;row-gap:0;align-content:center}
+.ug-series .series-footer:has([data-action=sell-series]) .ug-receipt .ic {display:none}
+@container stage (height < 254px) {
+  .ug-series {gap:3px;padding-block:2px}
+  .ug-series .sale-shortcut {gap:1px;font-size:11px}
+  .ug-series .sale-shortcut .coins {font-size:10px}
+  .ug-series .series-footer {flex-basis:clamp(32px,20cqh - 3.2px,44px)}
+  .ug-series .series-footer:has([data-action=sell-series]) .ug-receipt {font-size:11px;line-height:1.05}
+}
+@container screen (420px <= height < 490px) {
+  .console:has(.ug-series .series-footer){padding-block:4px 6px}
+}
 @container stage (width < 340px) {
   .ug-result .name-meta .ic-chart,.ug-series-row>.ic-right {display:none}
   .ug-result .name-meta {gap:6px}
+  .ug-result .name-meta:has(.first-tip) {gap:3px}
+  .ug-result .name-meta:has(.first-tip) [data-action=odds] {padding-left:5px}
   .ug-result .name-meta :is(button,small,.seal,.edition) {font-size:11px}
   .ug-result .name-meta :is(.seal,.edition) {padding:4px 6px}
   .ug-series .ug-series-row:has(.nickname-long) .nickname {font-size:clamp(12px,5.25cqw,16px)}
   .ug-series-row small {font-size:clamp(11px,4.15cqw,13px)}
 }
 @container stage (height < 310px) {
-  .ug-result {--space:6px;--overhead:103px}
-  .ug-result.ug-find {--overhead:124px}
-  .ug-result .ug-actions button {min-height:42px}
-  .ug-result .name-meta button,.ug-result .name-meta small {min-height:24px}
+  .ug-result {--space:5px;--overhead:105px}
+  .ug-result.ug-find {--overhead:134px}
+  .ug-result .ug-actions button {min-height:44px}
+  .ug-result .name-meta small {min-height:24px}
 }
 @container stage (height < 235px) {
-  .ug-result,.ug-result.ug-find {--space:4px;--overhead:84px}
-  .ug-result.ug-find {--overhead:108px}
-  .ug-result .tip {display:none}
-  .ug-result .ug-actions button {min-height:38px;line-height:1.12}
+  .ug-result,.ug-result.ug-find {--space:2px;--overhead:96px}
+  .ug-result.ug-find {--overhead:122px}
+  .ug-result .ug-actions button {line-height:1.12}
   .ug-series .ug-series-row {border-radius:11px}
   .ug-series .ug-series-name {gap:1px}
 }
 @container screen (height < 420px) {
-  .ug-result.ug-find {--overhead:84px}
+  .ug-result.ug-find {--overhead:96px}
 }
 @container stage (height < 170px) {
   .ug-series button.ug-series-row {padding-inline:6px}
@@ -145,6 +212,7 @@
   .ug-series .ug-series-row small {font-size:10px}
 }
 @container screen (height < 420px) and (width > 490px) {
+  #stage:has(.series-offer) {width:calc(100% - 118px);margin-right:22px}
   .ug-series {gap:5px;height:100%;padding-block:3px}
   .ug-series button.ug-series-row {
     display:flex;flex-direction:column;justify-content:center;align-items:center;
@@ -152,11 +220,31 @@
   }
   .ug-series .ug-series-caption {display:none}
   .ug-series .ug-series-row small {margin:0}
+  .ug-series .ug-series-row small .settled {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .ug-series-row .series-lock {display:inline;margin-right:4px;font-size:11px}
   .ug-series .ug-series-row .nickname {font-size:clamp(12px,3.9cqw,18px)}
+  .ug-series .series-footer {height:clamp(26px,24cqh,40px)}
+  .ug-series .series-offer {grid-template-columns:minmax(0,1fr) max(86px,43%);gap:3px}
+  .ug-series .series-offer .ug-series-row {padding-inline:1px}
+  .ug-series .series-offer .sale-shortcut {padding:0 1px;font-size:11px;gap:1px}
+  .ug-series .series-offer .coins {font-size:clamp(9px,2.4cqw,11px)}
+  .ug-series .series-offer .ug-series-row .nickname-long {font-size:clamp(12px,3.2cqw,16px)}
 }
 @container screen (height < 340px) {
   .ug-result,.ug-result.ug-find {--overhead:45px}
-  .ug-result .ug-actions button {min-height:32px}
+  .ug-result .ug-actions button {min-height:40px}
+}
+@container screen (height < 340px) and (width >= 520px) {
+  .ug-result:has(.saved-name) {
+    display:grid;grid-template-columns:minmax(0,1fr) 100px;grid-template-rows:minmax(0,1fr) auto;
+    gap:2px 6px;max-width:455px;justify-items:center;padding:0 0 2px;
+  }
+  #stage .ug-result:has(.saved-name) .name-focus {width:min(100%,3 * var(--room))}
+  .ug-result:has(.saved-name) .name-meta {display:flex;flex-direction:column;gap:0}
+  .ug-result:has(.saved-name) .name-meta :is(.seal,.edition,button,small) {font-size:11px}
+  .ug-result:has(.saved-name) .name-meta :is(.seal,.edition) {padding:2px 4px}
+  .ug-result:has(.saved-name) .name-meta [data-action=odds] {display:none}
+  .ug-result:has(.saved-name) .ug-actions {grid-column:1/-1}
 }
 @media (prefers-reduced-motion:no-preference) {
   body:not(.reduced) .ug-celebrate .ug-find .name-focus::before,

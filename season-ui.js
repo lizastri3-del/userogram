@@ -1,6 +1,6 @@
 import {icon, escape as esc} from './icons.js';
 import {gameArt} from './game-art.js';
-import {rub} from './currency.js';
+import {rub, UNIT} from './currency.js';
 import {grades} from './editions.js';
 
 const bar = (value,max) => `<div class="season-meter"><i style="width:${100*value/max}%"></i></div>`;
@@ -39,7 +39,7 @@ function calendar({taken,index,days,tomorrow}) {
 const symbols = {rolls:'dice',repeats:'sparkle',words:'search',orders:'bag',originals:'medal'};
 function mission(q) {
   const limit = q.xpLimited ? (q.xp ? 'До 50-го уровня' : 'Уже 50-й уровень') : '';
-  return `<article class="season-task">
+  return `<article class="season-task" data-task="${esc(q.id)}">
     <div class="season-symbol season-${esc(q.stat)}">${q.stat==='sales' ? '₽' : icon(symbols[q.stat],20)}</div>
     <div><h3>${esc(q.title)}</h3>${esc(q.text)}${bar(q.progress,q.goal)}</div>
     <div class="season-line"><div><b>+${rub(q.cash)}</b>${q.claimed?'':`<small>+${q.xp} XP</small>${limit?`<small>${limit}</small>`:''}`}</div>
@@ -54,6 +54,41 @@ export function dayCountdown(ms) {
   return [Math.floor(minutes/60),minutes%60].map(n=>String(n).padStart(2,'0')).join(':');
 }
 
+// В одну группу входят обычные задания с фиксированными ₽ и XP.
+// Календарь, колесо, батлпасс и награды с выбором остаются отдельными.
+export function taskRewards(v) {
+  const {missions,day,level,xp}=v.season;
+  let room=Math.max(0,(50-level)*80-xp);
+  const rows=[];
+  for(const tab of ['day','week','badges']){
+    for(const q of missions[tab]){
+      if(q.claimed||!q.ready)continue;
+      const gain=Math.min(room,q.xp);
+      rows.push({title:q.title,cash:q.cash,xp:gain,action:{type:'mission',day,id:q.id}});
+      room-=gain;
+    }
+  }
+  for(const q of v.quests??[]){
+    if(q.claimed||q.progress<q.goal)continue;
+    rows.push({title:q.title,cash:q.reward*UNIT,xp:0,action:{type:'claim',id:q.id}});
+  }
+  return {rows,day,cash:rows.reduce((n,q)=>n+q.cash,0),xp:rows.reduce((n,q)=>n+q.xp,0)};
+}
+
+function rewardSummary(v){
+  const {rows,cash,xp}=taskRewards(v);
+  if(!rows.length)return '';
+  const bonus=n=>n?` · +${n} XP`:'';
+  return `<div class="season-batch">
+    <details>
+      <summary><span>За задания · ${rows.length}<b>+${rub(cash)}${bonus(xp)}</b></span>${icon('down',16)}</summary>
+      ${rows.map(q=>`<div><span>${esc(q.title)}</span><b>+${rub(q.cash)}${bonus(q.xp)}</b></div>`).join('')}
+      <p>Включены выполненные задания со всех вкладок и задания у колеса. Календарь и батлпасс забирай отдельно.</p>
+    </details>
+    <button class="primary" data-action="claim-tasks" aria-label="Забрать ${rows.length>1?'все ':''}награды за задания: ${rub(cash)}${bonus(xp)}">${rows.length>1?'Забрать все':'Забрать'}</button>
+  </div>`;
+}
+
 export function tasksPage(v,tab='day',now) {
   const s = v.season;
   const tabs = {day:'Сегодня',week:'Неделя',badges:'Достижения'};
@@ -63,6 +98,7 @@ export function tasksPage(v,tab='day',now) {
   const hint = {day:`Обновление в полночь UTC · через <time data-day-end="${end}">${clock}</time>`, week:'Обновление в понедельник · 00:00 UTC', badges:'Достижения сохраняются между сезонами'};
   return `<section class="season-page scroll-box">
     <div class="season-line season-heading"><h1>Задания</h1><button class="quiet" data-action="events">${icon('sparkle',17)}События</button></div>
+    ${rewardSummary(v)}
     ${hero(s)}${calendar(s.calendar)}
     <div class="season-tabs">${Object.entries(tabs).map(([id,label]) => {
       const list = s.missions[id];

@@ -1,6 +1,6 @@
 import {escape as esc,countdown,icon} from './icons.js';
 import {balance,price,rub} from './currency.js';
-import {avatar} from './game-art.js';
+import {avatar,gameArt} from './game-art.js';
 import {card} from './cards.js';
 import {grades} from './editions.js';
 import {mutationOf} from './mutations.js';
@@ -20,7 +20,7 @@ export function communityPage(v) {
     ${picture}<span><strong>${title}</strong><small>${caption}</small></span>${icon('right',17)}</button>`;
   return `<section class="cm-page scroll-box">
     <h1>Сообщество</h1>
-    <button class="cm-feature" data-action="contest">${icon('crown',64)}
+    <button class="cm-feature" data-action="contest">${gameArt('imperial',150)}
       <span class="cm-kicker">Конкурс</span><strong>Ник недели</strong>
       <span>Imperial Edition + ${rub(c.prize)}</span>
       <b>${c.claims.length ? 'Забрать приз' : deadline(c)} →</b></button>
@@ -29,7 +29,7 @@ export function communityPage(v) {
     ${link('events',icon('sparkle',24),'Глобальные события',running.length ? running.map(e=>esc(e.title)).join(' · ') : `Твой вклад · ${rub(c.contribution)}`)}
     ${link('feed',first ? portrait(first,32) : icon('gem',24),`Лента находок${v.online?' <i>LIVE</i>':''}`,
       first ? `@${esc(first.name)} · ${price(first.price)}` : 'Пока нет находок')}
-    ${link('network',icon('people',24),'Моя сеть','Приглашения и друзья')}
+    ${link('network',icon('people',24),'Друзья','Приглашения и бонусы')}
   </section>`;
 }
 
@@ -74,8 +74,9 @@ function claim(c) {
   return c.claims.length ? `<button class="primary wide" data-action="contest-claim" data-week="${c.claims[0]}">Забрать приз · неделя ${c.claims[0]}</button>` : '';
 }
 
-function contest(c) {
+function contest(c,localSave) {
   return `<div class="cm-contest">
+    ${localSave?'<p>Ты в общем мире. Прежняя коллекция осталась на устройстве.</p><button class="secondary wide" data-action="world">Где мои ники?</button>':''}
     <div class="cm-prize"><span>✦ Игровая награда</span>
       ${icon('crown',60)}<strong>1 × <em>Imperial Edition</em></strong>
       <div><b>+${rub(c.prize)}</b> на игровой баланс</div>
@@ -139,7 +140,7 @@ function contribute(v,id) {
 export function communitySheet(key,v,data={}) {
   switch (key) {
     case 'feed': return ['Лента находок',feed(v,data.tab)];
-    case 'contest': return ['Конкурс · приз за 1-е место',contest(v.community)];
+    case 'contest': return ['Конкурс · приз за 1-е место',contest(v.community,data.localSave)];
     case 'weekly': return ['Рейтинг недели',weekly(v.community)];
     case 'events': return ['Глобальные события',events(v.community)];
     case 'contribute': return ['Внести вклад',contribute(v,data.id)];

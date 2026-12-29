@@ -95,7 +95,6 @@
   .inventory .quiet,.inventory .search,.inventory .filter-toggle {min-height: 36px}
   .inventory .search input {height: 34px}
   .inventory .segments {padding: 2px}
-  .inventory .segments button {min-height: 30px}
   .inventory .selection-tools button {min-height: 34px}
   .inventory .multi-footer {row-gap: 4px}
   .inventory [data-action="bulk-sale"] {min-height: 38px; padding-block: 5px}

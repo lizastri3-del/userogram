@@ -5,6 +5,7 @@
   width:100%;
   min-width:0;
   font-size:15px;
+  font-variant-numeric:tabular-nums;
   color:var(--text);
   overflow-wrap:anywhere;
 }
@@ -59,10 +60,8 @@
 }
 .pf-best strong {
   color:var(--accent);
-  text-transform:uppercase;
   white-space:nowrap;
-  font-size:10px;
-  letter-spacing:.055em;
+  font-size:12px;
 }
 .pf-best .ic-star {fill:currentColor}
 .pf-best span {gap:9px}
@@ -76,12 +75,12 @@
 }
 .pf-pins h3 {margin:4px 0 9px}
 .pf-pins.present-long>div {grid-template-columns:repeat(auto-fit,minmax(124px,1fr))}
-.pf-pins>div,.pf-shortcuts,.pf-tools,.pf-share {
+.pf-pins>div,.pf-shortcuts,.pf-tools,.pf-groups {
   display:grid;
   grid-template-columns:repeat(3,minmax(0,1fr));
   gap:10px;
 }
-.pf-shortcuts button {flex-direction:column;gap:4px;background:var(--card);border-radius:14px;padding:9px 4px;font-size:13px}
+.pf-shortcuts button {flex-direction:column;gap:6px;border-radius:12px;padding:10px 4px;font-size:13px;color:var(--light)}
 .pf-shortcuts .ic {color:var(--accent)}
 .pf-row {
   display:flex;
@@ -125,9 +124,22 @@
 .pf-tools {grid-template-columns:1.56fr 1fr;margin:6px 0}
 .pf-root .pf-preview {color:var(--accent)}
 .pf-preview svg {flex:none}
-.pf-share {grid-template-columns:auto minmax(0,1fr)}
-.pf-share [data-action=close] {padding:8px 16px}
-.pf-menu {display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.pf-root .pf-groups{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+.pf-root .pf-groups button,.pf-root .pf-storage{min-height:44px;padding:7px;gap:7px;font-size:14px}
+.pf-groups button .ic{color:var(--blue)}
+.pf-groups [data-action=profile-progress] .ic{color:var(--gold)}
+.pf-storage{display:flex;align-items:center;color:var(--light);background:var(--sub);border-radius:12px}
+.pf-storage b{margin-inline-start:auto;color:var(--blue)}
+.pf-detail .pf-equip{display:flex;flex-wrap:wrap;justify-content:center;gap:5px 8px}
+.pf-equip b{color:var(--accent);white-space:nowrap}
+.pf-detail .ug-inline-tip{margin-block:0 10px}
+.pf-forecast{display:grid;gap:8px}
+.pf-forecast b{color:var(--blue);white-space:nowrap}
+.pf-forecast .pf-note{font-size:13px}
+.pf-detail .pf-fold:has(.pf-forecast){margin-bottom:10px}
+.pf-menu {display:grid;grid-template-columns:minmax(0,1fr)}
+.pf-menu .pf-link {background:transparent;border-radius:0;padding-inline:5px}
+.pf-menu .pf-link+.pf-link {border-top:1px solid var(--line)}
 .pf-link small {text-align:right;max-width:42%}
 .pf-note {
   font-size:13px;
@@ -170,11 +182,9 @@
   .pf-identity h3,.pf-metrics b {font-size:16px}
   .pf-identity .pf-long-label {font-size:clamp(14px,4.5vw,16px)}
   .pf-best {font-size:11px;padding:0}
-  .pf-best strong {font-size:9px}
-  .pf-shortcuts,.pf-tools,.pf-share,.pf-pins>div {gap:6px}
-  .pf-root .pf-shortcuts button {font-size:12px;letter-spacing:-.035em}
-  .pf-tools .pf-btn,.pf-share .pf-btn {font-size:13px;padding:6px}
-  .pf-share .pf-btn.primary {font-size:14px}
+  .pf-shortcuts,.pf-tools,.pf-groups,.pf-pins>div {gap:6px}
+  .pf-root .pf-shortcuts button {font-size:12px;letter-spacing:-.01em}
+  .pf-tools .pf-btn,.pf-root .pf-groups button,.pf-root .pf-storage{font-size:13px;padding:6px;gap:5px}
   .pf-title strong {font-size:13px}
   .pf-metrics .pf-row {padding:10px}
 }

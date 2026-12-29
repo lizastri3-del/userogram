@@ -9,12 +9,19 @@ export { ordinary, bulkEligible, valuable };
 const filters = (f,market) => `<div class="filters">
   <label class="search">${icon('search',18)}<input type="search" autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="24" placeholder="Поиск ника" aria-label="Поиск ника" id="search" value="${esc(f.query)}"></label>
   <button class="filter-toggle ${filtered(f)||f.sort!=='new'?'on':''}" data-action="filters" aria-label="Фильтры">${icon('settings')}</button>
-</div><div class="segments">${(market?['Все лоты','Мои лоты']:['Владею','Находки','Избранное']).map((tab,i)=>
+</div><div class="segments">${(market?['Все лоты','Мои лоты']:['Мои ники','История','Избранное']).map((tab,i)=>
   `<button ${i===f.tab?'class="chosen"':''} aria-pressed="${i===f.tab}" data-action="tab" data-index="${i}">${tab}</button>`).join('')}${market?`<button data-action="trades">${icon('history',15)} Сделки</button>`:''}</div>`;
 
 export function visibleItems(v,market,f) {
   const list=market?v.market:f.tab===1?v.history:v.owned;
-  return filterItems(list,market,f,v.trades);
+  const items=filterItems(list,market,f,v.trades);
+  if(market||f.tab===1)return items;
+  switch(f.quick){
+    case 'price':return items.sort((a,b)=>b.price-a.price);
+    case 'rare':return items.filter(item=>gradeOf(item)>=1).sort((a,b)=>gradeOf(b)-gradeOf(a));
+    case 'repeat':return items.filter(item=>item.edition>1);
+    default:return items;
+  }
 }
 
 function row(item,market,selected) {
@@ -42,11 +49,14 @@ function row(item,market,selected) {
 export function listItems(v,market,f,selected,remote) {
   const visible=remote?.items ?? visibleItems(v,market,f);
   if(!visible.length) {
-    if(query(f)||filtered(f))return empty('case','Ничего не найдено','Попробуй изменить фильтры или запрос.','clear-filters','Сбросить фильтры');
-    if(market && !v.online)return empty('case','Рынок игроков','Торговать с другими игроками можно в общем мире Telegram. Сейчас ники можно сдавать игре и выполнять заказы.','orders','Заказы коллекционеров');
+    const restricted=!market&&f.tab!==1&&['rare','repeat'].includes(f.quick);
+    if(filtered(f)||restricted)return empty('case','Ничего не найдено','Попробуй изменить фильтры или запрос.','clear-filters','Сбросить фильтры');
+    if(query(f))return empty('case','Ничего не найдено','Проверь написание ника.','clear-filters','Очистить поиск');
+    if(market && !v.online)return empty('case','Рынок игроков','Торговать с другими игроками можно в общем мире Telegram. Сейчас ники можно продавать игре и выполнять заказы.','orders','Заказы коллекционеров');
     if(market)return empty('case',f.tab?'Пока нет твоих лотов':'Лотов пока нет','Выставить ник можно из коллекции.','storage','В коллекцию');
-    if(f.tab===2)return empty('case','Нет избранных ников','Открой ник и выбери «Ещё» → «В избранное».');
-    return empty('case','Здесь будут твои ники','Первая находка сохранится автоматически.','home','К первой крутке');
+    if(f.tab===2)return empty('case','Нет избранных ников','Открой ник и нажми «В избранное».');
+    if(f.tab===1)return empty('case','История пока пуста','Здесь появятся результаты круток.','home','К крутке');
+    return empty('case','Здесь будут твои ники','Крути, чтобы найти ник. Его можно использовать для удачи или продать.','home',v.rolls?'К крутке':'К первой крутке');
   }
   const html=visible.slice(0,f.limit).map(item=>row(item,market,selected)).join('');
   if(remote)return html;
@@ -65,17 +75,19 @@ export function multiFooter(v,f,selected) {
   const chosen=v.owned.filter(i=>selected.has(i.name) && bulkEligible(i));
   const total=chosen.reduce((sum,i)=>sum+i.price,0);
   const risky=chosen.filter(valuable).length;
+  const originals=chosen.filter(i=>i.edition===1).length;
   const hidden=chosen.length-available.filter(i=>selected.has(i.name)).length;
   return `<div class="selection-tools">
-      <button data-action="select-all" ${available.length?'':'disabled'}>Выбрать все (${available.length})</button>
+      <button data-action="select-all" aria-label="Все (${available.length}) · выбрать доступные по фильтру" ${available.length?'':'disabled'}>Все (${available.length})</button>
       <button data-action="select-common" title="6–12 знаков без слов, свойств, дизайна и мутаций, до редкого включительно. Включая оригиналы" ${available.some(ordinary)?'':'disabled'}>Обычные</button>
       <button data-action="select-none" ${selected.size?'':'disabled'}>Сбросить</button>
     </div>
     <div class="selection-total" aria-live="polite">
-      <span>Выбрано: ${chosen.length}${risky?`<small class="risk">Ценных: ${risky}</small>`:''}${hidden>0?`<small>Скрыто фильтром: ${hidden}</small>`:''}</span>
+      <span>Выбрано: ${chosen.length}</span>
       ${coins(total)}
+      ${originals||risky||hidden>0?`<small class="selection-warnings">${[originals&&`Оригиналов: ${originals}`,risky&&`Ценных: ${risky}`,hidden>0&&`Скрыто фильтром: ${hidden}`].filter(Boolean).join(' · ')}</small>`:''}
     </div>
-    <button class="secondary" data-action="bulk-sale" aria-haspopup="dialog" ${chosen.length?'':'disabled'}>Сдать игре ${icon('right',15)}</button>`;
+    <button class="secondary" data-action="bulk-sale" aria-haspopup="dialog" ${chosen.length?'':'disabled'}>Продать игре ${icon('right',15)}</button>`;
 }
 
 export function listPage(v,market,f,selected) {

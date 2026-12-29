@@ -233,6 +233,9 @@ let session=null;
 let deviceMode=false;
 export const gameNow=()=>session?.now()??Date.now();
 export const onlineAvailable=()=>Boolean(apiAddress()&&launchData());
+export function hasLocalSave() {
+  try {return !volatile && Boolean(load(KEY));} catch {return false;}
+}
 export const serverConfigured=()=>Boolean(apiAddress());
 export const currentPlayer = () => player;
 export const memoryOnly = () => volatile;
@@ -241,7 +244,7 @@ export const systemMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const defaults = {
   sound:true, haptic:true, fast:false, reduced:false,
   theme:'ocean', typeface:'jet', trail:'classic', dial:'rainbow', hints:true, count:1,autoSell:false,
-  classicRoll:true
+  classicRoll:true, learned:0
 };
 export const prefs = {};
 // Не записывать временное системное ограничение в настройки профиля.
@@ -287,6 +290,15 @@ export function update(patch) {
   const next={...prefs,...patch};
   save(prefsKey(),JSON.stringify(next));
   Object.assign(prefs,next);
+}
+// Только подсказки этого профиля. Изменяем их отдельно от снимка мира:
+// ошибка хранения настройки не должна прервать уже выполненную операцию.
+const lesson = {sale:1, luck:2, income:4, mutation:8, first:16};
+export const showHint = topic => prefs.hints && Object.hasOwn(lesson,topic) && !(prefs.learned & lesson[topic]);
+export function learn(topic) {
+  if(!showHint(topic))return;
+  const learned=prefs.learned|lesson[topic];
+  try { update({learned}); } catch { prefs.learned=learned; }
 }
 function cachedWorld() {
   if(databaseDirty)throw stale();
