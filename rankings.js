@@ -1,4 +1,5 @@
 const LIMIT = 30;
+const archived = id => /^demo:[0-2]$/.test(id);
 const bonuses = Object.freeze({ stage: 500, discovery: 10, original: 25 });
 
 function board(rows) {
@@ -18,11 +19,12 @@ function board(rows) {
 export function rankings(state, id, priceFor, wordInfo) {
   const players = new Map();
   for (const [key, p] of Object.entries(state.players)) {
+    if (archived(key)) continue;
     const stage = p.tree?.stage ?? 1;
     const discoveries = p.discoveries ?? 0;
     players.set(key, {
       label: p.hidden ? 'Скрыто' : p.label,
-      demo: /^demo:[0-2]$/.test(key), mine: key === id,
+      mine: key === id,
       stage, discoveries, originals: 0, value: 0, time: p.createdAt,
       score: (stage - 1) * bonuses.stage + discoveries * bonuses.discovery,
     });
@@ -42,7 +44,7 @@ export function rankings(state, id, priceFor, wordInfo) {
     }
     const row = {
       name, edition: issues.length, score, time: issue.issuedAt,
-      label: player.label, mine: player.mine, demo: player.demo,
+      label: player.label, mine: player.mine,
     };
     names.push(row);
     const word = wordInfo(name,issue);
@@ -80,19 +82,19 @@ function indexedBoard(rows, personal, id, words = false) {
   return {
     total: rows.length, place,
     rows: top.map((row, i) => {
-      const { label, demo, owner } = row.player ?? row;
+      const { label, owner } = row.player ?? row;
       const mine = owner === id;
       const rank = i === LIMIT ? place : i + 1;
       const { score } = row;
       if (row.player) {
         const { name, edition, rarity } = row;
-        const item = { name, edition, score, label, mine, demo };
+        const item = { name, edition, score, label, mine };
         if (words) item.rarity = rarity;
         item.rank = rank;
         return item;
       }
       const { stage, discoveries, originals, value } = row;
-      return { label, demo, mine, stage, discoveries, originals, value, score, rank };
+      return { label, mine, stage, discoveries, originals, value, score, rank };
     }),
   };
 }
@@ -115,14 +117,14 @@ export class RankingIndex {
     this.#wordInfo = wordInfo;
     // Сохраняем место даже у сданных имён: повторный выпуск ключ не меняет.
     for (const name of Object.keys(state.names)) this.#order.set(name, keyOrder(name, this.#order.size));
-    for (const id of Object.keys(state.players)) this.#update(id, true);
+    for (const id of Object.keys(state.players)) if(!archived(id)) this.#update(id, true);
     for (const rows of [this.#players, this.#names, this.#words]) rows.sort(compare);
   }
 
   refresh(ids) {
     const changed = [];
     for (const id of new Set(ids)) {
-      if (!Object.hasOwn(this.#state.players, id)) continue;
+      if (archived(id) || !Object.hasOwn(this.#state.players, id)) continue;
       const p = this.#state.players[id];
       const player = this.#profiles.get(id);
       if (player) {
@@ -167,7 +169,7 @@ export class RankingIndex {
     const p = this.#state.players[id];
     const player = {
       owner: id, order: keyOrder(id, this.#profiles.size), owned: new Map(),
-      label: p.hidden ? 'Скрыто' : p.label, demo: /^demo:[0-2]$/.test(id),
+      label: p.hidden ? 'Скрыто' : p.label,
     };
     this.#profiles.set(id, player);
     return player;

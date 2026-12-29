@@ -31,7 +31,7 @@ function calendar({taken,index,days,tomorrow}) {
         return `<div class="season-line${i===index ? ' season-next' : ''}"><span>День ${i+1}</span><b>+${rub(reward.cash)}</b><span>${grade(reward)}</span></div>`;
       }).join('')}
       <p>Забирай бонус каждый день после 00:00 UTC. После седьмого дня или пропуска календарь начинается сначала. Бесплатная крутка гарантирует указанную редкость или выше.</p>
-      <p>Забирай XP за задания. Каждый уровень стоит 80 XP. Сезон длится 30 дней. Забери награды до его окончания. Игровые ₽ и звёзды не выводятся.</p>
+      <p>Забирай XP за задания. Каждый уровень стоит 80 XP. Сезон длится 30 дней. Забери награды до его окончания. Игровые ₽ не выводятся.</p>
     </details>
   </div>`;
 }
@@ -80,7 +80,6 @@ export function tasksPage(v,tab='day',now) {
 }
 
 function prize(r,vip) {
-  if (r.stars) return ['star',`${r.cash ? rub(r.cash)+' + ' : ''}${r.stars} ★`];
   if (r.cash) return [vip ? 'gold' : 'coin',rub(r.cash)];
   if (r.energy) return ['energy',`${r.energy} ⚡`];
   if (r.rerolls) return ['reroll',`${r.rerolls} ${r.rerolls===1 ? 'перекрутка' : r.rerolls<5 ? 'перекрутки' : 'перекруток'}`];
@@ -109,7 +108,7 @@ export function passSheet(v) {
     <div class="season-top"><details><summary>${gameArt('imperial',68)}
       <div><strong>Imperial Edition</strong><div class="season-line"><span>Уровень ${s.level}/50</span><span>${s.xp} / 80 XP</span></div>${bar(s.xp,80)}</div>${icon('down',20)}
     </summary>
-    <p>80 XP за уровень. Слева — бесплатные награды, справа — бонусы VIP. На 50-м уровне доступно оформление Imperial Edition без VIP. Оно увеличивает стоимость ника в 10 раз. Перед круткой подтверди применение оформления. Игровые ₽ и звёзды не выводятся.</p>
+    <p>80 XP за уровень. Слева — бесплатные награды, справа — бонусы VIP. На 50-м уровне доступно оформление Imperial Edition без VIP. Оно увеличивает стоимость ника в 10 раз. Перед круткой подтверди применение оформления. Игровые ₽ не выводятся.</p>
     </details><button data-action="close" aria-label="Закрыть">${icon('close',18)}</button></div>
     <div class="season-tracks"><b>Бесплатная</b><b>${icon('crown',14)}VIP</b></div>
     <div class="pass-list" tabindex="0" aria-label="Уровни батлпасса">

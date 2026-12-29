@@ -4,6 +4,7 @@ import { date, escape as esc, icon } from './icons.js';
 function releaseCard({ version, date: day, title, changes }, index) {
   // Keep the release's calendar day in the player's local time zone.
   const label = date(`${day}T12:00:00`);
+  const retired = version === '2.0.0';
   return `<details class="news-release"${index === 0 ? ' open' : ''}>
     <summary>
       <span class="news-meta">${index === 0 ? icon('sparkle', 17) : ''}Версия ${esc(version)}
@@ -11,6 +12,7 @@ function releaseCard({ version, date: day, title, changes }, index) {
       </span>
       <strong>${esc(title)}</strong>${icon('down', 18)}
     </summary>
+    ${retired?'<p class="news-retired">Архив: с версии 2.2.0 бонус за крутки отменён. Заработать ★ в игре нельзя.</p>':''}
     <ul>${changes.map(change => `<li>${esc(change)}</li>`).join('')}</ul>
   </details>`;
 }

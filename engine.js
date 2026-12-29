@@ -12,7 +12,7 @@ import { finishCard, gradeOf } from './editions.js';
 import { builderQuote } from './builder.js';
 import { incomeAt, collectIncome, meltDust, titlesFor, chooseTitle } from './rewards.js';
 import { networkView, claimFriends, isSpin } from './extras.js';
-import { shopView, shopAct } from './shop.js';
+import { shopView, shopAct, paidBalance } from './shop.js';
 import { seasonView, seasonAct, seasonProgress } from './season.js';
 import { activeEvents, communityView, communityAct, recordFinds } from './community.js';
 
@@ -328,13 +328,25 @@ function planRoll(state, count, luck, bonuses, random) {
   return { pools, picks };
 }
 
-export function createGame({ demo = false, now = Date.now() } = {}) {
-  const state = {
+export function createGame() {
+  return {
     players: {}, names: {}, listings: {}, nextListing: 1,
     pools: poolsFor([]),
   };
-  if (demo) createMarket(state, now);
-  return state;
+}
+
+// В общем мире вызывается только после проверки подписи. На устройстве
+// имя нужно лишь для отображения и не определяет владельца коллекции.
+export function telegramLabel(user) {
+  const clean = value => typeof value === 'string' ? value
+    .replace(/[\p{Cc}\p{Cs}\u2028\u2029]/gu,' ')
+    .replace(/[\u00ad\u061c\u200b\u200e\u200f\u202a-\u202e\u2060-\u206f\ufeff]/gu,'')
+    .replace(/\s+/gu,' ').trim() : '';
+  const name=[clean(user?.first_name),clean(user?.last_name)].filter(Boolean).join(' ');
+  const label=Array.from(name).slice(0,32).join('').trimEnd();
+  if (/[\p{L}\p{N}\p{P}\p{S}]/u.test(label)) return label;
+  const handle=clean(user?.username).replace(/^@/,'');
+  return /^[a-zA-Z0-9_]{1,32}$/.test(handle) ? '@'+handle : '';
 }
 
 export function ensurePlayer(state, id, label, now = Date.now()) {
@@ -362,6 +374,7 @@ function playerFor(state, id) {
 
 function publicLabel(state, id) {
   if (id === null) return 'Игра';
+  if (!Object.hasOwn(state.players,id)) return 'Архив';
   const p = state.players[id];
   return p.hidden ? 'Скрыто' : p.label;
 }
@@ -403,6 +416,7 @@ function itemFor(state, id, name, edition = state.names[name].issues.length) {
   const record = state.names[name];
   const item = record.issues[edition - 1];
   const mine = item.owner === id;
+  const listingId = item.listingId && Object.hasOwn(state.listings,item.listingId) ? item.listingId : null;
   const word = wordInfo(name,item);
   return {
     name, edition, finder: publicLabel(state, record.finder), owner: publicLabel(state, item.owner),
@@ -417,8 +431,8 @@ function itemFor(state, id, name, edition = state.names[name].issues.length) {
     probability: item.probability, word,
     luck: itemLuck(state,name) / 100, traits: traitsFor(state,name).slice(),
     favorite: mine && item.favorite, equipped: mine && item.equipped, mine,
-    listed: item.listingId !== null, listingId: item.listingId,
-    ask: item.listingId ? state.listings[item.listingId].ask : 0,
+    listed: listingId !== null, listingId,
+    ask: listingId ? state.listings[listingId].ask : 0,
   };
 }
 
@@ -683,11 +697,13 @@ function prepareFinds(state,id,results,now,autoSell,spent=0) {
       ...card,traits:record?traitsFor(state,name):properties(name),word:wordInfo(name)};
   });
   const draft={...p,history:{length:p.history.length+found.length},quests:{...p.quests}};
-  const world={players:{[id]:draft},community:state.community};
+  // Победитель прошлой недели может быть другим игроком. Читаем полный
+  // состав участников, а личный рекорд меняем только в черновике.
+  const world={players:state.players,community:state.community};
   const words=found.filter(i=>i.word).length;
   addDust(draft,words*2);
   const {rolls,first}=progressQuests(state,draft,found,now);
-  recordFinds(world,id,found,now);
+  recordFinds(world,id,found,now,draft);
   const sales=autoSell?found.filter(item=>item.edition>1 && item.name.length>=6 &&
     !item.traits.length && item.grade<=1 && !item.design):[];
   const sold=sales.reduce((sum,item)=>sum+item.price,0);
@@ -760,7 +776,7 @@ function buildName(state,id,action,now) {
   check(stars===action.stars,'Цена изменилась. Открой конструктор заново.');
   const taken=Object.hasOwn(state.names,name);
   check(!taken || current(state,name).owner===null,'Этот ник уже занят. Выбери другой.');
-  check((p.shop?.stars??0)>=stars,'Недостаточно игровых звёзд.');
+  check(paidBalance(p.shop)>=stars,'Недостаточно звёзд.');
   const pools=poolsFor(state.pools);
   const pool=pools[name.length-1], value=rank(name);
   const card={...priced(name,now),source:'builder'};
@@ -776,7 +792,7 @@ function buildName(state,id,action,now) {
     pool.used.splice(position(pool.used,value),0,value);
   }
   state.pools=pools;
-  p.shop.stars-=stars;
+  p.shop.paidStars-=stars;
   const ref=issue(state,id,name,0,now,card);
   p.lastCount=1;
   return {items:[itemFor(state,id,ref.name,ref.edition)],message:`Выпущен @${name}`};
@@ -943,41 +959,6 @@ function trade(state, id, { type, listingId, ask }, now) {
   }
   item.listingId = null;
   delete state.listings[listingId];
-}
-
-function createMarket(state, now) {
-  const sellers = ['Мира', 'Ян', 'Лада'];
-  const lots = [
-    ['ivy', 7_500], ['noon', 1_450], ['pixel', 480], ['silver', 325],
-    ['orbit_7', 175], ['abc123xy', 210], ['mint', 1_200], ['sunrise', 250],
-  ];
-  sellers.forEach((label, i) => ensurePlayer(state, `demo:${i}`, label, now - DAY));
-  // Демоимена занимают места в том же реестре. У продавцов сохраняются
-  // расходы, находки и выручка; у нового игрока коллекция остаётся пустой.
-  function seed(id, name, at) {
-    const p = state.players[id];
-    const pool = state.pools[name.length - 1];
-    const value = rank(name);
-    const returned = pool.returned.indexOf(value);
-    checkCredit(p, -ROLL_COST);
-    if (returned < 0) {
-      pool.used.push(value);
-      pool.used.sort((a, b) => a < b ? -1 : a > b ? 1 : 0);
-    } else pool.returned.splice(returned, 1);
-    const probability = WEIGHTS[name.length - 1] * 100 / TOTAL;
-    p.coins -= ROLL_COST;
-    const ref = issue(state, id, name, probability, at);
-    p.lastCount = 1;
-    progressQuests(state, p, [ref], at);
-    return ref;
-  }
-  const first = seed('demo:1', 'silver', now - DAY / 2);
-  sell(state, 'demo:1', { items: [first], confirmOriginal: true });
-  lots.forEach(([name, ask], i) => {
-    const id = `demo:${i % sellers.length}`;
-    const ref = seed(id, name, now - (lots.length - i) * MINUTE);
-    list(state, id, { ...ref, ask:Math.max(ask,priceFor(name)+25) });
-  });
 }
 
 function perform(state,id,p,action,now,random) {

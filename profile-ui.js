@@ -1,5 +1,5 @@
 import { icon, escape as esc, lengthText, date, luck, percent } from './icons.js';
-import { currentPlayer, prefs, memoryOnly, storageWarning, newsUnread } from './local.js';
+import { prefs, memoryOnly, storageWarning, newsUnread } from './local.js';
 import { releases } from './releases.js';
 import { avatar } from './game-art.js';
 import { card } from './cards.js';
@@ -66,9 +66,8 @@ function menu(v) {
     ${link('rules','medal','Об оригиналах')}
     ${link('examples','dice','Посмотреть анимации')}
     ${link('themes','palette','Оформление',esc(theme))}
-    ${v.online?'':link('switch','auto','Сменить игрока',currentPlayer()==='me'?'Спутник':'Космонавт')}
     ${link('world','info','Режим игры',v.online?'Общий мир':memoryOnly()?'До закрытия':'На устройстве')}
-  </div>${note((v.online?'В общем мире Telegram у каждого ника один владелец.':'Имена и лоты общие для двух местных профилей.')+' Рубли и ники действуют только в игре.')}`;
+  </div>${note((v.online?'В общем мире видно имя из Telegram. Скрыть его можно в настройках.':'Коллекция и рейтинг хранятся на этом устройстве.')+' Рубли и ники действуют только в игре.')}`;
 }
 
 function profile(v,preview) {
@@ -101,6 +100,7 @@ function titles(v) {
 function controls(v,i) {
   const act=(action,text,cls=secondary,attrs='')=>button(action,text,cls,`${itemAttrs(i)} ${attrs}`);
   if(i.closed) return note('Выпуск закрыт. Следующие выпуски идут без метки «Оригинал».');
+  if(i.listed && !i.mine && !v.online) return note('Торговля с игроками доступна в общем мире Telegram.');
   if(i.listed) return `${row(i.mine?'Твой лот':'Продавец',i.mine?price(i.ask):esc(i.owner))}
     ${i.mine?act('cancel-lot','Снять с рынка'):row('Твой баланс',rub(balance(v)))+act('buy',`Купить за ${price(i.ask)}`,'pf-btn primary')}`;
   if(!i.mine) return note(`Владелец: ${esc(i.owner)}. Этот ник не выставлен на рынок.`);
@@ -112,7 +112,7 @@ function controls(v,i) {
   const rerolls=v.shop?.rerolls??0;
   return `${locks.length?note(`${icon('shield',18)} Ник защищён. Для продажи и переплавки ${locks.join(', ')}.`):''}
     ${act('sell',`Продать · ${price(i.price)}`,'pf-btn primary',disabled)}
-    ${act('sell-form','Выставить на рынок',secondary,disabled)}
+    ${v.online?act('sell-form','Выставить на рынок',secondary,disabled):''}
     ${act('pin',`${i.pinned?'Открепить от профиля':'Закрепить в профиле'} · ${count}/3`,'pf-pin',`aria-pressed="${!!i.pinned}" ${full?'disabled':''}`)}
     ${full?note('Витрина заполнена. Сначала открепи один из трёх ников в профиле.'):''}
     ${fold('Ещё',`

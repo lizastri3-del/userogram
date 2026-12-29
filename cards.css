@@ -52,7 +52,7 @@
 .ug-roll-plate[data-design],
 .result .name-focus:is([data-design="Aurora Edition"],[data-design="Black Edition"],[data-design="Kintsugi Edition"],[data-design="Imperial Edition"]) {
   background:radial-gradient(ellipse,#06102d36 25%,transparent 73%),
-    url('assets/finishes.webp?v=2.1.0') var(--ug-finish) / 200% 200% no-repeat,#101529;
+    url('assets/finishes.webp?v=2.2.0') var(--ug-finish) / 200% 200% no-repeat,#101529;
   box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ug-metal) 64%,transparent),
     inset 0 2px 3px #def5ff21,0 0 24px -11px color-mix(in srgb,var(--ug-metal) 58%,transparent);
 }
@@ -122,7 +122,7 @@
 .uc-reveal .uc-lit::before {
   content:"";position:absolute;inset:50% auto auto 50%;width:92%;aspect-ratio:1;
   transform:translate(-50%,-50%);mix-blend-mode:screen;
-  background:url('assets/nova.webp?v=2.1.0') 0 0/400% 300% no-repeat;
+  background:url('assets/nova.webp?v=2.2.0') 0 0/400% 300% no-repeat;
   pointer-events:none;animation:ug-nova var(--uc-hold) steps(1,end) both;
 }
 @keyframes ug-nova {

@@ -21,7 +21,7 @@ export function header(v) {
   const short=amount>=1e7?amount.toLocaleString('ru-RU',{notation:'compact',maximumFractionDigits:1})+' ₽':cost;
   const now=gameNow(),boosted=luckDeadline(v,now);
   const timer=t=>`<time data-until="${t}">${countdown(t-now)}</time>`;
-  return `<div class="brand"><img src="assets/mark.webp?v=2.1.0" width="36" height="36" alt="">Юзерограм</div>
+  return `<div class="brand"><img src="assets/mark.webp?v=2.2.0" width="36" height="36" alt="">Юзерограм</div>
     <div class="counters">
       <button class="stat balance ug-wallet${short.length>9?' large':''}" data-action="balance" aria-label="Баланс ${cost}, энергия ${count} из ${max}">
         ${art('coin',23)}<span><b>${short}</b><small>${icon('bolt',12)}${count}/${max} ${nextAt?timer(nextAt):''}</small></span>
@@ -37,7 +37,7 @@ export function nav(page,v) {
   const dot=v.season.ready||v.wheel.ready||v.journal.ready||v.quests.some(q=>!q.claimed && q.progress>=q.goal);
   const active=({market:'names',wheel:'bonus',tree:'bonus'})[page]||page;
   return [['roll','dice','Крутка'],['names','cards','Ники'],['bonus','gift','Задания',dot],
-    ['community','people','Сообщество',v.community.claims.length>0||v.network.ready>0],['shop','bag','Магазин',v.deviceBonus?.ready]].map(([key,id,label,indicator])=>
+    ['community','people','Сообщество',v.community.claims.length>0||v.network.ready>0],['shop','bag','Магазин']].map(([key,id,label,indicator])=>
     `<button data-page="${key}" ${active===key?'aria-current="page"':''}><span>${icon(id,24)}${indicator?'<i class="dot"></i>':''}</span>${label}</button>`).join('');
 }
 export function soundIcon() {
@@ -70,7 +70,7 @@ function initial() {
       <div class="beam"></div>
       <div class="orbit"><i></i><i></i><i></i></div>
       <i class="key k1">a</i><i class="key k2">7</i><i class="key k3">x</i>
-      <img class="emblem" width="280" height="280" alt="" draggable="false" src="assets/orbit.webp?v=2.1.0">
+      <img class="emblem" width="280" height="280" alt="" draggable="false" src="assets/orbit.webp?v=2.2.0">
       <i class="glint" style="--gx:27%;--gy:16%;--delay:-1s"></i>
       <i class="glint" style="--gx:71%;--gy:69%;--delay:-3s"></i>
     </div>

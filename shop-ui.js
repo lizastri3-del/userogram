@@ -147,7 +147,7 @@ export function shopPage(v,id='catalog') {
   const title = id==='catalog'?'Магазин':id==='vip'?'VIP и VIP+':categories.find(c=>c[0]===id)[1];
   return `<section class="sh-page scroll-box sh-${id}-page"><div class="sh-top">
     ${id==='catalog'?'':`<button class="secondary" ${section('catalog')}>‹ Каталог</button>`}
-    <h1>${title}</h1><button class="sh-stars" data-action="stars">${v.deviceBonus?.ready?`+${v.deviceBonus.ready} ★ · Забрать`:`★ ${v.shop.stars} Stars`}</button></div>
+    <h1>${title}</h1><button class="sh-stars" data-action="stars">★ ${v.online?`${v.shop.stars} Stars`:'Telegram Stars'}</button></div>
     ${pages[id](v)}</section>`;
 }
 
@@ -157,7 +157,8 @@ export function purchaseSheet(v,sku) {
   const currency=offer.currency;
   const funds=currency==='rub'?balance(v):v.shop.stars;
   const enough=Number.isSafeInteger(funds) && funds>=cost;
-  const warning=reason || (enough?'':`Не хватает ${amount(cost-funds,currency)}`);
+  const warning=reason || (currency==='stars' && !v.online?'Для покупки нужен общий мир Telegram.':
+    enough?'':`Не хватает ${amount(cost-funds,currency)}`);
   const upgrade=offer.multi && !offer.permanent && until===v.shop.multiUntil && !reason;
   if (offer.multi && !offer.from && !reason && cost!==offer.cost) sku+=`-from${v.shop.multi}`;
   return [upgrade?`Мультикрутки ×${offer.multi}`:offer.label,`<div class="sh-sheet">
@@ -170,5 +171,5 @@ export function purchaseSheet(v,sku) {
     <div class="sh-between">На балансе <b>${amount(funds,currency)}</b></div>
     <div class="sh-between">Стоимость <b>${amount(cost,currency)}</b></div>
     ${warning?`<p>${warning}</p>`:`<button class="primary wide" data-action="confirm-purchase" data-sku="${sku}">Купить · ${amount(cost,currency)}</button>`}
-    ${currency==='stars'?`<button class="sh-stars" data-action="stars" data-amount="${Math.max(0,cost-funds)}">★ ${v.payments&&!enough?'Пополнить баланс':v.deviceBonus&&!enough?v.deviceBonus.ready?'Забрать звёзды':'Заработать звёзды':'Об игровых звёздах'}</button>`:''}</div>`];
+    ${currency==='stars'?`<button class="sh-stars" data-action="stars" data-amount="${Math.max(0,cost-funds)}">★ ${v.online&&v.payments&&!enough?'Пополнить баланс':'О Telegram Stars'}</button>`:''}</div>`];
 }

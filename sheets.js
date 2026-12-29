@@ -75,7 +75,7 @@ export function wheelPrizes(v) {
 }
 const worldNote = v=>v.online?'Один ник может принадлежать только одному игроку в общем мире Telegram.':
   memoryOnly()?'Временная игра до закрытия страницы. Новые находки и изменения исчезнут при перезагрузке.':
-  'Сохранение на устройстве. Имена и лоты общие для двух местных профилей.';
+  'Твоя коллекция хранится на этом устройстве. В рейтинге видны только твои результаты.';
 const priceHint=()=>note(`Вводи целые игровые ₽. Минимум — ${price(1)}, максимум — ${price(1_000_000_000)}. Округлим до ближайшей цены с шагом ${price(1)}.`);
 // Ограничение количества цифр в inputPrice применяется после удаления пробелов.
 // maxlength обрезал бы правые разряды скопированной цены ещё до проверки.
@@ -237,7 +237,7 @@ export function sheetContent(key,data,v,filter) {
         ${single.rescue?btn('free-mode','Выбрать бесплатную ×1','primary'):single.units>v.coins?
           `<div class="info-bar">Бесплатная крутка ×1 ${timer(v.freeAt)}</div>${btn('free-mode','Выбрать бесплатную ×1','primary','hidden')}`:
           count>1?btn('count','Выбрать ×1 · '+costText(single),'primary','data-count="1"'):''}
-        ${btn('stars',`Игровые звёзды · ${v.shop.stars} ★`)}
+        ${btn('stars',v.online?`Telegram Stars · ${v.shop.stars} ★`:'Telegram Stars')}
         ${shop('energy','Энергия и режимы')}
         ${btn('quests','Задания','primary')}
         <button class="secondary wide" data-page="wheel">Колесо и награды</button>
@@ -308,7 +308,7 @@ export function sheetContent(key,data,v,filter) {
       return ['Как продать?',`${focus(i)}
       ${beforeSale(v,[i])}
       ${orderOffer(v,[i])}
-      <button class="choice" data-action="sell-form">${icon('market',23)}<span>На рынок<small>Установи цену. Выпуск и метка сохранятся.</small></span>${icon('right',18)}</button>
+      ${v.online?`<button class="choice" data-action="sell-form">${icon('market',23)}<span>На рынок<small>Установи цену. Выпуск и метка сохранятся.</small></span>${icon('right',18)}</button>`:''}
       <button class="choice" data-action="cashout">${icon('tag',23)}<span>Сдать игре · ${coins(i.price)}<small>Ник вернётся в генератор. ${i.edition===1?'Оригинал исчезнет.':'Выпуск закроется.'}</small></span>${icon('right',18)}</button>
       ${btn('close','Оставить')}`];
     case 'cashout': {
@@ -333,13 +333,13 @@ export function sheetContent(key,data,v,filter) {
         ${btn('close','Оставить в коллекции','primary')}${btn('confirm-sale',`Сдать за ${coins(total)}`,'danger',confirmRisk&&!data.confirmValuable?'disabled':'')}`];
     }
     case 'sell-form':{
-      if(!bulkEligible(i))return sheetContent('sell',{item:i},v,filter);
+      if(!v.online || !bulkEligible(i))return sheetContent('sell',{item:i},v,filter);
       const ask=Math.min(1_000_000_000,Math.max(1,Math.ceil(i.price*110/100)));
       return ['Выставить на рынок',`${focus(i)}
       <label class="price-label">Цена в игровых ₽${priceField('price',ask)}</label>
       ${priceHint()}
       <p class="proceeds">${proceeds(ask,i.price)}</p>
-      ${note(v.online?'Лот виден всем игрокам. До покупки или снятия с рынка ник заблокирован.':'На время продажи ник блокируется. Купить его можно из второго профиля на этом устройстве.')}
+      ${note('Лот виден всем игрокам. До покупки или снятия с рынка ник заблокирован.')}
       ${btn('post-lot','Разместить лот','primary')}`];
     }
     case 'trades':return ['Мои сделки',`
@@ -349,10 +349,9 @@ export function sheetContent(key,data,v,filter) {
     case 'buy':return ['Купить ник?',`${focus(i)}${keyValue('Продавец',esc(i.owner))}${keyValue('Твой баланс',rub(balance(v)))}${keyValue('Цена',coins(i.ask))}
       ${note('После покупки в коллекции появится именно этот выпуск. Первооткрыватель останется прежним.')}
       ${actionPair('Купить','confirm-buy')}`];
-    case 'market-help':return [v.online?'Общий рынок':'Местный рынок',`${note(worldNote(v))}
-      ${priceHint()}
-      ${note('Покупатель получает тот же выпуск. Продавец получает игровые ₽ за вычетом комиссии 5%. Комиссия округляется вниз до кратного 230 ₽.')}
-      ${v.online?'':note('Стартовые лоты созданы для тестирования. Выстави свой ник, открой второй профиль и купи лот. Затем проверь баланс в первом профиле.')}
+    case 'market-help':return [v.online?'Общий рынок':'Рынок игроков',`${note(worldNote(v))}
+      ${v.online?priceHint()+note('Покупатель получает тот же выпуск. Продавец получает игровые ₽ за вычетом комиссии 5%. Комиссия округляется вниз до кратного 230 ₽.'):
+        note('Торговля с игроками доступна в общем мире Telegram. Старые лоты можно снять с рынка и вернуть в коллекцию.')}
       ${btn('orders','Заказы коллекционеров','primary')}${btn('world','Режим игры')}`];
     case 'filters': {
       const traits=allTraits;
@@ -396,7 +395,7 @@ export function sheetContent(key,data,v,filter) {
       ${systemMotion.matches?'<button role="switch" aria-checked="true" class="toggle" data-key="reduced" disabled><span>Меньше движения<small>Включено в настройках устройства</small></span><i></i></button>':toggle('reduced','Меньше движения','Мягкое раскрытие без ярких вспышек')}
       ${link('mode','dice','Режим крутки',`×${countFor(v)} · ${costText(spinCost(v,countFor(v),now))}`)}
       ${rollOptions(v)}
-      ${toggle('hints','Подсказки')}${toggle('privacy','Скрыть имя','Скрывает псевдоним в истории, на рынке и в рейтинге',v.hidden)}
+      ${toggle('hints','Подсказки')}${toggle('privacy','Скрыть имя','Скрывает имя из Telegram в рейтинге, ленте, истории и на рынке',v.hidden)}
       ${canExpand()?link('fullscreen','expand','Полноэкранный режим'):''}
       ${btn('close','Готово','primary')}`];
     case 'examples':return ['Анимации круток',`${note('Энергия и игровые ₽ не тратятся, примеры не попадают в коллекцию. Шансы в примерах условные.')}

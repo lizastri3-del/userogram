@@ -45,11 +45,11 @@ function progress(me, { rows }, bonuses, position, rules) {
 }
 
 function entry(row, players) {
-  const { rank, label, mine, demo, score } = row;
-  const role = demo ? 'Демопродавец' : 'Игрок';
-  const title = players ? esc(label) : `@${esc(row.name)}`;
-  const detail = players ? `${role} · Этап ${esc(row.stage)}`
-    : `${esc(label)} · ${role}${row.rarity ? ` · ${esc(row.rarity)}` : ''}`;
+  const { rank, label, mine, score } = row;
+  const owner = `<bdi>${esc(label)}</bdi>`;
+  const title = players ? owner : `@${esc(row.name)}`;
+  const detail = players ? `Игрок · Этап ${esc(row.stage)}`
+    : `${owner}${row.rarity ? ` · ${esc(row.rarity)}` : ''}`;
   const medal = rank <= 3 ? icon(rank === 1 ? 'crown' : 'medal', 18) : '';
   return `<li class="rg-row${mine ? ' rg-mine' : ''}" data-rank="${esc(rank)}" value="${esc(rank)}">
     <span class="rg-place">${medal}${esc(rank)}</span>

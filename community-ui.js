@@ -47,7 +47,7 @@ function findRow(item,now,rank) {
   return `<div class="cm-find${item.mine?' cm-mine':''}">
     <div class="cm-person">${portrait(item,38)}${rank ? `<b>#${rank}</b>`:''}</div>
     <div class="cm-info">
-      <small>${esc(item.label)}${item.demo?' · Демо':''}${item.mine?' · Ты':''} · ${ago(now-item.issuedAt)}</small>
+      <small><bdi>${esc(item.label)}</bdi>${item.mine?' · Ты':''} · ${ago(now-item.issuedAt)}</small>
       <small style="color:${grade.color}">${esc(item.design || grade.label)}</small>
       <strong>@${esc(item.name)}</strong>
     </div>

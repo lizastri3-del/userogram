@@ -44,11 +44,11 @@ export function builderPreview(input,v) {
   catch(error) {
     return `<div class="ug-builder-face">${card(null)}</div>${note(input?esc(error.message):'Выбери от 6 до 12 знаков. Подойдут латинские буквы, цифры и одно подчёркивание внутри ника.')}`;
   }
-  const afford=stars<=v.shop.stars;
+  const afford=v.online && stars<=v.shop.stars;
   return `<div class="ug-builder-face">${card({name})}</div>
     ${key('Цена',`${stars} ★`)}${key('На балансе',`${v.shop.stars} ★`)}
     ${afford?button('review-build','Проверить и выпустить','','primary'):
-      button('stars',`Не хватает ${stars-v.shop.stars} ★ · О звёздах`,`data-amount="${stars-v.shop.stars}"`)}`;
+      button('stars',v.online?`Не хватает ${stars-v.shop.stars} ★ · О звёздах`:'Оплата через Telegram Stars',`data-amount="${stars-v.shop.stars}"`)}`;
 }
 
 function network(v) {
@@ -66,26 +66,17 @@ function network(v) {
 
 function stars(v,data) {
   const debt=v.shop.debt||0;
-  const bonus=!v.online&&v.deviceBonus;
   const amount=Math.min(1499,Math.max(1,(data.amount||79)+debt));
-  return ['Игровые звёзды',`<div class="ug-gift">${gameArt('star',65)}<span>${v.shop.stars} ★<small>На игровом балансе</small></span></div>
-    ${note('Звёзды можно потратить на предметы в магазине и конструктор ников. Награды за прохождение сезона есть в батлпассе. Вывод и перевод другим игрокам недоступны.')}
-    ${bonus?`<div class="ug-star-bonus">
-      <strong>Бонус на устройстве</strong>
-      <p>За каждые ${bonus.step} круток — ${bonus.step} ★. Первые ${bonus.starter} ★ забирай сразу, затем — до ${bonus.step} ★ в сутки. Остаток сохраняется. Конструктор и перекрутки не учитываются.</p>
-      ${key('До следующего бонуса',`${bonus.progress} / ${bonus.step}`)}
-      <progress value="${bonus.progress}" max="${bonus.step}" aria-label="Прогресс круток"></progress>
-      ${bonus.reserve?key('На следующие дни',`${bonus.reserve} ★`):''}
-      ${bonus.limited?'<p>Сегодняшний бонус получен. Лимит обновится в 00:00 UTC.</p>':''}
-      ${bonus.ready?button('device-bonus',`Забрать ${bonus.ready} ★`,'','primary'):''}
-    </div>`:''}
+  return ['Telegram Stars',`<div class="ug-gift">${gameArt('star',65)}<span>${v.online?`${v.shop.stars} ★<small>Оплачено в игре</small>`:'Telegram Stars<small>Для покупок в игре</small>'}</span></div>
+    ${note('★ можно получить только за оплату через Telegram Stars. Крутки, задания и сезон не дают звёзд.')}
+    ${note('Оплаченный остаток действует только в Юзерограме. Его можно потратить в магазине и конструкторе. Вывод и перевод другим игрокам недоступны.')}
     ${debt?note(`После возврата осталось погасить ${debt} ★. Следующее пополнение сначала покроет этот остаток.`):''}
     ${v.online&&v.payments?`
-      <label>Сколько звёзд купить (от 1 до 1 499)<input id="stars-amount" type="text" value="${amount}" inputmode="numeric" autocomplete="off"></label>
-      ${note('1 игровая ★ стоит 1 Telegram Star. Сумма появится на балансе после подтверждения платежа. Покупка товара оформляется отдельно. Поддержка по платежам: /paysupport в чате с ботом.')}
+      <label>Сумма в Telegram Stars (от 1 до 1 499)<input id="stars-amount" type="text" value="${amount}" inputmode="numeric" autocomplete="off"></label>
+      ${note('1 Telegram Star = 1 ★ для покупок. Сумма появится на балансе после подтверждения платежа. Покупка товара оформляется отдельно. Поддержка по платежам: /paysupport в чате с ботом.')}
       ${button('invoice','Открыть счёт в Telegram','','primary')}${button('check-wallet','Проверить баланс')}`:
       note('Пополнение за Telegram Stars пока отключено. Реальных списаний нет.')}
-    ${button('pass','Открыть батлпасс')}`];
+    ${button('back','Назад')}`];
 }
 
 export function extraSheet(keyName,v,data) {

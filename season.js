@@ -28,13 +28,14 @@ const pass = [
   [cash(250), reroll(10)], [luck(3,60), cash(500)],
   [cash(350), slots(5)], [cash(500), cash(1000)]
 ];
-for (const [free, vip, stars] of [
-  [100,150,0], [150,250,2], [250,400,0], [400,650,3], [600,1000,0], [800,1500,4]
+for (const [free, vip, milestone] of [
+  [100,150,[slots(1),slots(1)]], [150,250,[energy(10),energy(15)]],
+  [250,400,[slots(1),slots(1)]], [400,650,[energy(15),energy(20)]],
+  [600,1000,[slots(1),slots(1)]], [800,1500,[{cash:1000000,imperial:true},cash(2000)]]
 ]) {
   pass.push([cash(free), cash(vip)], [energy(5), energy(8)], [reroll(1), reroll(2)],
-    [luck(2,5), luck(2,10)], stars ? [{stars}, {stars:stars+1}] : [slots(1), slots(1)]);
+    [luck(2,5), luck(2,10)], milestone);
 }
-pass[49] = [{cash:1000000, stars:4, imperial:true}, {cash:2000000, stars:5}];
 
 const missions = {
   day: [
@@ -150,11 +151,10 @@ export function seasonProgress(p, now, {rolls=0,sales=0,repeats=0,words=0,origin
 }
 
 function grant(p, r, now) {
-  // Проверяем всю награду до первой записи: в одном сундуке бывают и ₽,
-  // и звёзды, и гарантия. Отказ не должен погасить право на получение.
+  // При отказе сохраняем и профиль, и право на всю награду.
   const shop = {...p.shop};
   const draft = {...p,shop};
-  for (const key of ['rerolls','stars','imperial']) {
+  for (const key of ['rerolls','imperial']) {
     if (!r[key]) continue;
     const total = (shop[key] ?? 0) + Number(r[key]);
     if (!Number.isSafeInteger(total) || total < 0) throw Error('Превышен лимит наград.');

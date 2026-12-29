@@ -69,6 +69,9 @@ function requireThat(ok, message) {
 }
 const valid = n => Number.isSafeInteger(n) && n >= 0;
 const number = n => valid(n) ? n : 0;
+// Прежнее поле stars содержало игровые бонусы. Его нельзя конвертировать
+// в оплату. Положительные изменения paidStars делает только обработчик XTR.
+export const paidBalance = shop => (shop?.debt ?? 0) === 0 ? number(shop?.paidStars) : 0;
 function sum(a,b) {
   requireThat(valid(a) && valid(b) && valid(a+b), 'Превышен лимит.');
   return a+b;
@@ -114,7 +117,7 @@ export function shopView(p,now,counts=[]) {
   const starter = !!s.starter;
   const extra = number(s.bonusSlots) + boughtStorage*5 + (starter?2:0) + slots[vip];
   return {
-    stars:number(s.stars),...(s.debt>0?{debt:number(s.debt)}:{}),
+    stars:paidBalance(s),...(s.debt>0?{debt:number(s.debt)}:{}),
     rerolls:number(s.rerolls),freeSpins:[...(s.freeSpins ?? [])],
     frames:unlocked,frame:unlocked.includes(s.frame)?s.frame:'', counts:totals,contribution,
     vip,vipUntil,plusUntil,pausedPlus,boughtStorage,starter,
@@ -183,14 +186,14 @@ export function shopAct(p,action,now,counts) {
   const {offer,cost,reason,until} = quote(view,p.capacity+view.extraSlots,action.sku);
   requireThat(!reason,reason);
   const {sku,kind,multi,frame,currency} = offer;
-  const funds = currency==='rub' ? balance(p) : p.shop?.stars;
+  const funds = currency==='rub' ? balance(p) : view.stars;
   requireThat(valid(funds) && funds>=cost,currency==='rub'?'Недостаточно игровых ₽.':'Недостаточно звёзд.');
   // Stage all modified fields so a failed grant cannot leave a partial purchase.
   const s = {...p.shop,frames:archive,frame:view.frame};
   const draft = {...p,shop:s};
   if (p.energy) draft.energy = {...p.energy};
   if (currency==='rub') credit(draft,-cost);
-  else s.stars = funds-cost;
+  else s.paidStars = funds-cost;
   if (frame) {
     s.frames.push(frame);
     s.frame = frame;

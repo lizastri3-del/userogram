@@ -4,7 +4,7 @@ import { listPage, listItems, visibleItems, bulkEligible, ordinary, multiFooter,
 import { PAGE_SIZE, filtered, query, quickSale, valuable } from './catalog.js';
 import { treePage } from './tree-ui.js';
 import { wordLookup } from './journal-ui.js';
-import { connect, commit, refresh, pendingPrize, seenPrize, memoryOnly, storageWarning, subscribe, prefs, update, switchProfile, needsDatabaseSync, sync, gameNow, loadCatalog, markNewsRead, newContest, seenContest, invoice, reducedMotion, systemMotion } from './local.js';
+import { connect, commit, refresh, pendingPrize, seenPrize, memoryOnly, storageWarning, subscribe, prefs, update, needsDatabaseSync, sync, gameNow, loadCatalog, markNewsRead, newContest, seenContest, invoice, reducedMotion, systemMotion } from './local.js';
 import { sheetContent, proceeds, examples, themes, wheelPrizes } from './sheets.js';
 import { setupTelegram, backButton, haptic, fullscreen, share, showInvoice, canPay } from './telegram.js';
 import { createWheel } from './wheel.js';
@@ -45,9 +45,8 @@ const liveSheet=()=>['rankings','trades','feed','weekly','contest','events','net
 const refreshableSheet=()=>liveSheet()||['daily-bonus','odds','luck','pass','mode'].includes(current()?.key);
 const newDay=()=>view.orders.day!==Math.floor(gameNow()/86400000);
 const expiredOrders=()=>current()?.key==='orders' && newDay();
-const expiredBonus=()=>current()?.key==='stars' && view?.deviceBonus && view.deviceBonus.day!==Math.floor(gameNow()/86400000);
 const busy=()=>writing||!!controller||connecting;
-const deferSync=()=>busy()||(sheet.open&&!expiredOrders()&&!expiredBonus()&&!refreshableSheet());
+const deferSync=()=>busy()||(sheet.open&&!expiredOrders()&&!refreshableSheet());
 const match=(i,r)=>i.name===r.name && i.edition===Number(r.edition);
 const findItem=r=>{
   const found=[...(catalog?.items||[]),...view.owned,...view.market,...view.last,...view.history].find(i=>match(i,r));
@@ -338,7 +337,6 @@ async function syncView() {
     if(refreshableSheet() && target!==current()){syncAgain=true;return;}
     if(latest.revision<view.revision)return;
     const orders=expiredOrders()?current().data:null;
-    const stars=expiredBonus();
     if(selection){
       const available=new Map(latest.owned.filter(bulkEligible).map(i=>[i.name,i.edition]));
       selection=new Set(view.owned.filter(i=>selection.has(i.name)&&available.get(i.name)===i.edition).map(i=>i.name));
@@ -351,7 +349,6 @@ async function syncView() {
       current().data.loading=false;
       redrawSheet();
     }
-    if(stars)redrawSheet();
     if(orders){
       // Подтверждение вчерашнего заказа и список ников уже устарели.
       modals=[];
@@ -709,10 +706,6 @@ async function handleClick(button) {
     case 'confirm-purchase':return mutate({type:'purchase',sku:d.sku},'','coin');
     case 'frame':return mutate({type:'frame',id:d.frame},'','equip');
     case 'stars':return openSheet('stars',{amount:Number(d.amount)||0});
-    case 'device-bonus':
-      if(!view.online&&view.deviceBonus?.ready&&current()?.key==='stars')
-        return mutate({type:a},'','reward',{stay:true});
-      return;
     case 'invoice':return openPayment();
     case 'check-wallet':closeSheet();await syncView();if(view?.online&&!sheet.open)openSheet('stars');return;
     case 'tasks-tab':taskTab=d.tab;render(true);return;
@@ -849,21 +842,6 @@ async function handleClick(button) {
     case 'style':update({[d.key]:d.value});applyPrefs();redrawSheet();tick('tap');return;
     case 'fullscreen':fullscreen();return;
     case 'sample':return spin(Number(d.variant));
-    case 'switch':{
-      if(view.online)return;
-      writing=true;
-      try{
-        const latest=await switchProfile();
-        sessionGeneration++;
-        fetching=syncAgain=false;
-        treeNode=null;filters={market:emptyFilter(),names:emptyFilter()};
-        applyView(latest);
-      }finally{writing=false;}
-      go('roll');
-      announceEntry();
-      if(!sheet.open)toast(`Игрок: ${view.label}`);
-      return;
-    }
     case 'tab':selection=null;f.tab=Number(d.index);f.limit=PAGE_SIZE;f.offset=0;render();return;
     case 'more':f.limit+=PAGE_SIZE;renderItems(true);return;
     case 'catalog-prev':case 'catalog-next':case 'catalog-retry':{
@@ -992,7 +970,7 @@ async function enter(device=false) {
   filters={market:emptyFilter(),names:emptyFilter()};
   backButton(false);
   hud.replaceChildren();navbar.replaceChildren();
-  main.innerHTML=`<section class="login-panel" role="status"><img src="assets/mark.webp?v=2.1.0" alt=""><h2>Юзерограм</h2><p>Загружаем твою коллекцию…</p></section>`;
+  main.innerHTML=`<section class="login-panel" role="status"><img src="assets/mark.webp?v=2.2.0" alt=""><h2>Юзерограм</h2><p>Загружаем твою коллекцию…</p></section>`;
   try {
     view=await connect(device);
     // У миров разные часы. Остаток ожидания LIVE прежней сессии не переносим.
@@ -1004,7 +982,7 @@ async function enter(device=false) {
     if(!view.online&&storageWarning())toast(storageWarning(),true);
   }catch(e){
     view=null;
-    main.innerHTML=`<section class="login-panel"><img src="assets/mark.webp?v=2.1.0" alt=""><h2>Не удалось открыть игру</h2><p>${esc(e.message)}</p>
+    main.innerHTML=`<section class="login-panel"><img src="assets/mark.webp?v=2.2.0" alt=""><h2>Не удалось открыть игру</h2><p>${esc(e.message)}</p>
       <button class="primary" data-action="${device?'play-offline':'play-online'}">Повторить</button>
       ${!device&&e.reconnect?'<button class="secondary" data-action="play-offline">Играть на устройстве</button><small>У местной игры отдельное сохранение.</small>':''}</section>`;
   }finally{connecting=false;}

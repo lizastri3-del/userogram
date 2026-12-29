@@ -1,10 +1,10 @@
-import { act, createGame, ensurePlayer, getView, getCatalog } from './engine.js';
+import { act, createGame, ensurePlayer, getView, getCatalog, rank, telegramLabel } from './engine.js';
 import { PAGE_SIZE } from './catalog.js';
 import { launchData, apiAddress, onlineSession } from './network.js';
 import { releases } from './releases.js';
-import { spinTotal } from './extras.js';
+import { offers } from './shop.js';
 
-// Two intentionally local profiles can trade in a single test world. Never trust a browser save on a server.
+// Коллекция устройства не передаётся на сервер и не участвует в оплате.
 const ROOT = 'userogram:playtest:1:';
 const KEY = ROOT + 'world';
 // До первой большой записи формат остаётся совместимым с 1.x. Затем
@@ -15,8 +15,10 @@ let databaseRaw = null;
 let databaseSignal = null;
 let databaseDirty = false;
 const pointer = mark => POINTER+mark.revision+':'+mark.prizes;
-export const profiles = { me: 'Космонавт', friend: 'Спутник' };
+const player = 'me';
 const fallback = new Map();
+const temporary = new Map();
+const TEMP = 'temporary:';
 const FULL = 'Нет места для сохранения. Освободи память устройства и повтори действие.';
 const LOCK_ERROR = 'Не удалось сохранить действие. Закрой другие вкладки игры и повтори.';
 const DATABASE_ERROR = 'Не удалось открыть сохранённую коллекцию. Разреши хранение данных сайта и повтори вход.';
@@ -32,12 +34,14 @@ try {
   if (!volatile) worldWriteFailed = true;
 }
 function load(k) {
+  if (k.startsWith(TEMP)) return temporary.get(k);
   if (!volatile) return localStorage.getItem(k);
   if (k===KEY || fallback.has(k)) return fallback.get(k);
   // Временный мир может использовать ранее сохранённые настройки.
   try { return localStorage.getItem(k); } catch { return undefined; }
 }
 function save(k, value) {
+  if (k.startsWith(TEMP)) { temporary.set(k,value); return; }
   if (volatile) { fallback.set(k,value); return; }
   try {
     localStorage.setItem(k,value);
@@ -59,17 +63,13 @@ const incomeKey=(id,p)=>ROOT+'income-start:'+id+':'+p.createdAt;
 // Для коллекций 1.x дата начала дохода подтверждается той же транзакцией,
 // что и первая загрузка. Даже при полной квоте localStorage дата не теряется.
 function migrateIncome(state,previous) {
-  const starts={};
-  for(const id of Object.keys(profiles)){
-    const p=state?.players[id];
-    if(!p?.owned?.length||p.income)continue;
-    const key=incomeKey(id,p),now=Date.now();
-    const at=[previous?.[key],incomeStarts.get(key),Number(load(key))]
-      .find(t=>Number.isSafeInteger(t)&&t>0&&t<=now)??now;
-    incomeStarts.set(key,at);
-    starts[key]=at;
-  }
-  return Object.keys(starts).length ? starts : undefined;
+  const p=state?.players[player];
+  if(!p?.owned?.length||p.income)return;
+  const key=incomeKey(player,p),now=Date.now();
+  const at=[previous?.[key],incomeStarts.get(key),Number(load(key))]
+    .find(t=>Number.isSafeInteger(t)&&t>0&&t<=now)??now;
+  incomeStarts.set(key,at);
+  return {[key]:at};
 }
 // Если вкладку закрыли до oncomplete/onabort, полная запись иногда на шаг
 // впереди отметки. При новом входе допускаем только движение вперёд:
@@ -228,32 +228,15 @@ async function exclusive(fn,initial=false) {
     catch(failure){volatile=false;fallback.delete(KEY);throw failure;}
   }
 }
-let player = 'me';
 let revision;
 let session=null;
 let deviceMode=false;
 export const gameNow=()=>session?.now()??Date.now();
 export const onlineAvailable=()=>Boolean(apiAddress()&&launchData());
 export const serverConfigured=()=>Boolean(apiAddress());
-try { if (sessionStorage.getItem(ROOT+'player')==='friend') player='friend'; } catch {}
 export const currentPlayer = () => player;
 export const memoryOnly = () => volatile;
 export const storageWarning = () => worldWriteFailed ? FULL : '';
-export const switchPlayer = () => {
-  if (session) return;
-  player=player==='me'?'friend':'me';
-  try { sessionStorage.setItem(ROOT+'player',player); } catch {}
-  loadPrefs();
-};
-export async function switchProfile() {
-  if(session)throw new Error('Смена профиля доступна только на устройстве.');
-  const before=player, target=before==='me'?'friend':'me';
-  const view=await readProfile(target);
-  if(session || player!==before)throw stale();
-  switchPlayer();
-  revision=view.revision;
-  return view;
-}
 export const systemMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const defaults = {
   sound:true, haptic:true, fast:false, reduced:false,
@@ -263,7 +246,10 @@ const defaults = {
 export const prefs = {};
 // Не записывать временное системное ограничение в настройки профиля.
 export const reducedMotion = () => systemMotion.matches || prefs.reduced;
-const prefsKey = () => ROOT+'prefs:'+(session?'online:'+session.current().label:player);
+// Смена имени и однофамильцы не влияют на настройки, новости и призы.
+let onlineCode='';
+const accountKey = prefix => onlineCode ? ROOT+prefix+onlineCode : TEMP+prefix;
+const prefsKey = () => session ? accountKey('prefs:online:') : ROOT+'prefs:'+player;
 const newsKey = () => prefsKey()+':news';
 const readNews = new Set();
 const contestsSeen = new Map();
@@ -311,50 +297,65 @@ function read(raw=cachedWorld()) {
   if(raw.startsWith(POINTER))throw new Error(DATABASE_ERROR);
   try {
     const data=JSON.parse(raw);
-    if(data?.state) return data;
+    if(data?.state?.players?.me) {
+      retireSellers(data.state);
+      return data;
+    }
   } catch {}
   throw new Error('Сохранение повреждено. Оно осталось на устройстве.');
 }
 function startIncome(state) {
-  for (const id of Object.keys(profiles)) {
-    const p=state.players[id];
-    if (!p?.owned?.length || p.income) continue;
-    const key=incomeKey(id,p);
-    const at=incomeStarts.get(key)??Date.now();
-    incomeStarts.set(key,at);
-    p.income={at,ticks:0};
+  const p=state.players[player];
+  if (!p?.owned?.length || p.income) return;
+  const key=incomeKey(player,p);
+  const at=incomeStarts.get(key)??Date.now();
+  incomeStarts.set(key,at);
+  p.income={at,ticks:0};
+}
+
+// Снимаем только непроданные стартовые лоты старых версий. Купленный
+// выпуск, его первооткрыватель и история сделок сохраняются. Как и для
+// других миграций, диск меняется только при успешной записи мира.
+function retireSellers(state) {
+  const seller=id=>/^demo:[0-2]$/.test(id);
+  for(const id of Object.keys(state.players).filter(seller)) {
+    for(const name of state.players[id].owned) {
+      const record=state.names[name],item=record?.issues.at(-1);
+      if(item?.owner!==id || !seller(record.finder) || !item.listingId ||
+         state.listings[item.listingId]?.name!==name)continue;
+      const pool=state.pools[name.length-1],value=rank(name);
+      pool.used=pool.used.filter(n=>n!==value);
+      pool.returned=pool.returned.filter(n=>n!==value);
+      delete state.listings[item.listingId];
+      delete state.names[name];
+    }
+    delete state.players[id];
   }
 }
-// Бонус существует только в автономном мире. В профиль Telegram и в
-// платёжный API не отправляются ни эта команда, ни сохранение устройства.
-function deviceBonus(state,id,count=spinTotal(state,state.players[id])) {
-  const p=state.players[id], step=25, starter=4*step;
-  const day=Math.floor(Date.now()/86_400_000);
-  const claimed=p.deviceStarsClaimed??0;
-  const earned=count-count%step;
-  const available=Number.isSafeInteger(claimed)&&claimed>=0&&claimed<=earned&&claimed%step===0 ? earned-claimed : 0;
-  // Сохраняем весь заработанный запас. После стартовых четырёх наград
-  // заряды из магазина не могут тут же оплатить следующую пачку зарядов.
-  const limited=claimed>=starter && p.deviceBonusDay>=day;
-  const limit=claimed<starter?starter-claimed:limited?0:step;
-  const ready=Math.min(available,limit);
-  return {step,starter,day,progress:count%step,ready,reserve:available-ready,limited};
+function deviceLabel() {
+  const user=window.Telegram?.WebApp?.initDataUnsafe?.user;
+  if(user)return telegramLabel(user) || 'Игрок';
+  try {
+    return telegramLabel(JSON.parse(new URLSearchParams(launchData()).get('user'))) || 'Игрок';
+  } catch {return 'Игрок';}
 }
-function claimDeviceBonus(state,id) {
-  const p=state.players[id];
-  const {ready,starter,day}=deviceBonus(state,id);
-  if(!ready)throw Error('Бонус пока недоступен.');
-  const stars=(p.shop?.stars??0)+ready;
-  if(!Number.isSafeInteger(stars))throw Error('Достигнут лимит игровых звёзд.');
-  p.deviceStarsClaimed=(p.deviceStarsClaimed??0)+ready;
-  if(p.deviceStarsClaimed>=starter)p.deviceBonusDay=day;
-  (p.shop??={}).stars=stars;
-  return {message:`На устройстве · +${ready} ★`};
+function deviceWorld(state,writing=false) {
+  const me={...state.players.me,label:deviceLabel()};
+  if (me.shop) {
+    me.shop={...me.shop};
+    delete me.shop.paidStars;
+    delete me.shop.debt;
+  }
+  const world={...state,players:{me}};
+  // Сохраняем прежний второй профиль в файле, включая его коллекцию
+  // и лоты. На экранах местной игры видны только собственные данные.
+  if(!writing)world.listings=Object.fromEntries(Object.entries(state.listings)
+    .filter(([,lot])=>state.names[lot.name].issues.at(-1).owner===player));
+  return world;
 }
-function localView(data,id) {
-  const view=getView(data.state,id,Date.now(),{historyLimit:PAGE_SIZE,marketLimit:PAGE_SIZE});
+function localView(data) {
+  const view=getView(deviceWorld(data.state),player,Date.now(),{historyLimit:PAGE_SIZE,marketLimit:PAGE_SIZE});
   view.revision=data.revision;
-  view.deviceBonus=deviceBonus(data.state,id,view.rolls);
   return view;
 }
 export async function connect(device=deviceMode) {
@@ -363,6 +364,14 @@ export async function connect(device=deviceMode) {
     const next=onlineSession(apiAddress(),launchData());
     const answer=await next.request();
     session=next;
+    // Старый сервер без кода не должен смешивать настройки разных людей.
+    const code=answer.view.network?.code;
+    onlineCode=typeof code==='string' && /^[a-f0-9]{20}$/.test(code) ? code : '';
+    if(!onlineCode) {
+      temporary.clear();
+      readNews.delete(newsKey());
+      contestsSeen.delete(prefsKey()+':contest');
+    }
     loadPrefs();
     return answer.view;
   }
@@ -370,13 +379,13 @@ export async function connect(device=deviceMode) {
   loadPrefs();
   const view=await exclusive((data,write)=>{
     if(!data) {
-      const state=createGame({demo:true});
-      for (const [id,label] of Object.entries(profiles)) ensurePlayer(state,id,label);
+      const state=createGame();
+      ensurePlayer(state,player,'Игрок');
       data={state,revision:0,prizes:{}};
       write(data);
     }
     startIncome(data.state);
-    return localView(data,player);
+    return localView(data);
   },true);
   revision=view.revision;
   return view;
@@ -387,7 +396,7 @@ export function refresh() {
   if(!data) throw new Error('Данные изменились. Обнови страницу.');
   startIncome(data.state);
   revision=data.revision;
-  return localView(data,player);
+  return localView(data);
 }
 export function needsDatabaseSync() {
   if(session || volatile)return false;
@@ -396,18 +405,15 @@ export function needsDatabaseSync() {
   return !!saved?.startsWith(POINTER) && saved!==databaseSignal;
 }
 const inDatabase=()=>!!databaseRaw || needsDatabaseSync();
-function readProfile(id) {
-  return exclusive(data=>{
-    if(!data)throw stale();
-    startIncome(data.state);
-    return localView(data,id);
-  });
-}
 export async function sync() {
   if(session)return (await session.request()).view;
   if(!inDatabase())return refresh();
-  const id=player, view=await readProfile(id);
-  if(session || player!==id)throw stale();
+  const view=await exclusive(data=>{
+    if(!data)throw stale();
+    startIncome(data.state);
+    return localView(data);
+  });
+  if(session)throw stale();
   revision=view.revision;
   return view;
 }
@@ -415,7 +421,7 @@ export async function loadCatalog(filter,expectedRevision=revision) {
   if(session)return session.catalog(filter,expectedRevision);
   const project=data=>{
     if(!data || data.revision!==expectedRevision || revision!==expectedRevision)throw stale();
-    return getCatalog(data.state,player,filter);
+    return getCatalog(deviceWorld(data.state),player,filter);
   };
   return inDatabase()?exclusive(project):project(read());
 }
@@ -424,19 +430,26 @@ export function invoice(amount) {
   return session.invoice(amount);
 }
 export function commit(action, expectedRevision) {
-  if(session && action.type==='device-bonus')throw Error('Этот бонус доступен только на устройстве.');
+  if(action.type==='device-bonus')throw Error('Эта награда больше недоступна.');
   if(session)return session.request(action,expectedRevision);
-  const id=player;
+  if(action.type==='build' || (action.type==='purchase' && offers[action.sku]?.currency==='stars'))
+    throw Error('Покупки за Telegram Stars доступны только в общем мире.');
+  if(action.type==='list' || action.type==='buy')
+    throw Error('Торговля с игроками доступна в общем мире.');
   const expected=expectedRevision??revision;
   return exclusive((data,write)=>{
-    if (player!==id) throw new Error('Профиль изменился');
+    if(session)throw stale();
     if(!data) throw new Error('Обнови страницу, чтобы продолжить');
     if(data.revision!==expected)throw stale();
     startIncome(data.state);
-    const result=action.type==='device-bonus'?claimDeviceBonus(data.state,id):act(data.state,id,action);
-    if(action.type==='wheel') data.prizes[id]=result;
+    const world=deviceWorld(data.state,true);
+    const result=act(world,player,action);
+    // Имя Telegram и данные запуска не записываем в местную коллекцию.
+    world.players.me.label=data.state.players.me.label;
+    data.state={...world,players:{...data.state.players,me:world.players.me}};
+    if(action.type==='wheel') data.prizes[player]=result;
     data.revision++;
-    const view=localView(data,id);
+    const view=localView(data);
     write(data);
     return {view,result};
   }).then(answer=>{
@@ -444,7 +457,7 @@ export function commit(action, expectedRevision) {
     return answer;
   });
 }
-const lastSeenKey=()=>ROOT+'seen:'+session.current().label;
+const lastSeenKey=()=>accountKey('seen:');
 export function pendingPrize() {
   if(!session){
     const data=read();

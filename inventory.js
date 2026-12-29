@@ -41,6 +41,7 @@ export function listItems(v,market,f,selected,remote) {
   const visible=remote?.items ?? visibleItems(v,market,f);
   if(!visible.length) {
     if(query(f)||filtered(f))return empty('case','Ничего не найдено','Попробуй изменить фильтры или запрос.','clear-filters','Сбросить фильтры');
+    if(market && !v.online)return empty('case','Рынок игроков','Торговать с другими игроками можно в общем мире Telegram. Сейчас ники можно сдавать игре и выполнять заказы.','orders','Заказы коллекционеров');
     if(market)return empty('case',f.tab?'Пока нет твоих лотов':'Лотов пока нет','Выставить ник можно из коллекции.','storage','В коллекцию');
     if(f.tab===2)return empty('case','Нет избранных ников','Открой ник и выбери «Ещё» → «В избранное».');
     return empty('case','Здесь будут твои ники','Первая находка сохранится автоматически.','home','К первой крутке');
@@ -78,11 +79,11 @@ export function multiFooter(v,f,selected) {
 export function listPage(v,market,f,selected) {
   return `<section class="subpage inventory">
     <div class="page-top"><h1>${market?'Рынок':'Мои ники'}</h1>
-      ${market?`<button class="quiet" data-action="orders">${icon('target',16)} Заказы${v.orders.ready?`<i class="dot"></i>`:''}</button><button class="quiet" data-action="sell-start">+ Мой лот</button>`:`
+      ${market?`<button class="quiet" data-action="orders">${icon('target',16)} Заказы${v.orders.ready?`<i class="dot"></i>`:''}</button>${v.online?'<button class="quiet" data-action="sell-start">+ Мой лот</button>':''}`:`
         ${f.tab===0&&!selected?`<button class="quiet" data-action="sell-all" aria-haspopup="dialog" title="Все доступные ники по текущим фильтрам" ${v.owned.some(bulkEligible)?'':'disabled'}>Продать все</button>`:''}
         <button class="quiet" data-action="select" aria-pressed="${!!selected}" ${!v.owned.length?'disabled':''}>${selected?'Отмена':'Выбрать'}</button>`}
     </div>
-    ${market?`<button data-action="market-help" class="annotation">${icon('info',15)} ${v.online?'Общий рынок · Telegram':'Рынок на этом устройстве'}</button>`:
+    ${market?`<button data-action="market-help" class="annotation">${icon('info',15)} ${v.online?'Общий рынок · Telegram':v.marketTotal?'Можно снять свои старые лоты':'Торговля доступна в общем мире'}</button>`:
       `<button data-action="luck" class="annotation">${art('clover',18)}Слоты ${v.owned.filter(i=>i.equipped).length}/${v.slots} <em>·</em> Удача ×${luck(v.luck)} ${icon('right',15)}</button>`}
     ${filters(f,market)}
     <div class="list scroll-box" id="items">${listItems(v,market,f,selected)}</div>
