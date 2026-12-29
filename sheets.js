@@ -24,6 +24,7 @@ import { mutations, mutationChance, mutationOf } from './mutations.js';
 import { mutationSheet } from './mutation-ui.js';
 import { ownerPanel, ownerAvailable } from './owner-ui.js';
 import { wordInfo, wordBonuses } from './words.js';
+import { lightOf, sampleSeal } from './spectacle.js';
 import { ordinary, valuable, bulkEligible } from './inventory.js';
 
 export const examples = [
@@ -35,8 +36,32 @@ export const examples = [
   {name:'5oc5wbvs', traits:[], probability:1/3},
   {name:'7', traits:[], probability:1e-6},
   {name:'xo', traits:[], probability:2e-5},
-  ...['noon','pixel','crypto','pizza','interstellar'].map(name=>({name,traits:['Слово'],word:wordInfo(name),probability:0}))
+  ...['noon','pixel','crypto','pizza','interstellar'].map(name=>({name,traits:['Слово'],word:wordInfo(name),probability:0})),
+  ...mutations.map(({id},i)=>sampleItem(['sonar7','orion','volt','level','byte01','prism','a7'][i],{mutation:id})),
+  ...['Aurora','Black','Kintsugi','Imperial'].map((design,i)=>
+    sampleItem(['polaris','eclipse','kintsugi','crown'][i],{design:`${design} Edition`})),
+  {name:'pizza',word:wordInfo('pizza'),design:'Aurora Edition',mutation:'constellation',traits:['Слово'],probability:0},
+  {name:'zzz8',traits:['Повтор zzz'],probability:0},
 ];
+
+function sampleItem(name,attributes) {
+  const word=wordInfo(name);
+  return {name,...attributes,word,traits:word?['Слово']:[],probability:0};
+}
+
+function gallery(title,indices) {
+  const tile=n=>{
+    const item=examples[n],light=lightOf(item),mutation=mutationOf(item);
+    const label=mutation&&item.design ? `${mutation.label} · ${item.design}` :
+      mutation?.label || item.design || (item.word ? `${item.word.label} слово` :
+      n<6 ? `Пример ${n+1}` : grades[gradeOf(item)].label);
+    return `<button type="button" class="uf-tile" data-action="sample" data-variant="${n}"
+      style="--fx-main:${light?.main||'#a7bedb'};--fx-second:${light?.second||'#6b8ebd'}">
+      ${light?sampleSeal(item):icon('dice',24)}
+      <span><b>${esc(label)}</b><small>@${esc(item.name)}</small></span></button>`;
+  };
+  return `<section class="uf-list"><h3>${title}</h3><div>${indices.map(tile).join('')}</div></section>`;
+}
 export const themes=[
   {id:'ocean',label:'Полярное сияние',color:'#65f0cf'},
   {id:'rose',label:'Закат',color:'#ffa9cd'},
@@ -406,8 +431,13 @@ export function sheetContent(key,data,v,filter) {
       ${toggle('hints','Подсказки')}${toggle('privacy','Скрыть имя','Скрывает имя из Telegram в рейтинге, ленте, истории и на рынке',v.hidden)}
       ${canExpand()?link('fullscreen','expand','Полноэкранный режим'):''}
       ${btn('close','Готово','primary')}`];
-    case 'examples':return ['Анимации круток',`${note('Энергия и игровые ₽ не тратятся, примеры не попадают в коллекцию. Шансы в примерах условные.')}
-      ${examples.map((item,n)=>`<button class="sheet-link" data-action="sample" data-variant="${n}">${icon(item.word?'sparkle':'dice')}<span>${handle(item)}</span><small>${item.word?esc(item.word.label)+' слово':n<6?'Пример '+(n+1):lengthText(item.name.length)}</small>${icon('right',16)}</button>`).join('')}`];
+    case 'examples':return ['Анимации круток',`${note('Энергия и игровые ₽ не тратятся. Примеры не попадают в коллекцию. Шансы в примерах условные.')}
+      ${reducedMotion()?note('Сейчас включено «Меньше движения». Примеры откроются без прокрутки.'):''}
+      ${gallery('Семь мутаций',[13,14,15,16,17,18,19])}
+      ${gallery('Особые издания',[20,21,22,23])}
+      ${gallery('Издание со словом и мутацией',[24])}
+      ${gallery('Слова и редкие сочетания',[6,7,8,9,10,11,12,25])}
+      ${gallery('Обычная прокрутка',[0,1,2,3,4,5])}`];
     default:return extraSheet(key,v,data);
   }
 }

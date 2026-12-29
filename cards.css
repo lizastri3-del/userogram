@@ -69,7 +69,7 @@
 .ug-roll-plate[data-design],
 .result .name-focus:is([data-design="Aurora Edition"],[data-design="Black Edition"],[data-design="Kintsugi Edition"],[data-design="Imperial Edition"]) {
   background:var(--uc-shade,radial-gradient(ellipse,#06102d36 25%,transparent 73%)),
-    url('assets/finishes.webp?v=2.3.1') var(--ug-finish) / 200% 200% no-repeat,#101529;
+    url('assets/finishes.webp?v=2.4.0') var(--ug-finish) / 200% 200% no-repeat,#101529;
 }
 .uc-card:is(.uc-aurora,.uc-black,.uc-kintsugi,.uc-imperial) {
   --beam:var(--ug-metal);
@@ -139,25 +139,50 @@
   .uc-spinning .uc-strip {
     animation:uc-drum clamp(230ms,calc(var(--uc-spin)*.23),420ms) linear var(--uc-offset) infinite;
   }
-  .uc-reveal .uc-lit .uc-card::before {
-    z-index:1;mask-image:none;
-    background:linear-gradient(112deg,transparent 34%,#ffffff12 45%,#fff5 49%,transparent 57%) 0 0/250% 100%;
-    animation:uc-polish var(--uc-hold) ease-out both;
+  body:not(.reduced) #stage.ug-celebrate .ug-result.ug-find .name-focus .uc-full {
+    --uc-pass:1080ms;
   }
-  .uc-reveal .uc-lit .uc-name {animation:uc-unveil var(--uc-hold) cubic-bezier(.15,.65,.3,1) both}
-  .uc-reveal .uc-lit .uc-foot {animation:uc-amount var(--uc-hold) ease-out both}
+  body:not(.reduced) .uc-reveal .uc-lit .uc-full {--uc-pass:var(--uc-hold)}
+
+  /* Одна плёнка под надписями. Две узкие засветки идут по кромкам
+     вместе с полосой; все градиенты остаются неподвижны внутри слоя. */
+  body:not(.reduced) :is(#stage.ug-celebrate .ug-result.ug-find .name-focus,.uc-reveal .uc-lit) .uc-full::before {
+    --foil:var(--fx-main,var(--beam,#9cecff));
+    --facet:var(--fx-second,#a99aff);
+    --glint:color-mix(in srgb,var(--foil) 25%,white);
+    z-index:1;border-radius:0;opacity:0;
+    background:
+      radial-gradient(ellipse 17% 1.6% at 52% 0%,white 3%,var(--glint) 21%,transparent 95%),
+      radial-gradient(ellipse 3% 12% at 52% 0%,var(--glint),transparent 90%),
+      radial-gradient(ellipse 24% 21% at 52% -3%,color-mix(in srgb,var(--foil) 72%,transparent),transparent),
+      radial-gradient(ellipse 15% 1.8% at 52% 100%,var(--glint) 12%,transparent),
+      radial-gradient(ellipse 12% 16% at 52% 104%,var(--facet),transparent),
+      linear-gradient(90deg,transparent 16%,
+        color-mix(in srgb,var(--facet) 26%,transparent) 30%,
+        #d291ff49 33%,#ff91cd59 36%,#ffd4874d 39%,#98ffd95c 42%,#67eaff70 45%,
+        color-mix(in srgb,var(--foil) 46%,transparent) 50%,
+        var(--glint) 52%,#efffff40 52.4%,transparent 53%,transparent 54%,
+        color-mix(in srgb,var(--facet) 44%,transparent) 55%,transparent 61%,
+        color-mix(in srgb,var(--foil) 19%,transparent) 65%,transparent 73%);
+    mask-image:linear-gradient(#000,#000b 19%,#0005 40% 60%,#000b 73%,#0005 85%,#000 98%);
+    animation:uc-polish var(--uc-pass) cubic-bezier(.27,.08,.28,.96);
+  }
+  body:not(.reduced) :is(#stage.ug-celebrate .ug-result.ug-find .name-focus,.uc-reveal .uc-lit) .uc-full .uc-name {
+    animation:uc-unveil var(--uc-pass) ease-out;
+  }
 }
 @keyframes uc-drum {from{transform:translateY(calc(-100% + 1.22em))}to{transform:none}}
 @keyframes uc-unveil {
-  from {opacity:0;transform:translateY(-35%);clip-path:inset(-20% 100% -20% -5%)}
-  50%,to {opacity:1;transform:translateY(-50%);clip-path:inset(-20% -5%)}
+  from {opacity:.82;color:color-mix(in srgb,var(--fx-second,var(--beam)) 36%,white)}
+  22% {opacity:1;color:white}
+  47% {color:color-mix(in srgb,var(--fx-main,var(--beam)) 24%,white)}
+  82%,to {opacity:1;color:#fcfdff}
 }
 @keyframes uc-polish {
-  from {background-position:120% 0;opacity:0}
-  30% {opacity:1}
-  to {background-position:-25% 0;opacity:0}
+  from {transform:translateX(-82%) skewX(-22deg);opacity:0}
+  14%,76% {opacity:1}
+  to {transform:translateX(89%) skewX(-22deg);opacity:0}
 }
-@keyframes uc-amount {0%,30%{opacity:0}70%,100%{opacity:1}}
 
 /* Используется коллекцией и game-art.css отдельно от выдачи. */
 @keyframes ug-nova {

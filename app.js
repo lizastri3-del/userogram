@@ -12,6 +12,7 @@ import { createSound } from './sound.js';
 import { playRoll } from './motion.js';
 import { playCardRoll } from './cards.js';
 import { highlights, isDiscovery } from './discovery.js';
+import { playSky } from './spectacle.js';
 import { mutationOf, mutations } from './mutations.js';
 import { collectionPage, collectionItems } from './collection.js';
 import { tasksPage, dayCountdown } from './season-ui.js';
@@ -101,6 +102,7 @@ function drawHud() {
   backButton(sheet.open || page!=='roll' || demoIndex>=0);
 }
 function render(keepScroll=false) {
+  clearGlow();
   const scroll=keepScroll?$('.scroll-box',main)?.scrollTop||0:0;
   const expanded=keepScroll?[...main.querySelectorAll('details')].map(e=>e.open):[];
   resetCatalog();
@@ -477,7 +479,29 @@ function lockUi(enabled) {
   navbar.inert=enabled;
   for(const node of main.querySelectorAll('.top-tools,.roll-footer,.guarantee,#stage,.daily,.quest,.page-top'))node.inert=enabled;
 }
+let stopGlow;
+function clearGlow(){
+  stopGlow?.();
+}
+function celebrateResult(items) {
+  const stage=$('#stage');
+  if(!stage)return;
+  const hosts=stage.querySelectorAll('.ug-result.ug-find,.ug-series-row');
+  const group=[];
+  hosts.forEach((host,i)=>{
+    const item=items[i];
+    if(isDiscovery(item))group.push({host,item,compact:hosts.length>1});
+  });
+  if(!group.length)return;
+  stage.classList.add('ug-celebrate');
+  stopGlow=playSky(group,0,1120,()=>{
+    stage.classList.remove('ug-celebrate');
+    stage.querySelector('.arrived')?.classList.remove('arrived');
+    stopGlow=null;
+  });
+}
 function hide() {
+  clearGlow();
   forgetPanel();
   stopAuto();
   controller?.abort();
@@ -600,6 +624,7 @@ async function spin(sample=-1,imperial=null) {
   // Пока сервер принимает ход оставляем прежнюю карточку на месте. Не
   // запускать барабан, вспышки или звук, пока неизвестен итоговый выпуск.
   stage.setAttribute('aria-busy','true');
+  clearGlow();
   stage.classList.remove('ug-celebrate');
   const pending = setTimeout(()=>{
     if (!signal.aborted && stage.isConnected && stage.hasAttribute('aria-busy')) {
@@ -630,7 +655,10 @@ async function spin(sample=-1,imperial=null) {
       $('.play-controls').innerHTML=rollControls(view,autoLeft,true);
       tick('start');
       const animate=demo||prefs.classicRoll?playRoll:playCardRoll;
-      await animate(stage,items,{variant:demo?sample:undefined,fast,reduced:false,signal,tick});
+      // В галерее «Повторить» воспроизводит ту же сцену. Для одного и двух
+      // знаков сохраняются их собственные паузы из playRoll.
+      const variant=demo && items[0].name.length>2 ? (sample<6 ? sample : 0) : undefined;
+      await animate(stage,items,{variant,fast,reduced:false,signal,tick});
     }
     if(!signal.aborted){
       if(featured.length){
@@ -649,12 +677,11 @@ async function spin(sample=-1,imperial=null) {
     const rare=items.some(i=>isDiscovery(i)||i.name.length<=5||i.traits?.length||gradeOf(i)>=1);
     if(rare || view.owned.length+count>view.capacity || view.coins<spinCost(view,count,gameNow()).units ||
       document.hidden||inactive||signal.aborted||count!==spinCount(view)||!items.length)autoLeft=0;
-    const celebrate=featured.length>0&&!signal.aborted&&!reducedMotion()&&
-      (demo||featured.some(item=>view.last.some(last=>match(last,item))));
+    const celebrate=featured.length>0&&!signal.aborted&&!reducedMotion()&&!document.hidden&&!inactive&&
+      (demo||(items.length===view.last.length&&items.every((item,i)=>match(view.last[i],item))));
     const origin=celebrate&&items.length===1
       ?$('.ug-roll-plate',stage)?.getBoundingClientRect():null;
     render();
-    if(celebrate&&!demo)$('#stage')?.classList.add('ug-celebrate');
     if(celebrate&&!demo && view.tree.dust>dustBefore){
       const dust=$('.dust-quick');
       dust.dataset.gained='+'+(view.tree.dust-dustBefore);
@@ -662,6 +689,7 @@ async function spin(sample=-1,imperial=null) {
     }
     if(demo&&!signal.aborted){demoIndex=sample;showDemo();}
     else if(autoLeft) autoTimer=setTimeout(()=>spin().catch(report),fast?520:1100);
+    if(celebrate)celebrateResult(items);
     finishReveal(origin);
     if(sold) toast(`Автопродажа · +${money(sold)}`);
     if(needsRefresh&&!sheet.open)syncView();
@@ -1058,9 +1086,10 @@ document.addEventListener('input',e=>{
   }
 });
 sheet.addEventListener('cancel',e=>{e.preventDefault();back();});
-window.addEventListener('pagehide',forgetPanel);
+window.addEventListener('pagehide',hide);
 systemMotion.addEventListener?.('change',()=>{
   document.body.classList.toggle('reduced',reducedMotion());
+  if(systemMotion.matches)clearGlow();
   if(!view)return;
   if(systemMotion.matches && controller && !prefs.reduced)hide();
   if(sheet.open && ['settings','mode'].includes(current()?.key))redrawSheet();
@@ -1081,7 +1110,7 @@ async function enter(device=false) {
   filters={market:emptyFilter(),names:emptyFilter()};
   backButton(false);
   hud.replaceChildren();navbar.replaceChildren();
-  main.innerHTML=`<section class="login-panel" role="status"><img src="assets/mark.webp?v=2.3.1" alt=""><h2>Юзерограм</h2><p>Загружаем твою коллекцию…</p></section>`;
+  main.innerHTML=`<section class="login-panel" role="status"><img src="assets/mark.webp?v=2.4.0" alt=""><h2>Юзерограм</h2><p>Загружаем твою коллекцию…</p></section>`;
   try {
     view=await connect(device);
     // У миров разные часы. Остаток ожидания LIVE прежней сессии не переносим.
@@ -1093,7 +1122,7 @@ async function enter(device=false) {
     if(!view.online&&storageWarning())toast(storageWarning(),true);
   }catch(e){
     view=null;
-    main.innerHTML=`<section class="login-panel"><img src="assets/mark.webp?v=2.3.1" alt=""><h2>Не удалось открыть игру</h2><p>${esc(e.message)}</p>
+    main.innerHTML=`<section class="login-panel"><img src="assets/mark.webp?v=2.4.0" alt=""><h2>Не удалось открыть игру</h2><p>${esc(e.message)}</p>
       <button class="primary" data-action="${device?'play-offline':'play-online'}">Повторить</button>
       ${!device&&e.reconnect?'<button class="secondary" data-action="play-offline">Играть на устройстве</button><small>У местной игры отдельное сохранение.</small>':''}</section>`;
   }finally{connecting=false;}

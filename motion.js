@@ -1,4 +1,5 @@
 import { isDiscovery } from './discovery.js';
+import { framePressure, mountSky } from './spectacle.js';
 
 // Время от начала набора, позиции с единицы. Вторая крутка: 12,1–19,2 в записи.
 const scenes = [
@@ -225,6 +226,7 @@ function makeRow(host, item, scene, count, reduced, featured) {
   const dust = effects ? particles(count === 1 ? 24 : count === 2 ? 15 : 10) : null;
   const ready = cells.at(-1).enter;
   const final = cells.find(c => c.final);
+  const sky = effects ? mountSky(row, item, count > 1) : null;
   let visible = 0;
   let tint;
   let traced = false;
@@ -333,6 +335,8 @@ function makeRow(host, item, scene, count, reduced, featured) {
         }
       }
     }
+    // У «Зазеркалья» в отражение должны попасть уже остановленные буквы.
+    sky?.draw(age/880,lowFPS);
     done = time >= scene.duration;
     return sound;
   };
@@ -358,8 +362,7 @@ export async function playRoll(stage, items, { variant, fast, reduced, tick, sig
   const until = scene.duration + delay * (rows.length - 1);
   const pace = fast ? 4 : 1;
   const start = win.performance.now();
-  let previous = start;
-  let slowFrames = 0;
+  const pressure = framePressure(start);
   let frame;
   return new Promise((resolve, reject) => {
     function finish() {
@@ -375,9 +378,8 @@ export async function playRoll(stage, items, { variant, fast, reduced, tick, sig
       if (host.parentNode !== stage || signal?.aborted) return abort();
       try {
         const time = Math.max(0, now - start) * pace;
-        if (now - previous > 35) slowFrames++;
-        previous = now;
-        const sounds = rows.map((draw, i) => draw(time - i * delay, slowFrames >= 4));
+        const lowFPS = pressure(now);
+        const sounds = rows.map((draw, i) => draw(time - i * delay, lowFPS));
         const sound = ['reveal', 'lock', 'tick'].find(s => sounds.includes(s));
         if (sound && (!quiet || sound==='reveal')) tick?.(sound);
         if (signal?.aborted) return;

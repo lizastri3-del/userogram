@@ -4,6 +4,7 @@ import { grades, gradeOf, traitText } from './editions.js';
 import { mutationOf } from './mutations.js';
 import { mutationArt, mutationBadge } from './mutation-art.js';
 import { isDiscovery } from './discovery.js';
+import { playSky } from './spectacle.js';
 
 const designs = new Map([
   ['Aurora Edition', 'aurora'], ['Black Edition', 'black'],
@@ -44,7 +45,7 @@ function drum(index) {
   return `<span class="uc-slot"><span class="uc-strip" style="--uc-offset:${-(index*67+first*3)}ms">${strip}</span></span>`;
 }
 
-export function card(item, {size='full', rolling=false}={}) {
+export function card(item, {size='full', rolling=false, sample=false}={}) {
   const mode = ['mini','tiny'].includes(size) ? size : 'full';
   const full = mode === 'full';
   const visible = item && !rolling;
@@ -58,8 +59,8 @@ export function card(item, {size='full', rolling=false}={}) {
   const handle = rolling ? repeat(count,drum) : visible ? esc(name) : repeat(count,()=>'<span class="uc-dot">•</span>');
   const trait = rolling ? 'Выпускаем ник' : item ? traitText(item) : 'Новый ник';
   const issued = visible && item.price!=null;
-  const value = issued && (!item.closed || item.paidToMe) ? price(item.price) : '';
-  const label = rolling ? 'Выпуск' : design ? item.design : issued ? grades[grade].label : 'Предпросмотр';
+  const value = sample ? 'Пример' : issued && (!item.closed || item.paidToMe) ? price(item.price) : '';
+  const label = rolling ? 'Выпуск' : design ? item.design : issued || sample ? grades[grade].label : 'Предпросмотр';
   return `<span class="uc-card uc-${mode} uc-${face}${rolling?' uc-rolling':''}${mutation?' uc-mutated':''}">
     ${design ? `<span class="uc-finish uc-${finishes[design]}" aria-hidden="true"></span>` : art[grade]}${mutation ? mutationArt(item) : ''}
     ${full ? `<span class="uc-label">${gem}${esc(label)}</span>` : ''}
@@ -95,13 +96,16 @@ export function playCardRoll(stage, items, {fast=false, reduced=false, signal, t
       node, letter:letters[j], at:Math.round(spin*(letters.length===1 ? .54 : .27+.67*(j+1)/letters.length)),
     }));
   }).sort((a,b)=>a.at-b.at);
-  const showFinal = () => cells.forEach((cell,i)=>{cell.innerHTML=final[i];});
+  const group=cells.flatMap((host,i)=>lit[i]?[{host,item:batch[i],compact:cells.length>1}]:[]);
+  const stopLight=playSky(group,spin,hold);
+  const showFinal = () => cells.forEach((cell,i)=>{cell.firstElementChild.outerHTML=final[i];});
   return new Promise(resolve => {
     let timer, done=false, next=0;
     const finish = () => {
       if (done) return;
       done=true;
       clearTimeout(timer);
+      stopLight();
       signal?.removeEventListener('abort',finish);
       active.delete(stage);
       if (grid.parentNode===stage && grid.classList.contains('uc-spinning')) showFinal();

@@ -1,5 +1,5 @@
 import { icon, art, coins, escape as esc, lengthText, money, luck, percent, countdown } from './icons.js';
-import { rarity } from './motion.js';
+import { sampleSeal } from './spectacle.js';
 import { prefs, gameNow, newsUnread } from './local.js';
 import { balance, rub } from './currency.js';
 import { avatar } from './game-art.js';
@@ -79,7 +79,7 @@ function initial() {
       <div class="beam"></div>
       <div class="orbit"><i></i><i></i><i></i></div>
       <i class="key k1">a</i><i class="key k2">7</i><i class="key k3">x</i>
-      <img class="emblem" width="280" height="280" alt="" draggable="false" src="assets/orbit.webp?v=2.3.1">
+      <img class="emblem" width="280" height="280" alt="" draggable="false" src="assets/orbit.webp?v=2.4.0">
       <i class="glint" style="--gx:27%;--gy:16%;--delay:-1s"></i>
       <i class="glint" style="--gx:71%;--gy:69%;--delay:-3s"></i>
     </div>
@@ -143,12 +143,13 @@ function multiResult(items) {
 }
 export const reveal=(v,items=v.last)=>items?.length>1?multiResult(items):items?.length?singleResult(items[0],v):initial();
 export function demoResult(item,index){
-  const r=rarity(item);
-  return `<section class="result" style="--rarity:${r.color}">
-    <div class="rarity"><span></span>Пример ${index+1} · ${item.word?esc(item.word.label)+' слово':r.label}</div>
-    <div class="name-focus">${handle(item)}</div>
-    <div class="name-meta"><small>${lengthText(item.name.length)}</small><small>${item.word?'Надбавка +'+coins(item.word.bonus,15):esc(item.traits[0]||'')}</small></div>
-    <div class="result-actions"><button data-action="sample" data-variant="${index}">${icon('auto',17)}Повторить</button>
+  const grade=grades[gradeOf(item)],mutation=mutationOf(item),special=isDiscovery(item);
+  const title=mutation?.label || item.design || (item.word?item.word.label+' слово':grade.label);
+  return `<section class="result ug-result uf-demo${special?' ug-find':''}" style="--rarity:${grade.color};--aura:${mutation?.color||grade.color}">
+    ${special?`<div class="rarity">${sampleSeal(item)}${esc(title)}</div>`:''}
+    <div class="name-focus">${card(item,{sample:true})}</div>
+    <div class="name-meta"><small>Пример · ${lengthText(item.name.length)}</small></div>
+    <div class="result-actions ug-actions"><button data-action="sample" data-variant="${index}">${icon('auto',17)}Повторить</button>
     <button data-action="home">${icon('dice',18)}В игру</button></div>
   </section>`;
 }

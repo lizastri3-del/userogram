@@ -1,0 +1,264 @@
+/* Свет не участвует в раскладке. За пределами своего ника он не виден. */
+.ug-roll-row:not(.ug-roll-plain),.uc-cell.uc-lit {position:relative;isolation:isolate}
+.ug-roll-row:not(.ug-roll-plain) {overflow:hidden}
+.ug-roll-row:not(.ug-roll-plain) .ug-roll-body {z-index:1}
+.ug-roll-row:not(.ug-roll-plain) .ug-roll-plate:not([data-design]) {
+  background:
+    linear-gradient(172deg,color-mix(in srgb,var(--fx-main) 15%,transparent),transparent 38%),
+    radial-gradient(ellipse at 86% 130%,color-mix(in srgb,var(--fx-second) 28%,transparent),transparent 69%),
+    linear-gradient(144deg,#111633ed,#0a1027f7 65%,#151433ef);
+}
+.ug-roll-row:not(.ug-roll-plain) .ug-roll-body[data-revealed] .ug-roll-plate:not([data-design]) {
+  color:var(--fx-main);
+  box-shadow:inset 0 1px 2px #fff9,inset 0 -.16em .5em #0005,0 .18em .42em #05091c66;
+}
+.ug-roll-row:not(.ug-roll-plain) .ug-roll-body[data-revealed] .ug-roll-plate::before {
+  box-shadow:inset 0 0 .45em -.18em currentColor,0 0 .55em -.26em currentColor;
+}
+.ug-roll-row:not(.ug-roll-plain) .ug-roll-locked {
+  text-shadow:0 .04em 1px #041327,0 0 .22em color-mix(in srgb,var(--fx-main) 57%,transparent);
+}
+.ug-roll-row:not(.ug-roll-plain) .ug-roll-readout {
+  background:#080f26e0;
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--fx-main) 23%,transparent),0 3px 12px #02061e4a;
+}
+.ug-roll-pulse {filter:grayscale(1) sepia(1) saturate(3.2) hue-rotate(var(--fx-hue,0deg))}
+.ug-roll-body[data-revealed] .ug-roll-plate:not([data-design]) .ug-roll-at {
+  color:var(--fx-main,#86caff);
+}
+.ug-roll-body .ug-roll-plate:has(.uf-etch) .ug-roll-at {z-index:1}
+.ug-roll-row:not(.ug-roll-plain) .ug-roll-body[data-revealed] .ug-roll-readout {color:var(--fx-main)}
+.ug-roll-row:not(.ug-roll-plain) .ug-roll-odds {font-weight:800}
+.ug-roll-row:not(.ug-roll-plain) .ug-roll-cursor {color:var(--fx-main)}
+@container ug-lane (height >= 212px) {
+  .ug-roll-row:not(.ug-roll-plain) .ug-roll-body {
+    --height:min(32cqh,2.52em);
+    --lift:4cqh;
+    --shrink:.065;
+    font-size:min(78px,19.5cqh,(100cqw - 26px) / var(--span));
+  }
+}
+
+.ug-sky {
+  position:absolute;display:block;inset:0;pointer-events:none;overflow:hidden;
+  visibility:hidden;color:var(--fx-main);z-index:0;isolation:isolate;
+  contain:strict;container:sky / size;
+  --uf-fog:color-mix(in srgb,var(--fx-main) 45%,transparent);
+  --uf-night:color-mix(in srgb,var(--fx-second) 38%,transparent);
+  mask-image:linear-gradient(90deg,transparent,black 8% 92%,transparent),
+    linear-gradient(transparent,black 9% 87%,transparent);
+  mask-composite:intersect;
+}
+.ug-sky>[class^=uf-] {
+  position:absolute;display:block;margin:auto;inset:0;
+  width:100%;height:100%;pointer-events:none;
+  transform-origin:center;
+}
+.ug-sky .uf-heart {
+  background:
+    radial-gradient(ellipse 57% 46%,var(--uf-fog),transparent 89%),
+    radial-gradient(ellipse 45% 59%,var(--uf-night),transparent 93%);
+}
+.ug-sky .uf-mist {
+  background:url('assets/radiance.webp?v=2.4.0') var(--fx-mist)/400% 200% no-repeat;
+  mix-blend-mode:screen;
+  width:min(125cqw,157cqh);height:min(125cqw,157cqh);
+  top:-90%;bottom:-90%;left:-90%;right:-90%;
+  mask-image:radial-gradient(closest-side,black 43%,#000c 63%,transparent 93%);
+}
+.ug-sky .uf-map {
+  width:100%;height:min(88cqh,78cqw);stroke:var(--fx-main);
+  color:var(--fx-second);overflow:visible;
+}
+.ug-sky :is(.uf-stars,.uf-rays,.uf-clock,.uf-map) {mix-blend-mode:screen}
+.ug-sky .uf-trace {stroke:#fff;stroke-dasharray:1;stroke-dashoffset:1}
+.ug-sky .uf-ring {
+  width:94%;height:min(62cqh,83cqw);border:1.5px solid var(--fx-main);
+  border-radius:50%;box-sizing:border-box;
+  box-shadow:0 0 9px var(--fx-main),inset 0 0 10px var(--fx-second);
+  mask-image:linear-gradient(110deg,transparent 2%,black 23%,#0003 52%,black 78%,transparent);
+}
+.ug-sky .uf-horizon {
+  height:2px;box-shadow:0 0 6px var(--fx-main),0 0 21px 5px var(--fx-second);
+  background:linear-gradient(90deg,transparent,var(--fx-main) 20%,white 43% 60%,var(--fx-main) 80%,transparent);
+}
+.ug-sky .uf-stars {color:#fffde7;height:min(128cqw,98cqh)}
+.ug-sky .uf-stars+.uf-stars {color:var(--fx-main)}
+.ug-sky .uf-rays {color:color-mix(in srgb,var(--fx-main) 64%,#fff);height:min(110cqw,100cqh)}
+.ug-sky .uf-crown {
+  top:17%;left:50%;right:auto;bottom:auto;
+  width:min(22cqh,25cqw,108px);height:auto;aspect-ratio:1;
+  border-radius:50%;mix-blend-mode:screen;
+  background:radial-gradient(closest-side,var(--uf-night),transparent);
+}
+.uf-clock {
+  position:absolute;display:block;width:143%;height:143%;
+  inset:-21.5%;opacity:.84;overflow:visible;
+}
+.ug-seal {
+  display:block;aspect-ratio:1;flex:none;
+  background:url('assets/regalia.webp?v=2.4.0') var(--fx-seal)/400% 400% no-repeat;
+  mix-blend-mode:screen;pointer-events:none;
+  mask-image:radial-gradient(closest-side,black 67%,transparent 100%);
+}
+.ug-sky .ug-seal {position:absolute;inset:0}
+.ug-sky.uf-singularity .uf-map {color:#ff9936;mix-blend-mode:normal}
+.ug-sky.uf-black .uf-map {mix-blend-mode:normal}
+.ug-sky.uf-split .uf-map {stroke:#fff}
+.ug-sky.uf-discharge .uf-map {color:#d1ff89}
+.ug-sky.uf-compact {mask-image:radial-gradient(ellipse 50% 51%,black 52%,transparent)}
+.ug-sky.uf-compact .uf-mist {height:140%;width:115%}
+.ug-sky.uf-compact .uf-map {height:98%}
+.ug-sky.uf-compact .uf-ring {height:85%}
+.ug-sky[data-frugal] :is(.uf-map,.uf-clock,.uf-ring,.uf-rays,.uf-stars+.uf-stars) {display:none}
+
+/* Надпись остаётся читаемой даже на самых ярких участках рисунка. */
+.uf-etch {
+  color:var(--fx-main);position:absolute;display:block;
+  inset:0;pointer-events:none;border-radius:inherit;overflow:hidden;
+  mix-blend-mode:screen;z-index:0;
+}
+.uf-etch>svg {display:block;width:100%;height:100%;overflow:visible}
+.uf-etch .uf-trace {stroke:currentColor;stroke-dasharray:1;stroke-dashoffset:1}
+.uf-etch.uf-constellation>svg,.uf-etch.uf-discharge>svg {
+  filter:drop-shadow(0 0 3px currentColor);
+}
+.uc-card>.uf-etch.uf-constellation {inset:23% 0 -12%}
+.uc-card>.uf-etch.uf-discharge {inset:15% 0 0}
+.uf-etch.uf-discharge {mask-image:linear-gradient(transparent,black 16% 26%,#0004 43%,transparent 78%)}
+.uf-scan {
+  position:absolute;display:block;inset:0 auto 0 -23%;width:18%;
+  background:radial-gradient(ellipse 28% 52%,#efffff91,transparent),
+    radial-gradient(ellipse 50% 70%,#57e5ffbd,transparent);
+  border-right:1px solid #d5faff;
+  mask-image:linear-gradient(transparent,#000a 20%,black 50%,transparent);
+}
+.uf-water {
+  display:block;position:absolute;inset:69% 0 0;
+  background:linear-gradient(90deg,transparent 4%,#dfbfff 40%,white,transparent 96%) 0 0/100% 1px no-repeat,
+    repeating-linear-gradient(0deg,#ded4ff38 0 1px,transparent 1px 5px);
+  mask-image:linear-gradient(black,transparent);
+}
+[data-uf-mirror]::after {
+  content:attr(data-uf-mirror);position:absolute;display:block;inset:0;
+  transform-origin:50% 95%;transform:translateX(var(--uf-drift)) scaleY(-.55);
+  color:#efd7ff;opacity:var(--uf-alpha);pointer-events:none;
+  mask-image:linear-gradient(transparent 8%,black 78%);
+}
+.uc-name[data-uf-mirror]::after {transform-origin:50% 85%}
+.uf-etch.uf-code {
+  mask-image:linear-gradient(black 15%,#0005 35%,#0002 50%,#0005 65%,black 85%);
+}
+.uf-etch.uf-code>svg {height:137%}
+.ug-roll-row:not(.ug-roll-plain) .uf-twin,.uc-card .uc-name.uf-twin {
+  text-shadow:var(--uf-shift) 0 #ff408b,calc(0px - var(--uf-shift)) 0 #00edff,0 1px 4px #010619;
+}
+.uf-shear {
+  position:absolute;inset:0;
+  background:linear-gradient(135deg,transparent 34%,#ff4f99 35% 36%,transparent 37% 40%,#ff4f99 41% 44%,transparent 45%);
+  mask-image:linear-gradient(black,transparent 42% 60%,black);
+}
+.uf-shear+.uf-shear {background:linear-gradient(135deg,transparent 52%,#36efff 53% 55%,transparent 56% 59%,#36efff 60% 61%,transparent 62%)}
+.uf-etch.uf-singularity {mask-image:radial-gradient(ellipse,transparent 11%,black 68%)}
+@container sky (height < 212px) {
+  .ug-sky .uf-crown {display:none}
+  .ug-sky .uf-mist {height:140%;width:115%}
+  .ug-sky .uf-map {height:100%}
+}
+@container ug-lane (height < 212px) {
+  .ug-roll-row .ug-sky {mask-image:radial-gradient(ellipse 50% 49%,black 50%,transparent)}
+}
+
+/* Свет вокруг барабанов и карточки. В серии маленькие сцены рисуются
+   строго в пределах своей ячейки; слой сияния проходит по краям. */
+.uc-cell.uc-lit>.uc-card {z-index:1}
+.uc-grid.uc-count-1 .uc-lit>.ug-sky {
+  inset:min(0px,(100% - 97cqh) / 2) -1.5%;
+}
+.uc-grid:not(.uc-count-1) .uc-lit>.ug-sky {
+  inset:-4px;z-index:2;border-radius:8% / 15%;
+  mix-blend-mode:screen;opacity:.8;
+  mask-image:radial-gradient(ellipse 62% 69%,transparent 40%,#0005 72%,black);
+}
+.ug-result.ug-find {isolation:isolate}
+.ug-celebrate .ug-result>.ug-sky {
+  z-index:-1;bottom:18%;opacity:.86;
+  mask-image:linear-gradient(90deg,transparent,black 11% 89%,transparent),
+    linear-gradient(transparent,black 18% 73%,transparent 98%);
+}
+.ug-celebrate .ug-result:has(.tip)>.ug-sky {bottom:23%}
+.ug-celebrate .ug-series-row>.ug-sky {
+  z-index:-1;inset:0;
+  mask-image:linear-gradient(95deg,#0002 8%,#0003 30%,black 67%,#0003 88%);
+}
+.ug-celebrate .ug-series-row>.ug-sky .uf-map {height:130%;width:75%;left:24%}
+.ug-celebrate .ug-series-row>.ug-sky .uf-mist {width:86%;height:300%;left:0;right:-34%}
+.ug-celebrate .ug-series-row>.ug-sky .uf-horizon {display:none}
+.ug-celebrate .ug-series-row>.ug-sky .uf-ring {left:24%;width:40%;height:111%}
+.ug-series-row.ug-find :is(.nickname,small,.ug-series-caption) {text-shadow:0 1px 3px #03071c}
+.ug-result.ug-find>:is(.rarity,.name-meta,.result-actions,.tip) {
+  position:relative;z-index:2;text-shadow:0 1px 4px #010619,0 0 6px #010619;
+}
+.ug-result.ug-find>.rarity,.ug-result.ug-find>.name-meta {
+  border-radius:20px;
+  background:#0b152be8;
+  box-shadow:0 0 12px 3px #08153466,inset 0 0 0 1px #effaff26;
+}
+.ug-result.ug-find>.name-meta {
+  background:linear-gradient(90deg,transparent,#08142be3 11% 89%,transparent);
+  box-shadow:none;
+}
+.ug-result.ug-find>.name-meta::before {
+  content:"";position:absolute;inset:0 -6px;border-radius:20px;z-index:-1;
+  background:#081533af;
+}
+.ug-result.ug-find>.ug-actions button {background-color:#1b2844}
+.ug-result.ug-find>.ug-actions button:is([data-action=sell],[data-action=quick-sale]) {background-color:#123944}
+@container screen (height < 420px) and (width > 490px) {
+  .ug-example .top-tools .example-label {display:none}
+}
+@media (prefers-reduced-motion:no-preference) {
+  body:not(.reduced) .ug-celebrate .ug-result.ug-find.arrived .name-focus {
+    animation:uf-land .46s cubic-bezier(.16,.76,.35,1);
+  }
+}
+@keyframes uf-land {
+  from {transform:translateY(var(--offset)) scale(var(--zoom))}
+  68% {transform:translateY(-1px) scale(1.014)}
+  to {transform:none}
+}
+body.reduced .ug-sky {display:none}
+@media (prefers-reduced-motion:reduce) {
+  .ug-sky {display:none}
+}
+
+/* Галерея использует те же знаки, которые появляются над буквами. */
+.uf-list {display:grid;gap:8px;isolation:isolate}
+.uf-list h3 {margin:3px 0;color:#dfeaff;font-size:14px;letter-spacing:-.02em}
+.uf-list>div {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.uf-list .uf-tile {
+  display:flex;align-items:center;text-align:left;gap:6px;min-width:0;min-height:64px;
+  padding:7px;border-radius:14px;
+  border:1px solid color-mix(in srgb,var(--fx-main) 26%,#14213b);
+  background:
+    radial-gradient(ellipse 52% 130% at 9% 0,color-mix(in srgb,var(--fx-main) 21%,transparent),transparent),
+    linear-gradient(130deg,color-mix(in srgb,var(--fx-second) 11%,#0c182d),#0b1528);
+  box-shadow:inset 0 1px #ffffff0f;
+}
+.uf-list .uf-tile:last-child:nth-child(odd) {grid-column:span 2}
+.uf-tile .ug-seal {width:clamp(34px,10.6vw,48px)}
+.uf-tile .ic {margin:5px;color:#99b2dc}
+.uf-tile>span:last-child {display:grid;min-width:0;gap:3px;overflow-wrap:anywhere}
+.uf-tile b {font-weight:800;font-size:12px;line-height:1.24;color:var(--fx-main)}
+.uf-tile small {font:600 11px/1.3 'JetBrains Mono',monospace;color:#d6e5ff}
+.ug-result.uf-demo .rarity .ug-seal {
+  background:url('assets/regalia.webp?v=2.4.0') var(--fx-seal) / 400% 400% no-repeat;
+  width:20px;height:20px;border-radius:0;box-shadow:none;
+}
+.ug-result.uf-demo .rarity {isolation:isolate;border-radius:20px;background:#0b152b}
+@media (max-width:374px) {
+  .uf-list>div {grid-template-columns:minmax(0,1fr)}
+  .uf-list .uf-tile {min-height:54px;padding-inline:12px;gap:12px}
+  .uf-list .uf-tile:last-child:nth-child(odd) {grid-column:auto}
+  .uf-tile>span:last-child {display:flex;align-items:center;justify-content:space-between;flex:auto;gap:5px;flex-wrap:wrap}
+}
