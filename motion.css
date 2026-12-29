@@ -27,6 +27,9 @@
   min-height: 0;
 }
 
+/* В серии вспышка и искры короткого ника остаются в пределах его строки. */
+.ug-roll-row:not(:only-child) { overflow: hidden; }
+
 .ug-roll-body {
   --pitch: .84;
   --span: calc((var(--letters) + 1) * var(--pitch) + 1.08);
@@ -275,7 +278,7 @@
   position:absolute;
   left:-2.2em;top:-2.2em;
   width:4.4em;height:4.4em;
-  background:url('assets/nova.webp?v=2.3.0') 0 0/400% 300% no-repeat;
+  background:url('assets/nova.webp?v=2.3.1') 0 0/400% 300% no-repeat;
   opacity:0;
   mix-blend-mode:screen;
   pointer-events:none;
@@ -305,6 +308,7 @@
   .ug-roll-plate::before { box-shadow: none; outline-offset: 1px; }
   .ug-roll-body[data-revealed] .ug-roll-plate::before { box-shadow: 0 0 .4em -.21em currentColor; }
   .ug-roll-field { transform: scale(.74); }
+  .ug-roll-row:not(:only-child) .ug-roll-field { transform: scale(.44); }
   .ug-roll-readout {
     padding: .26em .4em;
     font-size: clamp(10.5px, 3.5cqw, 12px);
@@ -317,4 +321,14 @@
 
 .ug-roll-quiet .ug-roll-plate,
 .ug-roll-quiet .ug-roll-readout,
-.ug-roll-quiet .ug-roll-body { transform: none; }
+.ug-roll-quiet .ug-roll-body,
+.ug-roll-plain :is(.ug-roll-body,.ug-roll-plate,.ug-roll-readout) { transform: none; }
+
+/* У обычного ника меняются только сами знаки и их цвет при остановке. */
+.ug-roll-plain .ug-roll-body .ug-roll-plate::before {
+  outline: none;
+  box-shadow: none;
+  opacity: .46;
+}
+.ug-roll-plain .ug-roll-readout::before { box-shadow: none; }
+.ug-roll-plain :is(.ug-roll-at,.ug-roll-cursor,.ug-roll-glyph) { text-shadow: none; }

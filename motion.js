@@ -1,3 +1,5 @@
+import { isDiscovery } from './discovery.js';
+
 // Время от начала набора, позиции с единицы. Вторая крутка: 12,1–19,2 в записи.
 const scenes = [
   { duration: 6000, wait: [1, 4], first: 3650 },
@@ -192,18 +194,20 @@ function settle(cell, since, length) {
   cell.glyph.style.transform = p === 1 ? '' : `rotate(${turn}deg) scale(${zoom})`;
 }
 
-function makeRow(host, item, scene, count, reduced) {
+function makeRow(host, item, scene, count, reduced, featured) {
   const { name, probability } = item;
+  const effects = featured && !reduced;
   const length = name.length;
   const base = baseRarity(item);
   const word = wordRarity(item);
   const { color } = word || base;
-  const marked = markedLetters(item);
+  const marked = featured ? markedLetters(item) : [];
   const row = part(host, 'row');
+  if (!featured) row.className += ' ug-roll-plain';
   const body = part(row, 'body');
   body.style.setProperty('--letters', length);
   const plate = part(body, 'plate');
-  const flare = part(plate, 'flare');
+  const flare = effects ? part(plate, 'flare') : null;
   let wave;
   part(plate, 'at', '@');
   const cells = schedule(length, scene).map((cue, i) => {
@@ -218,7 +222,7 @@ function makeRow(host, item, scene, count, reduced) {
   readout.style.visibility = 'hidden';
   const size = part(readout, 'size');
   const odds = part(readout, 'odds');
-  const dust = particles(count === 1 ? 24 : count === 2 ? 15 : 10);
+  const dust = effects ? particles(count === 1 ? 24 : count === 2 ? 15 : 10) : null;
   const ready = cells.at(-1).enter;
   const final = cells.find(c => c.final);
   let visible = 0;
@@ -254,7 +258,7 @@ function makeRow(host, item, scene, count, reduced) {
       const focus = slow ? clamp(1 + since / slow) : 0;
       if (since < 0) {
         if (!reduced && time >= cell.next) shuffle(cell, time, focus);
-        if (focus && !reduced) {
+        if (focus && effects) {
           const sway = Math.sin(since / 87) * 7 * focus;
           glyph.style.transform = `rotate(${sway}deg) scale(${1 + focus * 0.24})`;
           dust(slot, since, focus, lowFPS);
@@ -266,24 +270,24 @@ function makeRow(host, item, scene, count, reduced) {
         cell.locked = true;
         glyph.textContent = cell.letter;
         glyph.className = 'ug-roll-glyph ug-roll-locked';
-        sound = cell.final || sound === 'reveal' ? 'reveal' : 'lock';
+        sound = featured && (cell.final || sound === 'reveal') ? 'reveal' : 'lock';
       }
-      if (!reduced) {
+      if (effects) {
         settle(cell, since, length);
         if (slow || cell.final) dust(slot, since, focus, lowFPS);
       }
-      cell.done = reduced || since >= (slow || cell.final ? burstDuration : 205);
+      cell.done = !effects || since >= (slow || cell.final ? burstDuration : 205);
     }
 
     let nextTint = tones[Math.min(visible, 8)];
-    if (age >= 0) nextTint = color;
+    if (!featured || age >= 0) nextTint = color;
     else if (reduced) nextTint = tones[8];
     else if (chosen >= 0) {
       const waiting = final.slow && age >= -final.slow * 0.8;
       nextTint = waiting ? scene.tint || (length <= 5 ? base.color : '#9aafff') : tones[8];
     }
     if (tint !== nextTint) body.style.color = tint = nextTint;
-    if (!reduced) {
+    if (effects) {
       if (chosen < 0) cursor.style.opacity = 0.72 + Math.cos(time / 72) * 0.28;
       if (chosen >= 0 && !traced) {
         const halo = clamp(1 - chosen / 360);
@@ -304,7 +308,7 @@ function makeRow(host, item, scene, count, reduced) {
         if (word) {
           plate.setAttribute('data-word', String(item.word.tier));
           const orbit = part(plate, 'orbit');
-          if (!reduced && age < waveDuration) wave = part(orbit, 'wave');
+          if (effects && age < waveDuration) wave = part(orbit, 'wave');
         }
         for (const index of marked) cells[index].slot.className += ' ug-roll-marked';
       }
@@ -319,8 +323,8 @@ function makeRow(host, item, scene, count, reduced) {
           wave.style.opacity = .55 * Math.min(1, phase * 6, (1 - phase) * 5);
         }
       }
-      const progress = reduced ? 1 : ease(clamp((age - 160) / 535));
-      if (!reduced) body.style.setProperty('--rise', progress);
+      const progress = effects ? ease(clamp((age - 160) / 535)) : 1;
+      if (effects) body.style.setProperty('--rise', progress);
       if (showOdds && progress > 0) {
         const value = chance(probability, progress);
         if (value && odds.textContent !== value) {
@@ -334,7 +338,7 @@ function makeRow(host, item, scene, count, reduced) {
   };
 }
 
-export async function playRoll(stage, items, { variant, fast, reduced, tick, signal, discovery=false } = {}) {
+export async function playRoll(stage, items, { variant, fast, reduced, tick, signal } = {}) {
   if (signal?.aborted || !items.length) return;
   const doc = stage.ownerDocument;
   const win = doc.defaultView;
@@ -345,16 +349,14 @@ export async function playRoll(stage, items, { variant, fast, reduced, tick, sig
   host.className = `ug-roll${quiet ? ' ug-roll-quiet' : ''}`;
   host.style.setProperty('--rows', items.length);
   host.setAttribute('aria-hidden', 'true');
-  const rows = items.map(item => makeRow(host, item, scene, items.length, quiet));
+  const rows = items.map(item => makeRow(host, item, scene, items.length, quiet, isDiscovery(item)));
   stage.replaceChildren(host);
 
   // Все строки и эффекты используют одни часы. После пропуска кадров сразу
   // показываем актуальную фазу, без очереди запоздалых щелчков.
   const delay = scene===calm ? 0 : 115;
   const until = scene.duration + delay * (rows.length - 1);
-  // Полный хронометраж сохраняется в галерее примеров. В игре не удерживаем
-  // управление во время долгой заставки, даже для нескольких находок.
-  const pace = discovery ? until / (fast ? 440 : 1680) : fast ? 4 : 1;
+  const pace = fast ? 4 : 1;
   const start = win.performance.now();
   let previous = start;
   let slowFrames = 0;

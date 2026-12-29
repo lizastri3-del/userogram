@@ -69,7 +69,7 @@
 .ug-roll-plate[data-design],
 .result .name-focus:is([data-design="Aurora Edition"],[data-design="Black Edition"],[data-design="Kintsugi Edition"],[data-design="Imperial Edition"]) {
   background:var(--uc-shade,radial-gradient(ellipse,#06102d36 25%,transparent 73%)),
-    url('assets/finishes.webp?v=2.3.0') var(--ug-finish) / 200% 200% no-repeat,#101529;
+    url('assets/finishes.webp?v=2.3.1') var(--ug-finish) / 200% 200% no-repeat,#101529;
 }
 .uc-card:is(.uc-aurora,.uc-black,.uc-kintsugi,.uc-imperial) {
   --beam:var(--ug-metal);
@@ -127,16 +127,27 @@
 #stage>.uc-grid.uc-count-2 {width:min(97cqw,410cqh,780px)}
 #stage>.uc-grid:is(.uc-count-3,.uc-count-4) {width:min(97cqw,200cqh,780px)}
 
-/* Единственная анимированная фаза — открытие особого выпуска. */
+/* Шаг символов совпадает с моноширинным ником после фиксации. */
+.uc-card .uc-name .uc-slot {
+  display:inline-block;vertical-align:top;overflow:hidden;
+  width:calc(1ch - .043em);height:1.22em;line-height:1.22;color:inherit;
+  mask-image:linear-gradient(transparent,#000 20% 80%,transparent);
+}
+.uc-card .uc-name .uc-locked {overflow:visible;mask-image:none}
+.uc-strip {display:block;white-space:pre}
 @media (prefers-reduced-motion:no-preference) {
-  .uc-spinning .uc-lit .uc-card::before {
+  .uc-spinning .uc-strip {
+    animation:uc-drum clamp(230ms,calc(var(--uc-spin)*.23),420ms) linear var(--uc-offset) infinite;
+  }
+  .uc-reveal .uc-lit .uc-card::before {
     z-index:1;mask-image:none;
     background:linear-gradient(112deg,transparent 34%,#ffffff12 45%,#fff5 49%,transparent 57%) 0 0/250% 100%;
-    animation:uc-polish var(--uc-duration) ease-out both;
+    animation:uc-polish var(--uc-hold) ease-out both;
   }
-  .uc-spinning .uc-lit .uc-name {animation:uc-unveil var(--uc-duration) cubic-bezier(.15,.65,.3,1) both}
-  .uc-spinning .uc-lit .uc-foot {animation:uc-amount var(--uc-duration) ease-out both}
+  .uc-reveal .uc-lit .uc-name {animation:uc-unveil var(--uc-hold) cubic-bezier(.15,.65,.3,1) both}
+  .uc-reveal .uc-lit .uc-foot {animation:uc-amount var(--uc-hold) ease-out both}
 }
+@keyframes uc-drum {from{transform:translateY(calc(-100% + 1.22em))}to{transform:none}}
 @keyframes uc-unveil {
   from {opacity:0;transform:translateY(-35%);clip-path:inset(-20% 100% -20% -5%)}
   50%,to {opacity:1;transform:translateY(-50%);clip-path:inset(-20% -5%)}

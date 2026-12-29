@@ -3,9 +3,9 @@
 .console:has(#stage:not([data-state="idle"])) .galaxy .glint {
   animation:none;opacity:.34;
 }
-.console:has(#stage[data-state="result"]) .galaxy {
+.console:has(#stage:is([data-state="rolling"],[data-state="result"])) .galaxy {
   background-image:linear-gradient(180deg,#0c1830ba,#0a1429a8 42%,#0e192c 90%),
-    url('assets/nebula.webp?v=2.3.0');
+    url('assets/nebula.webp?v=2.3.1');
 }
 .play-controls .roll-main {transition:none}
 .play-controls .roll-main:not(:disabled):active {transform:none;filter:brightness(.93)}

@@ -1,8 +1,8 @@
 import { gradeOf } from './editions.js';
 import { mutationOf } from './mutations.js';
 
-// Первый выпуск и обычные пары символов встречаются слишком часто для показа.
-// Низкие ступени различаются цветом карточки, без ролика и звука выигрыша.
+// Знаки прокручиваются для всех. У первого выпуска и простых пар символов
+// нет самостоятельного эффекта выигрыша.
 export function isDiscovery(item) {
   return Boolean(item?.name && (mutationOf(item) || item.design || item.word ||
     item.name.length <= 4 || gradeOf(item) >= 3));

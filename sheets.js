@@ -105,7 +105,7 @@ function rollOptions(v) {
   return `${multi>1?keyValue(`Мультикрутка до ×${multi}`,timer(multiUntil)):''}
     ${fast?toggle('fast','Быстрая крутка',timer(fastUntil),prefs.fast):''}
     ${shop('energy',fast?'Энергия и режимы':'Купить ускорение или мультикрутку')}
-    ${toggle('classicRoll','Классическая анимация',reducedMotion()?'Сейчас все ники появляются сразу. Выбранный стиль включится после отключения «Меньше движения».':'Для особых находок: по символам. Выключи для короткого показа карточки. Обычные ники всегда появляются сразу.')}
+    ${toggle('classicRoll','Классическая анимация',reducedMotion()?'Сейчас все ники появляются сразу. Выбранный стиль включится после отключения «Меньше движения».':'Знаки останавливаются по очереди. Выключи для короткой прокрутки на карточках. Эффекты — только у особых находок.')}
     ${autoSale()}${link('auto','auto','Автокрутка',`×${countFor(v)}`)}${link('examples','dice','Посмотреть анимации')}`;
 }
 function boosts(v) {
@@ -400,7 +400,7 @@ export function sheetContent(key,data,v,filter) {
       ${btn('close','Готово','primary')}`];
     case 'settings':return ['Настройки',`
       ${toggle('sound','Звук')}${toggle('haptic','Вибрация')}
-      ${systemMotion.matches?'<button role="switch" aria-checked="true" class="toggle" data-key="reduced" disabled><span>Меньше движения<small>Включено в настройках устройства</small></span><i></i></button>':toggle('reduced','Меньше движения','Мягкое раскрытие без ярких вспышек')}
+      ${systemMotion.matches?'<button role="switch" aria-checked="true" class="toggle" data-key="reduced" disabled><span>Меньше движения<small>Включено в настройках устройства</small></span><i></i></button>':toggle('reduced','Меньше движения','Показывать ники сразу, без прокрутки и вспышек')}
       ${link('mode','dice','Режим крутки',`×${countFor(v)} · ${costText(spinCost(v,countFor(v),now))}`)}
       ${rollOptions(v)}
       ${toggle('hints','Подсказки')}${toggle('privacy','Скрыть имя','Скрывает имя из Telegram в рейтинге, ленте, истории и на рынке',v.hidden)}

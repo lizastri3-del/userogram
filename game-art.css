@@ -44,7 +44,7 @@
 /* Выбираем нужную грань из одного листа. Поворот и разлёт задаёт крутка. */
 body[data-trail=prism] :is(.sample-sign i,.ug-roll-spark,.uc-spark),
 body[data-trail=classic] :is(.ug-roll-spark,.uc-spark):nth-last-child(4n) {
-  background:url('assets/shards.webp?v=2.3.0') var(--cut,0 0) / 200% 200% no-repeat;
+  background:url('assets/shards.webp?v=2.3.1') var(--cut,0 0) / 200% 200% no-repeat;
   clip-path:none;box-shadow:none;border-radius:0;
 }
 body[data-trail=prism] :is(.sample-sign i,.ug-roll-spark) {width:.38em;height:.38em}
@@ -58,13 +58,13 @@ body[data-trail=prism] :is(.sample-sign i,.ug-roll-spark,.uc-spark):nth-last-chi
 .prize::before {
   content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
   background:linear-gradient(180deg,#0b14252b,#101929fa 84%),
-    url('assets/nebula.webp?v=2.3.0') center 40% / cover no-repeat;
+    url('assets/nebula.webp?v=2.3.1') center 40% / cover no-repeat;
 }
 .prize p {padding-inline:10px}
 @media(prefers-reduced-motion:no-preference) {
   body:not(.reduced) .prize::after {
     content:"";position:absolute;top:-57px;z-index:-1;width:245px;height:245px;
-    background:url('assets/nova.webp?v=2.3.0') 0 0 / 400% 300% no-repeat;
+    background:url('assets/nova.webp?v=2.3.1') 0 0 / 400% 300% no-repeat;
     filter:brightness(1.16);
     mix-blend-mode:screen;pointer-events:none;
     animation:ug-nova .71s steps(1,end) both;

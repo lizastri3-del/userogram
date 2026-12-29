@@ -620,15 +620,17 @@ async function spin(sample=-1,imperial=null) {
     }
     clearTimeout(pending);
     stage.removeAttribute('aria-busy');
-    featured=demo?items:highlights(items);
-    if(featured.length&&!signal.aborted&&!reducedMotion()){
+    featured=highlights(items);
+    // В барабанах видна вся серия в исходном порядке. Редкость влияет
+    // на оформление остановки, но не на набор знаков и его скорость.
+    if(items.length&&!signal.aborted&&!reducedMotion()){
       stage.replaceChildren();
       stage.dataset.state='rolling';
       hud.innerHTML=header(view);
       $('.play-controls').innerHTML=rollControls(view,autoLeft,true);
       tick('start');
       const animate=demo||prefs.classicRoll?playRoll:playCardRoll;
-      await animate(stage,featured,{variant:demo?sample:undefined,fast,reduced:false,signal,tick,discovery:!demo});
+      await animate(stage,items,{variant:demo?sample:undefined,fast,reduced:false,signal,tick});
     }
     if(!signal.aborted){
       if(featured.length){
@@ -1079,7 +1081,7 @@ async function enter(device=false) {
   filters={market:emptyFilter(),names:emptyFilter()};
   backButton(false);
   hud.replaceChildren();navbar.replaceChildren();
-  main.innerHTML=`<section class="login-panel" role="status"><img src="assets/mark.webp?v=2.3.0" alt=""><h2>Юзерограм</h2><p>Загружаем твою коллекцию…</p></section>`;
+  main.innerHTML=`<section class="login-panel" role="status"><img src="assets/mark.webp?v=2.3.1" alt=""><h2>Юзерограм</h2><p>Загружаем твою коллекцию…</p></section>`;
   try {
     view=await connect(device);
     // У миров разные часы. Остаток ожидания LIVE прежней сессии не переносим.
@@ -1091,7 +1093,7 @@ async function enter(device=false) {
     if(!view.online&&storageWarning())toast(storageWarning(),true);
   }catch(e){
     view=null;
-    main.innerHTML=`<section class="login-panel"><img src="assets/mark.webp?v=2.3.0" alt=""><h2>Не удалось открыть игру</h2><p>${esc(e.message)}</p>
+    main.innerHTML=`<section class="login-panel"><img src="assets/mark.webp?v=2.3.1" alt=""><h2>Не удалось открыть игру</h2><p>${esc(e.message)}</p>
       <button class="primary" data-action="${device?'play-offline':'play-online'}">Повторить</button>
       ${!device&&e.reconnect?'<button class="secondary" data-action="play-offline">Играть на устройстве</button><small>У местной игры отдельное сохранение.</small>':''}</section>`;
   }finally{connecting=false;}
