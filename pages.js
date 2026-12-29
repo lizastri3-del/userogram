@@ -3,7 +3,11 @@ import { rarity } from './motion.js';
 import { prefs, gameNow, newsUnread } from './local.js';
 import { balance, rub } from './currency.js';
 import { avatar } from './game-art.js';
-import { grades, gradeOf } from './editions.js';
+import { grades, gradeOf, designRates } from './editions.js';
+import { card } from './cards.js';
+import { mutationOf } from './mutations.js';
+import { mutationArt, mutationBadge } from './mutation-art.js';
+import { isDiscovery } from './discovery.js';
 import { spinCost } from './energy.js';
 import { quickSale } from './catalog.js';
 
@@ -21,17 +25,21 @@ export function header(v) {
   const short=amount>=1e7?amount.toLocaleString('ru-RU',{notation:'compact',maximumFractionDigits:1})+' ₽':cost;
   const now=gameNow(),boosted=luckDeadline(v,now);
   const timer=t=>`<time data-until="${t}">${countdown(t-now)}</time>`;
-  return `<div class="brand"><img src="assets/mark.webp?v=2.2.0" width="36" height="36" alt="">Юзерограм</div>
+  return `<button class="avatar ug-profile${v.online?' online':''}" data-action="profile" aria-label="Профиль и настройки" ${newsUnread()?'aria-description="Есть новости игры"':''}>
+      <span class="hud-portrait">${v.shop.frame?avatar(v.label,v.shop.frame,36):art('avatar',36)}<i>${icon('settings',10)}</i></span>
+      <span class="hud-player"><b dir="auto">${esc(v.label)}</b><small>Профиль</small></span>
+    </button>
     <div class="counters">
-      <button class="stat balance ug-wallet${short.length>9?' large':''}" data-action="balance" aria-label="Баланс ${cost}, энергия ${count} из ${max}">
-        ${art('coin',23)}<span><b>${short}</b><small>${icon('bolt',12)}${count}/${max} ${nextAt?timer(nextAt):''}</small></span>
+      <button class="stat capacity ug-capacity${v.capacity-v.owned.length<=4?' nearly-full':''}${v.capacity>=1000?' large':''}" data-action="storage" aria-label="Коллекция ${v.owned.length} из ${v.capacity}">
+        ${icon('cards',17)}<b>${v.owned.length}<em>/${v.capacity}</em></b>
       </button>
       <button class="stat luck" data-action="luck" aria-label="Удача ×${luck(v.luck)}${boosted?', изменится через '+countdown(boosted-now):''}">
-        ${art('clover',22)}<span><b>×${luck(v.luck)}</b>${boosted?`<small>${timer(boosted)}</small>`:''}</span>
+        <span><b>${art('clover',16)}×${luck(v.luck)}</b>${boosted?`<small>${timer(boosted)}</small>`:''}</span>
       </button>
-      <button class="stat capacity ug-capacity${v.capacity-v.owned.length<=4?' nearly-full':''}" data-action="storage" aria-label="Коллекция ${v.owned.length} из ${v.capacity}">${art('case',22)}<b>${v.owned.length}<em>/${v.capacity}</em></b></button>
-    </div>
-    <button class="avatar ug-profile${v.online?' online':''}" data-action="profile" aria-label="Профиль и настройки" ${newsUnread()?'aria-description="Есть новости игры"':''}>${v.shop.frame?avatar(v.label,v.shop.frame,38):art('avatar',42)}<i>${icon('settings',11)}</i></button>`;
+      <button class="stat balance ug-wallet${short.length>9?' large':''}" data-action="balance" aria-label="Баланс ${cost}, энергия ${count} из ${max}" title="${cost}">
+        <span><b>${short}</b><small>${icon('bolt',13)}${count}/${max} ${nextAt?timer(nextAt):''}</small></span>
+      </button>
+    </div>`;
 }
 export function nav(page,v) {
   const dot=v.season.ready||v.wheel.ready||v.journal.ready||v.quests.some(q=>!q.claimed && q.progress>=q.goal);
@@ -58,7 +66,8 @@ export function handle(item) {
 }
 export function itemAttrs(item) {
   return `data-name="${esc(item.name)}" data-edition="${item.edition}"`+
-    (item.design?` data-design="${esc(item.design)}"`:'');
+    (item.design?` data-design="${esc(item.design)}"`:'')+
+    (mutationOf(item)?` data-mutation="${item.mutation}"`:'');
 }
 function stars() {
   const vals = [[15,19,4],[32,20,7],[66,14,4],[85,30,3],[25,51,5],[73,61,6],[12,64,3],[55,17,3],[78,37,8],[42,62,4],[21,32,8],[59,42,5]];
@@ -70,7 +79,7 @@ function initial() {
       <div class="beam"></div>
       <div class="orbit"><i></i><i></i><i></i></div>
       <i class="key k1">a</i><i class="key k2">7</i><i class="key k3">x</i>
-      <img class="emblem" width="280" height="280" alt="" draggable="false" src="assets/orbit.webp?v=2.2.0">
+      <img class="emblem" width="280" height="280" alt="" draggable="false" src="assets/orbit.webp?v=2.3.0">
       <i class="glint" style="--gx:27%;--gy:16%;--delay:-1s"></i>
       <i class="glint" style="--gx:71%;--gy:69%;--delay:-3s"></i>
     </div>
@@ -85,19 +94,30 @@ export function luckAfter(v,item){
   return Math.min((150+v.tree.bonuses.cap)/100,Math.round(total*100)/100)*(v.shop?.luck||1);
 }
 export const closedLabel=i=>i.paidToMe?'Сдано игре · +'+money(i.price):'Выпуск закрыт';
+function resultTitle(item,grade,mutation) {
+  if(mutation)return `<button class="rarity ug-mutation-title" data-action="mutations" data-id="${mutation.id}">
+    ${icon('sparkle',16)} Мутация · шанс ${percent(mutation.chance)} ${icon('right',14)}</button>`;
+  const design=Object.hasOwn(designRates,item.design)?designRates[item.design]:0;
+  const note=design?` · Выкуп ×${design}`:item.word?` · ${esc(item.word.label)} слово`:'';
+  return `<button class="rarity" data-action="rarities">${icon('gem',16)}${esc(grade.label)}${note}${icon('right',14)}</button>`;
+}
 function singleResult(item,v) {
   const grade=grades[gradeOf(item)], next=luckAfter(v,item);
+  const mutation=mutationOf(item), special=isDiscovery(item);
   const holding=item.mine&&!item.listed;
   const chance=item.source==='builder'?'Свой ник':item.source==='reroll'?'Перекрутка':
     item.probability>0&&item.probability<=.05?`1 из ${Math.round(1/item.probability).toLocaleString('ru-RU')}`:percent(item.probability);
   const help=prefs.hints&&v.rolls===1&&holding;
   const value=quickSale(item);
   const attrs=itemAttrs(item);
-  const note=item.design|| (item.word?`${item.word.label} слово`:item.traits[0]);
-  return `<section class="result" style="--rarity:${grade.color}">
-    <button data-action="rarities" class="rarity">${item.word?icon('sparkle',16):'<span></span>'}${esc(grade.label)}${note?' · '+esc(note):''}</button>
-    <button class="name-focus" data-action="detail" ${attrs}>${handle(item)}</button>
-    <div class="name-meta">${nameBadge(item)}<small>${lengthText(item.name.length)}</small><button data-action="odds" aria-label="Шансы и цены">${chance}</button></div>
+  const source=item.source==='builder'||item.source==='reroll';
+  return `<section class="result ug-result${special?' ug-find':''}" style="--rarity:${grade.color};--aura:${mutation?.color||grade.color}">
+    ${special?resultTitle(item,grade,mutation):''}
+    <button class="name-focus" data-action="detail" ${attrs}
+      aria-label="Открыть @${esc(item.name)} · ${esc(grade.label)}${mutation?' · Мутация: '+esc(mutation.label):''}">
+      ${card(item)}
+    </button>
+    <div class="name-meta">${nameBadge(item)}<small>${lengthText(item.name.length)}</small><button data-action="odds" aria-label="Шансы и цены · ${source?'':'шанс длины '}${chance}">${source?'':icon('chart',14)}${chance}</button></div>
     ${help?`<button class="tip" data-action="no-hints"><span>Нажми на ник, чтобы увидеть его историю</span><span>История — по нажатию на ник</span> ${icon('close',13)}</button>`:''}
     <div class="result-actions ug-actions">${holding?`
       <button data-action="equip" ${attrs} aria-label="${item.equipped?'Снять':'В слот'}, удача ×${luck(v.luck)} → ×${luck(next)}">${item.equipped?icon('check',18):art('clover',17)}${item.equipped?'Снять':'В слот'} <small class="${next<v.luck?'decrease':''}">→ ×${luck(next)}</small></button>
@@ -108,9 +128,17 @@ function singleResult(item,v) {
 }
 function multiResult(items) {
   const total=items.reduce((sum,i)=>sum+(i.paidToMe?i.price:0),0);
-  return `<div class="series-results">${items.map(i=>`<button style="--rarity:${grades[gradeOf(i)].color}" data-action="detail" ${itemAttrs(i)}>
-    ${handle(i)}${i.word?icon('sparkle',15):''}${i.edition===1&&!i.closed?icon('medal',16):''}<small>${i.listed?'На рынке':i.mine?coins(i.price):i.closed?(i.paidToMe?`<span class="settled">Сдано игре · </span>+${money(i.price)}`:'Выпуск закрыт'):'Продано'}</small>${icon('right',16)}
-  </button>`).join('')}
+  return `<div class="series-results ug-series">${items.map(i=>{
+    const grade=grades[gradeOf(i)], mutation=mutationOf(i);
+    return `<button class="ug-series-row${isDiscovery(i)?' ug-find':''}" style="--rarity:${grade.color};--aura:${mutation?.color||grade.color}" data-action="detail" ${itemAttrs(i)}>
+      ${mutationArt(i)}<span class="ug-series-name">${handle(i)}
+        <span class="ug-series-caption">${mutation?mutationBadge(i):esc(i.design||grade.label)}
+          ${i.word?icon('sparkle',13):''}${i.edition===1&&!i.closed?icon('medal',13):''}
+        </span>
+      </span>
+      <small>${i.listed?'На рынке':i.mine?coins(i.price):i.closed?(i.paidToMe?`<span class="settled">Сдано игре · </span>+${money(i.price)}`:'Выпуск закрыт'):'Продано'}</small>${icon('right',16)}
+    </button>`;
+  }).join('')}
   ${total?`<button class="ug-receipt" data-action="series">Сдано в серии · +${money(total)} ${icon('right',14)}</button>`:''}</div>`;
 }
 export const reveal=(v,items=v.last)=>items?.length>1?multiResult(items):items?.length?singleResult(items[0],v):initial();
@@ -138,7 +166,7 @@ export function rollControls(v,remaining,busy=false) {
   const complex=parts.length>1||units||!parts.length;
   return `<button data-action="mode" class="control mode" ${busy?'disabled':''} aria-label="Режим крутки ×${count}"><b>×${count}</b>${icon('down',15)}</button>
     <button data-action="${remaining>0?'stop':'roll'}" class="roll-main primary${busy?' waiting':''}${complex&&!active&&!full&&!low?' long-cost':''}" ${!active&&!full&&!low?`aria-label="Крутить ×${count}, ${spoken}"`:''} ${busy&&remaining<=0?'disabled':''}>
-      ${active?(remaining>0?icon('stop',20):'<span class="shuttle"></span>'):icon(full?'cards':low?'gift':v.imperial?'crown':'dice',25)}
+      ${active?(remaining>0?icon('stop',20):''):icon(full?'cards':low?'gift':v.imperial?'crown':'dice',25)}
       <strong>${active?busyText:label}</strong>
       ${active?(remaining>0?`<span class="cost">${remaining}</span>`:''):(full||low?'':`<span class="cost">${cost}</span>`)}
     </button>

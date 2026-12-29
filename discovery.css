@@ -1,0 +1,185 @@
+/* На выдаче звёзды и все обычные карточки остаются неподвижными.
+   Состояние «Находка» включается только один раз, после ответа игры. */
+.console:has(#stage:not([data-state="idle"])) .galaxy .glint {
+  animation:none;opacity:.34;
+}
+.console:has(#stage[data-state="result"]) .galaxy {
+  background-image:linear-gradient(180deg,#0c1830ba,#0a1429a8 42%,#0e192c 90%),
+    url('assets/nebula.webp?v=2.3.0');
+}
+.play-controls .roll-main {transition:none}
+.play-controls .roll-main:not(:disabled):active {transform:none;filter:brightness(.93)}
+#stage[data-state="result"]:not(.ug-celebrate),
+#stage[data-state="result"]:not(.ug-celebrate) *,
+#stage[data-state="result"]:not(.ug-celebrate) *::before,
+#stage[data-state="result"]:not(.ug-celebrate) *::after,
+.ug-series-row:not(.ug-find),.ug-series-row:not(.ug-find) * {
+  animation: none !important;
+  transition: none !important;
+}
+.ug-result {
+  --space:clamp(7px,3.8cqh,20px);
+  --overhead:calc(94px + 3 * var(--space));
+  gap:var(--space);
+  padding:0 0 var(--space);
+}
+.ug-result.ug-find {--overhead:calc(128px + 4 * var(--space))}
+@container stage (height >= 235px) {
+  .ug-result:has(.tip) {--extra:calc(25px + var(--space))}
+}
+.ug-result .rarity {
+  color:var(--aura);
+  font-weight:800;
+  line-height:1.15;
+  gap:6px;
+  padding:3px 8px;
+  text-shadow:0 1px 5px #050c21;
+}
+.ug-result .rarity .ic-right {opacity:.68}
+/* До трёх единиц ширины на одну высоты. Резервируем место для подписи,
+   метаданных и кнопок, включая подсказку на первой крутке. */
+#stage .ug-result .name-focus {
+  --room:max(48px,100cqh - var(--overhead) - var(--extra,0px));
+  display:block;
+  padding:0;
+  width:min(96cqw,442px,3 * var(--room));
+  min-width:0;
+  min-height:0;
+  flex:none;
+  border:0;
+  border-radius:5.7% / 14%;
+  background:none;
+  box-shadow:0 14px 28px -16px #010619d9;
+}
+.ug-result .name-focus .uc-full {max-height:var(--room)}
+.ug-result .uc-full .uc-name {top:51%;line-height:1}
+#stage .ug-result .name-focus::after {display:none}
+#stage .ug-result.ug-find .name-focus {
+  box-shadow:0 14px 28px -16px #010619d9,
+    0 0 35px -14px color-mix(in srgb,var(--aura) 48%,transparent);
+}
+.ug-result .name-meta {gap:clamp(6px,3cqw,16px);font-variant-numeric:tabular-nums}
+.ug-result .name-meta small {color:#bac9e4}
+.ug-result .name-meta button {text-decoration:none;gap:5px;color:#bed3fc}
+.ug-result .name-meta button .ic {color:var(--blue)}
+.ug-result .ug-actions {width:min(100%,442px)}
+.ug-result .ug-actions button {background:#a7c7ff0f;box-shadow:inset 0 1px #eff7ff08}
+.ug-result .ug-actions button:is([data-action=sell],[data-action=quick-sale]) {
+  color:var(--accent);border-color:color-mix(in srgb,var(--accent) 23%,transparent);
+  background:color-mix(in srgb,var(--accent) 8%,#0e1b31);
+}
+.ug-result .ug-actions button .coins {color:inherit}
+.ug-result .tip {min-height:24px}
+@container screen (490px <= height < 540px) {
+  .play-page {gap:6px}
+  .mission {min-height:40px;padding-block:4px;border-radius:14px}
+  .task-emblem {width:28px;height:28px;border-radius:9px}
+  .task-summary {gap:3px}
+}
+@container (width < 285px) {
+  .ug-result .uc-full .uc-label {font-size:min(4.2cqw,11px);letter-spacing:0;padding:1cqw 1.5cqw;gap:1cqw}
+  .ug-result .uc-full .uc-mutation .um-badge {font-size:min(4.2cqw,11px);padding:.17em .44em;gap:.22em}
+  .ug-result .uc-full .uc-foot {font-size:min(4.45cqw,12px)}
+}
+.ug-series {gap:clamp(4px,2.4cqh,14px)}
+.ug-series button.ug-series-row {
+  position:relative;isolation:isolate;overflow:hidden;
+  flex:0 1 77px;
+  border-radius:14px;
+  border:1px solid color-mix(in srgb,var(--rarity) 25%,#182337);
+  background:linear-gradient(116deg,color-mix(in srgb,var(--rarity) 12%,#111d31),#0e192be6 68%,#233656a9);
+  padding-inline:clamp(9px,4cqw,20px);
+}
+.ug-series-row.ug-find {
+  box-shadow:inset 3px 0 var(--aura),inset 0 0 28px -13px var(--aura);
+}
+.ug-series-row>.um-art {
+  inset:0 0 0 auto;width:55%;opacity:.58;z-index:-1;mask-image:linear-gradient(90deg,transparent 30%,#000);
+}
+.ug-series-name {display:grid;min-width:0;text-align:left;gap:3px}
+.ug-series .ug-series-row .nickname {
+  font-size:clamp(14px,min(6cqw,6.6cqh),23px);color:var(--text);line-height:1.2;
+}
+.ug-series .ug-series-row .nickname>span {color:var(--aura)}
+.ug-series-caption {
+  display:flex;align-items:center;color:var(--aura);gap:5px;
+  font-size:clamp(10px,min(3.55cqw,3.6cqh),13px);line-height:1.15;
+}
+.ug-series-caption .ic-medal {color:var(--gold)}
+.ug-series-caption .um-badge {
+  font-size:inherit;color:inherit;padding:0;gap:4px;
+  background:none;border:0;
+}
+.ug-series-row small {font-size:clamp(11px,3.9cqw,15px);font-weight:800;white-space:nowrap;line-height:1.2}
+.ug-series-row small .coins {font-variant-numeric:tabular-nums}
+.ug-series-row>.ic-right {color:var(--muted)}
+@container stage (width < 340px) {
+  .ug-result .name-meta .ic-chart,.ug-series-row>.ic-right {display:none}
+  .ug-result .name-meta {gap:6px}
+  .ug-result .name-meta :is(button,small,.seal,.edition) {font-size:11px}
+  .ug-result .name-meta :is(.seal,.edition) {padding:4px 6px}
+  .ug-series .ug-series-row:has(.nickname-long) .nickname {font-size:clamp(12px,5.25cqw,16px)}
+  .ug-series-row small {font-size:clamp(11px,4.15cqw,13px)}
+}
+@container stage (height < 310px) {
+  .ug-result {--space:6px;--overhead:103px}
+  .ug-result.ug-find {--overhead:124px}
+  .ug-result .ug-actions button {min-height:42px}
+  .ug-result .name-meta button,.ug-result .name-meta small {min-height:24px}
+}
+@container stage (height < 235px) {
+  .ug-result,.ug-result.ug-find {--space:4px;--overhead:84px}
+  .ug-result.ug-find {--overhead:108px}
+  .ug-result .tip {display:none}
+  .ug-result .ug-actions button {min-height:38px;line-height:1.12}
+  .ug-series .ug-series-row {border-radius:11px}
+  .ug-series .ug-series-name {gap:1px}
+}
+@container screen (height < 420px) {
+  .ug-result.ug-find {--overhead:84px}
+}
+@container stage (height < 170px) {
+  .ug-series button.ug-series-row {padding-inline:6px}
+  .ug-series .ug-series-caption {display:none}
+  .ug-series .ug-series-row .nickname {font-size:clamp(12px,4cqw,16px)}
+  .ug-series .ug-series-row small {font-size:10px}
+}
+@container screen (height < 420px) and (width > 490px) {
+  .ug-series {gap:5px;height:100%;padding-block:3px}
+  .ug-series button.ug-series-row {
+    display:flex;flex-direction:column;justify-content:center;align-items:center;
+    flex-wrap:nowrap;gap:1px;height:min(60px,33cqh);min-height:26px;
+  }
+  .ug-series .ug-series-caption {display:none}
+  .ug-series .ug-series-row small {margin:0}
+  .ug-series .ug-series-row .nickname {font-size:clamp(12px,3.9cqw,18px)}
+}
+@container screen (height < 340px) {
+  .ug-result,.ug-result.ug-find {--overhead:45px}
+  .ug-result .ug-actions button {min-height:32px}
+}
+@media (prefers-reduced-motion:no-preference) {
+  body:not(.reduced) .ug-celebrate .ug-find .name-focus::before,
+  body:not(.reduced) .ug-celebrate .ug-series-row.ug-find::before {
+    content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:inherit;
+    box-shadow:0 0 0 1px var(--aura),0 0 29px -2px var(--aura);
+    opacity:0;animation:discovery-halo .62s cubic-bezier(.15,.55,.3,1) both;
+  }
+  body:not(.reduced) .ug-celebrate .ug-find .um-art {
+    animation:discovery-ink .6s ease-out;
+  }
+  body:not(.reduced) .ug-celebrate .ug-find:not(.arrived) .rarity {
+    animation:discovery-title .32s ease-out;
+  }
+}
+@keyframes discovery-halo {
+  from {opacity:.58;transform:scale(1)}
+  to {opacity:0;transform:scale(1.105,1.18)}
+}
+@keyframes discovery-ink {
+  from {opacity:.28;transform:scale(.91)}
+  55% {opacity:1;transform:scale(1.04)}
+}
+@keyframes discovery-title {
+  from {opacity:0;transform:translateY(5px)}
+}

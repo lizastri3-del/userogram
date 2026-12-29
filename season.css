@@ -9,7 +9,7 @@
   padding:16px 18px 18px;border-radius:24px;
   background:linear-gradient(105deg,#0f1629fc 3%,#15182b9c 51%,#511c2a22 82%),
     linear-gradient(180deg,#101728bf 30px,transparent 72px,transparent calc(100% - 137px),#101728db calc(100% - 108px),#101728f5),
-    url('assets/finishes.webp?v=2.2.0') 100% 100% / 200% 200% no-repeat,var(--panel);
+    url('assets/finishes.webp?v=2.3.0') 100% 100% / 200% 200% no-repeat,var(--panel);
 }
 .season-hero>.season-line:first-child{color:var(--light);font-size:13px}
 .season-hero>.season-line:first-child b{color:var(--blue)}

@@ -1,85 +1,124 @@
-/* Издание задаёт фон орбиты, редкость — цвет обычного выпуска. */
+/* Матовая основа. Все декоративные слои ограничены контуром карточки. */
 .uc-card {
-  --beam:#8cbeff;--tint:#213d6a;--sky:#0e192e;
-  position:relative;display:grid;place-items:center;isolation:isolate;overflow:hidden;
+  --beam:#c4d2e8;--sky:#101826;--tint:#354760;--uc-edge:#253144;
+  --uc-light:radial-gradient(ellipse 66% 144% at 92% 10%,var(--tint),transparent 91%);
+  position:relative;display:block;isolation:isolate;overflow:hidden;
   container-type:inline-size;width:100%;aspect-ratio:2.45;
-  border-radius:14% / 34%;
-  background:radial-gradient(ellipse at 50% 49%,var(--tint),var(--sky) 77%);
-  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--beam) 42%,transparent),inset 0 2px 3px #def5ff0d;
-  color:var(--beam);text-align:center;line-height:1.15;
+  border-radius:5.7% / 14%;
+  background:var(--uc-light),linear-gradient(123deg,var(--uc-edge),var(--sky) 61%);
+  color:var(--beam);text-align:left;text-transform:none;white-space:nowrap;
+  font:700 1em/1.15 Manrope,system-ui,sans-serif;letter-spacing:normal;
 }
-.uc-card::before,.uc-card::after {content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit}
+.uc-mini,.uc-tiny {aspect-ratio:2.15;border-radius:9% / 19.35%}
+.uc-card::before,.uc-card::after {
+  content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+}
 .uc-card::before {
-  z-index:-1;
-  background:radial-gradient(circle,#fff 0 .28cqw,transparent .4cqw) 4cqw 6cqw / 27cqw 32cqw,
-    radial-gradient(circle,var(--beam) 0 .21cqw,transparent .37cqw) 12cqw 5cqw / 13cqw 17cqw,
-    radial-gradient(circle,#e1faff 0 .2cqw,transparent .3cqw) 3cqw 3cqw / 19cqw 11cqw;
-  opacity:.65;mask-image:linear-gradient(90deg,black,transparent 42% 58%,black);
+  background:repeating-linear-gradient(123deg,#fff1 0 .2cqw,transparent .25cqw .85cqw);
+  opacity:.22;mask-image:linear-gradient(115deg,#000,transparent 35% 64%,#000);
 }
-.uc-card svg,.uc-eclipse {position:absolute;width:100%;height:100%;inset:0;z-index:-1;pointer-events:none}
-.uc-orbit {opacity:.55;mask-image:linear-gradient(#fff 8%,#fff2 44% 56%,#fff 92%)}
-.uc-seams {fill:none;stroke:var(--beam);stroke-width:3;opacity:.5;mask-image:linear-gradient(90deg,#fff,#fff1 42% 58%,#fff)}
-.uc-crest {fill:var(--beam);opacity:.2;transform:scale(1.38)}
-.uc-eclipse {
-  width:36%;height:auto;aspect-ratio:1;margin:auto;border-radius:50%;
-  background:#02050e;box-shadow:0 -1px 2px #cbd9ff99,0 -1.5cqw 4cqw #6e80b63d,0 1px 1px #fff3;
+.uc-card::after {
+  z-index:3;
+  box-shadow:inset 0 0 0 max(.65px,.25cqw) color-mix(in srgb,var(--beam) 38%,transparent),
+    inset 0 1px 1px #fff3,inset 0 -1cqw 3cqw #03061926;
 }
-.uc-g0 {--beam:#c4d2ec;--tint:#273956}
-.uc-g1 {--beam:#73f4cd;--tint:#165354;--sky:#0d2434}
-.uc-g2 {--beam:#aacaff;--tint:#2c4fa6;--sky:#111c40}
-.uc-g3 {--beam:#ffd37c;--tint:#664028;--sky:#281927}
-.uc-g4 {--beam:#dcacff;--tint:#643993;--sky:#251642}
-.uc-g5 {--beam:#ffb5a5;--tint:#8c3049;--sky:#35192d}
-.uc-g6 {--beam:#bef8ff;--tint:#166d9c;--sky:#182748}
-.uc-g7 {--beam:#93fff6;--tint:#255171;--sky:#1a1450}
-.uc-g8 {--beam:#bdcfff;--tint:#515ba4;--sky:#0c1e49}
-.uc-g9,.uc-imperial {--beam:#ffe297;--tint:#78522e;--sky:#22162c}
-.uc-imperial {--tint:#743a46;--sky:#241032}
-.uc-kintsugi {--beam:#ffdb89;--tint:#314666;--sky:#0b1128}
-.uc-black {--beam:#d1ddff;--tint:#1d263d;--sky:#060713}
-.uc-aurora {
-  --beam:#87ffe1;
-  background:linear-gradient(164deg,transparent 14%,#46eaaa55 38%,#8287ff44 55%,transparent 84%),
-    radial-gradient(ellipse at 30% 20%,#122440,#163e55 41%,#271951 80%);
+.uc-card>.uc-etch,.uc-card>.um-art {
+  position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;
 }
-/* Одна текстура на четыре издания: в коллекции, на барабанах и в результате.
-   Контрастная середина остаётся читаемой даже у ников из двенадцати знаков. */
+.uc-card>.uc-etch {
+  fill:none;stroke:currentColor;stroke-width:1.35;opacity:.46;
+  mask-image:linear-gradient(110deg,transparent 38%,#0007 65%,#000);
+}
+.uc-card>.uc-facets {opacity:.25;filter:drop-shadow(0 .36cqw .12cqw #050b18)}
+.uc-card>.uc-sky {opacity:.88}
+.uc-card>.uc-rose,.uc-card>.uc-silk {opacity:.31}
+.uc-card>.uc-orbit {opacity:.75}
+.uc-card>.uc-star {opacity:.64}
+.uc-card>.um-art {z-index:1}
+.uc-card.uc-mutated>.uc-etch {opacity:.12}
+.uc-card:is(.uc-mini,.uc-tiny)>.uc-etch {stroke-width:2}
+.uc-blank {--beam:#aec2da;--tint:#2a384e}
+.uc-g1 {--beam:#8af9db;--sky:#052935;--tint:#008f77;--uc-edge:#115155}
+.uc-g2 {--beam:#b5daff;--sky:#0e1e4b;--tint:#356bfa;--uc-edge:#203e91}
+.uc-g3 {--beam:#ffdd91;--sky:#321c19;--tint:#b46612;--uc-edge:#704023}
+.uc-g4 {--beam:#e4c3ff;--sky:#281444;--tint:#9a44e7;--uc-edge:#552985}
+.uc-g5 {--beam:#ffcfbf;--sky:#3e102a;--tint:#dd385e;--uc-edge:#852344}
+.uc-g6 {--beam:#c4faff;--sky:#11245a;--tint:#04abc3;--uc-edge:#165591}
+.uc-g7 {
+  --beam:#9cfff1;--sky:#101535;--uc-edge:#21265a;
+  --uc-light:radial-gradient(circle at 78% 49%,#101739 12%,#295483 13.4%,#51ebd394 14%,transparent 24%),
+    linear-gradient(154deg,transparent 37%,#266fac6b 53%,#722cd378 67%,transparent 85%);
+}
+.uc-g8 {
+  --beam:#d5e4ff;--sky:#1b143c;--uc-edge:#172659;
+  --uc-light:radial-gradient(circle at 79.5% 48.5%,#f2ffff 0%,#8dceff 1%,#5f6df1 7%,transparent 39%),
+    linear-gradient(137deg,transparent 50%,#9f43ca9e 75%,transparent);
+}
+.uc-g9 {
+  --beam:#ffe5a2;--sky:#070812;--uc-edge:#21202c;
+  --uc-light:radial-gradient(circle at 81.33% 45.7%,#0a0a13 10.6%,#ffebac 11.4%,#d9973e 11.8%,#8b571f88 16%,transparent 35%);
+}
+.uc-g9>.uc-sun {opacity:.7}
+
+/* Существующие издания и их внешние образцы в интерфейсе. */
 .uc-aurora,[data-design="Aurora Edition"] {--ug-finish:0% 0%;--ug-metal:#82ffe2}
 .uc-black,[data-design="Black Edition"] {--ug-finish:100% 0%;--ug-metal:#e3eaff}
 .uc-kintsugi,[data-design="Kintsugi Edition"] {--ug-finish:0% 100%;--ug-metal:#ffda8a}
 .uc-imperial,[data-design="Imperial Edition"] {--ug-finish:100% 100%;--ug-metal:#ffe39a}
-.uc-card:is(.uc-aurora,.uc-black,.uc-kintsugi,.uc-imperial),
+.uc-card>.uc-finish,
 .ug-roll-plate[data-design],
 .result .name-focus:is([data-design="Aurora Edition"],[data-design="Black Edition"],[data-design="Kintsugi Edition"],[data-design="Imperial Edition"]) {
-  background:radial-gradient(ellipse,#06102d36 25%,transparent 73%),
-    url('assets/finishes.webp?v=2.2.0') var(--ug-finish) / 200% 200% no-repeat,#101529;
-  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ug-metal) 64%,transparent),
-    inset 0 2px 3px #def5ff21,0 0 24px -11px color-mix(in srgb,var(--ug-metal) 58%,transparent);
+  background:var(--uc-shade,radial-gradient(ellipse,#06102d36 25%,transparent 73%)),
+    url('assets/finishes.webp?v=2.3.0') var(--ug-finish) / 200% 200% no-repeat,#101529;
 }
-.uc-card:is(.uc-aurora,.uc-black,.uc-kintsugi,.uc-imperial)::before {opacity:.27}
-.uc-card :is(.uc-label,.uc-foot) {text-shadow:0 1px 3px #02061b,0 0 6px #060e22}
-.uc-card .uc-seams,.uc-card .uc-crest {opacity:.11}
-.uc-card .uc-eclipse {opacity:.38}
-.uc-card.uc-aurora .uc-orbit {opacity:.31}
-.ug-roll-plate[data-design] .ug-roll-at {color:var(--ug-metal)}
-.ug-roll-plate[data-design]::before {color:var(--ug-metal)}
+.uc-card:is(.uc-aurora,.uc-black,.uc-kintsugi,.uc-imperial) {
+  --beam:var(--ug-metal);
+  --uc-shade:linear-gradient(106deg,#05091c99,transparent 72%),linear-gradient(transparent 62%,#04071c88);
+}
+.uc-card>.uc-finish {position:absolute;inset:0;pointer-events:none}
+.ug-roll-plate[data-design] .ug-roll-at,.ug-roll-plate[data-design]::before {color:var(--ug-metal)}
+
+/* Ник остаётся в одну строку, включая подчёркивания и двенадцать знаков. */
+.uc-card .uc-name,.uc-label,.uc-foot,.uc-mutation {
+  position:absolute;z-index:2;display:flex;align-items:center;
+  text-shadow:0 .25cqw .85cqw #02071b99;
+}
 .uc-card .uc-name {
-  position:absolute;display:flex;align-items:center;justify-content:center;max-width:95%;
+  display:block;left:5%;top:49%;transform:translateY(-50%);
+  font:700 var(--uc-font)/1.22 'JetBrains Mono',monospace;
+  font-variant-ligatures:none;color:#fcfdff;letter-spacing:-.043em;
   white-space:nowrap;overflow:visible;text-overflow:clip;
-  color:#fafcff;font:700 var(--uc-font)/1.2 'JetBrains Mono',monospace;letter-spacing:-.04em;
-  text-shadow:0 2px 6px #03061eaa,0 0 6cqw color-mix(in srgb,var(--beam) 25%,transparent);
 }
-.uc-card .uc-name .uc-at {color:var(--beam)}
-.uc-label,.uc-foot {
-  position:absolute;display:flex;align-items:center;justify-content:center;gap:4cqw;
-  width:94%;font:800 3.65cqw/1.2 Manrope,sans-serif;white-space:nowrap;letter-spacing:-.01em;
+.uc-card .uc-name .uc-at {color:var(--beam);margin-right:.055em}
+.uc-card .uc-name .uc-dot {color:inherit;opacity:.64}
+.uc-label {
+  top:9%;left:5.4%;gap:1.2cqw;line-height:1;
+  font-size:3.55cqw;font-weight:800;letter-spacing:.015em;
+  padding:1.1cqw 2.2cqw 1.15cqw 1.65cqw;
+  border-radius:2cqw;background:color-mix(in srgb,var(--beam) 11%,#060f218c);
+  box-shadow:inset 0 0 0 max(.5px,.18cqw) color-mix(in srgb,var(--beam) 32%,transparent);
 }
-.uc-label {top:9%;color:var(--beam)}
-.uc-foot {bottom:9%;color:#e4eeff}
-.uc-price {color:var(--beam);font-variant-numeric:tabular-nums}
-.uc-trait {overflow:hidden;text-overflow:ellipsis}
-.uc-mini,.uc-tiny {aspect-ratio:2.15;border-radius:16% / 34%}
-.uc-tiny .uc-name {font-size:min(19cqw,var(--uc-font))}
+.uc-mutated .uc-label {background:#0b1528d9}
+.uc-label .uc-gem {width:3.8cqw;height:3.8cqw}
+.uc-foot {
+  left:5.6%;right:5.6%;bottom:9%;height:5.3cqw;
+  justify-content:space-between;gap:2cqw;letter-spacing:-.01em;
+  font-size:3.85cqw;color:#e3eaf7;
+}
+.uc-foot::before {
+  content:"";position:absolute;z-index:-1;pointer-events:none;
+  inset:-6cqw -6cqw -4cqw;background:linear-gradient(transparent,#03091c59 62%,#02061766);
+}
+.uc-mutated .uc-foot::before {background:linear-gradient(transparent,#03091c99 62%,#02061788)}
+.uc-trait {overflow:hidden;text-overflow:ellipsis;line-height:1.6}
+.uc-price {font-size:4.65cqw;font-weight:800;color:#fff;font-variant-numeric:tabular-nums}
+.uc-mutation {top:9%;right:5.4%;height:6.05cqw;font-size:3.5cqw}
+.uc-card .uc-mutation .um-badge {font-size:3.35cqw;border-width:max(.5px,.2cqw)}
+.uc-card .uc-mutation .um-compact {font-size:5.6cqw}
+.uc-card:is(.uc-mini,.uc-tiny) .uc-name {left:50%;top:50%;transform:translate(-50%,-50%)}
+.uc-card:is(.uc-mini,.uc-tiny).uc-mutated .uc-name {top:60%}
+.uc-card:is(.uc-mini,.uc-tiny) .uc-mutation {top:6%;right:6%;height:11cqw;font-size:9cqw}
+
 .uc-grid {display:grid;width:100%;grid-template-columns:minmax(0,1fr);gap:8px;align-content:center}
 .uc-grid:not(.uc-count-1) {grid-template-columns:repeat(2,minmax(0,1fr))}
 .uc-count-3 .uc-cell:last-child {grid-column:span 2;width:calc(50% - 4px);justify-self:center}
@@ -87,44 +126,29 @@
 #stage>.uc-grid {position:absolute;inset:0;margin:auto;width:min(96cqw,205cqh,490px)}
 #stage>.uc-grid.uc-count-2 {width:min(97cqw,410cqh,780px)}
 #stage>.uc-grid:is(.uc-count-3,.uc-count-4) {width:min(97cqw,200cqh,780px)}
-.uc-spinning .uc-cell {animation:uc-arrive var(--uc-spin) cubic-bezier(.18,.65,.3,1) both}
-.uc-spinning .uc-lit::before {
-  content:"";position:absolute;inset:-28% -7%;
-  background:repeating-conic-gradient(#ffe49e88 0 1.2deg,transparent 1.6deg 6deg);
-  mask-image:radial-gradient(ellipse,#000 43%,transparent 73%);animation:uc-rays var(--uc-spin) ease-out both;
+
+/* Единственная анимированная фаза — открытие особого выпуска. */
+@media (prefers-reduced-motion:no-preference) {
+  .uc-spinning .uc-lit .uc-card::before {
+    z-index:1;mask-image:none;
+    background:linear-gradient(112deg,transparent 34%,#ffffff12 45%,#fff5 49%,transparent 57%) 0 0/250% 100%;
+    animation:uc-polish var(--uc-duration) ease-out both;
+  }
+  .uc-spinning .uc-lit .uc-name {animation:uc-unveil var(--uc-duration) cubic-bezier(.15,.65,.3,1) both}
+  .uc-spinning .uc-lit .uc-foot {animation:uc-amount var(--uc-duration) ease-out both}
 }
-.uc-lit .uc-rolling {box-shadow:0 0 10cqw #fce69a44,0 0 1px #ffdf9a}
-.uc-rolling::after,.uc-reveal .uc-card::after {
-  background:linear-gradient(68deg,transparent 23%,#fff2 28%,transparent 32%,#fff1 43%,transparent 46%);
-  background-size:240% 100%;animation:uc-gloss var(--uc-spin) ease-out both;
+@keyframes uc-unveil {
+  from {opacity:0;transform:translateY(-35%);clip-path:inset(-20% 100% -20% -5%)}
+  50%,to {opacity:1;transform:translateY(-50%);clip-path:inset(-20% -5%)}
 }
-.uc-slot {
-  display:inline-block;width:.82em;height:1.25em;line-height:1.25;overflow:hidden;text-align:center;
-  mask-image:linear-gradient(transparent,#000 23% 77%,transparent);
+@keyframes uc-polish {
+  from {background-position:120% 0;opacity:0}
+  30% {opacity:1}
+  to {background-position:-25% 0;opacity:0}
 }
-.uc-strip {
-  display:block;white-space:pre;
-  animation:uc-drum clamp(230ms,calc(var(--uc-spin)*.23),420ms) linear var(--uc-offset) infinite;
-}
-.uc-slot.uc-locked {overflow:visible;mask-image:none;animation:uc-stop 165ms ease-out both}
-.uc-slot.uc-locked:last-child {color:var(--gold)}
-.uc-rolling .uc-foot::after {
-  content:"";position:absolute;bottom:-1.6cqw;left:25%;right:25%;height:.55cqw;border-radius:1cqw;
-  background:linear-gradient(90deg,#62b7ff,#51e9db 92%,white);box-shadow:0 0 2cqw #5fffa8;
-  transform-origin:left;animation:uc-progress var(--uc-spin) linear both;
-}
-.uc-reveal .uc-card::after {animation-duration:var(--uc-hold)}
-.uc-reveal .uc-card {animation:uc-settle var(--uc-hold) ease-out both}
-.uc-reveal .uc-burst {
-  color:var(--beam);filter:drop-shadow(0 0 .45cqw currentColor);
-  animation:uc-open var(--uc-hold) cubic-bezier(.14,.66,.5,1) both;
-}
-.uc-reveal .uc-lit::before {
-  content:"";position:absolute;inset:50% auto auto 50%;width:92%;aspect-ratio:1;
-  transform:translate(-50%,-50%);mix-blend-mode:screen;
-  background:url('assets/nova.webp?v=2.2.0') 0 0/400% 300% no-repeat;
-  pointer-events:none;animation:ug-nova var(--uc-hold) steps(1,end) both;
-}
+@keyframes uc-amount {0%,30%{opacity:0}70%,100%{opacity:1}}
+
+/* Используется коллекцией и game-art.css отдельно от выдачи. */
 @keyframes ug-nova {
   0% {background-position:0 0;opacity:.65}
   8.33% {background-position:33.333% 0}
@@ -139,32 +163,4 @@
   83.33% {background-position:66.667% 100%}
   91.67% {background-position:100% 100%}
   100% {opacity:0}
-}
-.uc-reveal .uc-foot>span {animation:uc-amount var(--uc-hold) ease-out both}
-.uc-spark {
-  position:absolute;pointer-events:none;top:50%;left:50%;width:1cqw;height:3.5cqw;border-radius:50%;
-  background:#fff3c9;box-shadow:0 0 1.5cqw #ffb82b;animation:uc-scatter var(--uc-hold) ease-out both;
-}
-body[data-trail=comet] .uc-spark {background:linear-gradient(transparent,#fff0c1);height:5cqw;border-radius:.5cqw}
-@keyframes uc-arrive {from{transform:scale(.8)}80%{transform:scale(1.015)}to{transform:scale(1)}}
-@keyframes uc-rays {0%,100%{opacity:0}32%,76%{opacity:1}}
-@keyframes uc-gloss {from{background-position:120% 0}to{background-position:-80% 0}}
-@keyframes uc-drum {from{transform:translateY(calc(-100% + 1.25em))}to{transform:none}}
-@keyframes uc-stop {from{transform:translateY(-24%);color:var(--gold)}65%{transform:translateY(7%)}to{transform:none}}
-@keyframes uc-progress {from{transform:scaleX(0)}to{transform:scaleX(1)}}
-@keyframes uc-settle {0%{transform:scale(1.08)}28%{transform:scale(.99)}58%{transform:scale(1)}}
-@keyframes uc-amount {from{opacity:.2;transform:translateY(12%)}35%{opacity:1;transform:none}}
-@keyframes uc-open {
-  from{transform:scale(.55) rotate(-8deg);opacity:0}
-  12%{opacity:.94}
-  62%{opacity:.72}
-  to{transform:scale(1.86) rotate(8deg);opacity:0}
-}
-@keyframes uc-scatter {
-  from{transform:rotate(var(--uc-angle)) translateY(13cqw);opacity:0}
-  15%{opacity:1}
-  to{transform:rotate(var(--uc-angle)) translateY(var(--uc-dist)) scale(.25);opacity:0}
-}
-@media (prefers-reduced-motion:reduce) {
-  .uc-grid *,.uc-card .uc-slot,.uc-rolling::after,.uc-rolling .uc-foot::after,.uc-grid .uc-card::after,.uc-lit::before {animation:none!important}
 }

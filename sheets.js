@@ -20,6 +20,9 @@ import { rankingsSheet } from './rankings-ui.js';
 import { albumTopic, beforeSale, journalSheet } from './journal-ui.js';
 import { matchingOrders, ordersSheet } from './orders-ui.js';
 import { traits as allTraits } from './catalog.js';
+import { mutations, mutationChance, mutationOf } from './mutations.js';
+import { mutationSheet } from './mutation-ui.js';
+import { ownerPanel, ownerAvailable } from './owner-ui.js';
 import { wordInfo, wordBonuses } from './words.js';
 import { ordinary, valuable, bulkEligible } from './inventory.js';
 
@@ -95,14 +98,14 @@ function reserves(v) {
     ${note(`Сначала расходуются гарантированные крутки, затем энергия, потом по ${price(100)} за ник. Энергия восстанавливается до ${max} зарядов.`)}
     ${v.events.energy>gameNow()?keyValue('Energy Time · заряд за 40 с',timer(v.events.energy)):''}`;
 }
-const autoSale=()=>toggle('autoSell','Автопродажа','Только повторные выпуски на 6–12 знаков без слов, свойств и особого дизайна, до редкого включительно. Оригиналы останутся у тебя.');
+const autoSale=()=>toggle('autoSell','Автопродажа','Только повторные выпуски на 6–12 знаков без слов, свойств и особого дизайна, до редкого включительно. Оригиналы и мутации останутся у тебя.');
 function rollOptions(v) {
   const {fastUntil,multi,multiUntil}=v.shop;
   const fast=fastUntil>gameNow();
   return `${multi>1?keyValue(`Мультикрутка до ×${multi}`,timer(multiUntil)):''}
     ${fast?toggle('fast','Быстрая крутка',timer(fastUntil),prefs.fast):''}
     ${shop('energy',fast?'Энергия и режимы':'Купить ускорение или мультикрутку')}
-    ${toggle('classicRoll','Классическая анимация',reducedMotion()?'Сейчас включено «Меньше движения». Выбранный стиль появится после отключения этой настройки.':'Раскрытие по символам. Выключи, чтобы крутить барабаны.')}
+    ${toggle('classicRoll','Классическая анимация',reducedMotion()?'Сейчас все ники появляются сразу. Выбранный стиль включится после отключения «Меньше движения».':'Для особых находок: по символам. Выключи для короткого показа карточки. Обычные ники всегда появляются сразу.')}
     ${autoSale()}${link('auto','auto','Автокрутка',`×${countFor(v)}`)}${link('examples','dice','Посмотреть анимации')}`;
 }
 function boosts(v) {
@@ -140,6 +143,7 @@ export function sheetContent(key,data,v,filter) {
     return [key==='rankings'?'Рейтинг':'Мои сделки','<p class="note" role="status">Обновляем данные…</p>'];
   }
   switch(key) {
+    case 'owner':return ['Панель владельца',ownerAvailable(v,now)?ownerPanel(data):note('Открой игру заново из Telegram.')];
     case 'profile':case 'detail':case 'lot':case 'profile-preview':case 'titles':return profileSheet(key,v,data);
     case 'feed':case 'contest':case 'weekly':case 'events':case 'contribute':return communitySheet(key,v,data);
     case 'pass':return passSheet(v);
@@ -155,6 +159,7 @@ export function sheetContent(key,data,v,filter) {
     case 'orders':return ordersSheet(v,data);
     case 'journal':return journalSheet(v,data.tab,data.word);
     case 'album-topic':return albumTopic(v,data.category);
+    case 'mutations':return mutationSheet(v,data.id);
     case 'news':return newsSheet();
     case 'world':return ['Режим игры',`
       <div class="info-bar">${icon('tree')}Сейчас <strong>${v.online?'Общий мир':memoryOnly()?'До закрытия':'На устройстве'}</strong></div>
@@ -178,6 +183,7 @@ export function sheetContent(key,data,v,filter) {
       ${note('Удача повышает шанс на короткие ники из 1–5 знаков, английские слова и редкие комбинации.')}
       ${keyValue('Поиск слова · 5–12 знаков',percent(v.wordRate/100))}
       ${keyValue('Поиск узора · 5–12 знаков',percent(v.patternRate/100))}
+      ${link('mutations','sparkle','Мутации · '+mutations.length+' видов',percent(mutationChance))}
       ${note('Узор — это зеркало, три одинаковых знака подряд или лесенка вроде abc. При удаче выше ×1 игра специально ищет такие ники. Слова и узоры могут выпасть и при обычном наборе.')}
       <div class="odds-table"><div><small>Длина</small><small>Вероятность</small><small>Выкуп</small></div>
         ${v.odds.map(o=>`<div><span>${lengthText(o.length)}${o.length<=2?`<small>Свободно ${o.free}/${o.length===1?36:1296}</small>`:''}</span><b>${percent(o.probability)}</b>${coins(plain(o))}</div>`).join('')}
@@ -268,7 +274,7 @@ export function sheetContent(key,data,v,filter) {
       const count=countFor(v),cost=spinCost(v,count,now);
       const full=v.capacity-v.owned.length<count,poor=cost.units>v.coins;
       return ['Автокрутка',`
-      ${note(`По ${count} ${count===1?'нику':'ника'} за раз. Стоп на редком нике и выше, при любом свойстве, особом дизайне или длине до 5 знаков. Серия прервётся при нехватке мест, денег или сворачивании игры.`)}
+      ${note(`По ${count} ${count===1?'нику':'ника'} за раз. Стоп на редком нике и выше, при мутации, любом свойстве, особом дизайне или длине до 5 знаков. Серия прервётся при нехватке мест, денег или сворачивании игры.`)}
       ${keyValue('Первый запуск',costText(cost))}
       ${keyValue('Баланс',rub(balance(v)))}
       ${full?btn('storage','Освободить места'):''}${poor?btn('balance','Не хватает игровых ₽'):''}
@@ -306,6 +312,7 @@ export function sheetContent(key,data,v,filter) {
         ${i.favorite?btn('favorite','Убрать из избранного','secondary',itemAttrs(i)):''}
         ${btn('close','Оставить в коллекции','primary')}`];
       return ['Как продать?',`${focus(i)}
+      ${mutationOf(i)?note(`Мутация «${mutationOf(i).label}» передаётся вместе с ником. При сдаче игре она останется только в истории этого выпуска.`):''}
       ${beforeSale(v,[i])}
       ${orderOffer(v,[i])}
       ${v.online?`<button class="choice" data-action="sell-form">${icon('market',23)}<span>На рынок<small>Установи цену. Выпуск и метка сохранятся.</small></span>${icon('right',18)}</button>`:''}
@@ -325,9 +332,9 @@ export function sheetContent(key,data,v,filter) {
         ${beforeSale(v,items)}
         ${data.bulk?orderOffer(v,items):''}
         ${data.skipped?note(`Останутся в коллекции: ${data.skipped}. Закреплённые ники, избранные, ники в слотах и на рынке защищены.`):''}
-        <div class="sell-list">${[...items].sort((a,b)=>b.price-a.price).map(a=>`<div class="${valuable(a)?'costly':''}"><span>${handle(a)}${valuable(a)?`<small>${esc(a.design||grades[gradeOf(a)].label)}</small>`:''}</span>${a.edition===1?icon('medal',17):''}${coins(a.price)}</div>`).join('')}</div>
+        <div class="sell-list">${[...items].sort((a,b)=>b.price-a.price).map(a=>`<div class="${valuable(a)?'costly':''}"><span>${handle(a)}${valuable(a)?`<small>${esc(a.design||grades[gradeOf(a)].label)}${mutationOf(a)?' · '+mutationOf(a).label:''}</small>`:''}</span>${a.edition===1?icon('medal',17):''}${coins(a.price)}</div>`).join('')}</div>
         ${originals?`<div class="warning">${icon('shield',22)}<p>${originals===1?'Оригинал исчезнет навсегда.':`Будут утрачены оригиналы: ${originals}.`} Первое открытие останется в истории.</p></div>`:note('Ники вернутся в генератор. Отменить сдачу нельзя.')}
-        ${risky.length?`<p class="risk">Ценные ники: ${risky.length}. Это слова, ники до 5 знаков, особые издания и ники от легендарной редкости. При сдаче выпуск закроется навсегда.</p>`:''}
+        ${risky.length?`<p class="risk">Ценные ники: ${risky.length}. Это слова, ники до 5 знаков, мутации, особые издания и ники от легендарной редкости. При сдаче выпуск закроется навсегда.</p>`:''}
         ${confirmRisk?`<label class="checkbox risk"><input type="checkbox" id="sell-valuable" ${data.confirmValuable?'checked':''}>Подтверждаю сдачу ценных ников (${risky.length})</label>`:''}
         ${data.bulk&&data.common>0&&data.common<items.length?btn('cashout-common',`Оставить только обычные для сдачи (${data.common})`):''}
         ${btn('close','Оставить в коллекции','primary')}${btn('confirm-sale',`Сдать за ${coins(total)}`,'danger',confirmRisk&&!data.confirmValuable?'disabled':'')}`];
@@ -360,6 +367,7 @@ export function sheetContent(key,data,v,filter) {
         <label>Длина<select id="f-length">${options([[0,'Любая'],...v.odds.map(a=>[a.length,lengthText(a.length)])],'length')}</select></label>
         <label>Порядок<select id="f-sort">${options([['new','Сначала новые'],['short','Сначала короткие'],['high','Сначала дорогие'],['low','Сначала дешёвые'],['luck','По удаче']],'sort')}</select></label>
         <label>Свойство<select id="f-trait">${options([['','Все свойства'],...traits.map(a=>[a,a])],'trait')}</select></label>
+        <label>Мутация<select id="f-mutation">${options([['','Все ники'],['any','С любой мутацией'],...mutations.map(m=>[m.id,m.label])],'mutation')}</select></label>
         ${data.market?`<div class="pair range"><label>Цена от, ₽${priceField('f-min',filter.minimum)}</label>
         <label>Цена до, ₽${priceField('f-max',filter.maximum,'Любая')}</label></div>${priceHint()}`:''}
         <label class="checkbox"><input type="checkbox" id="f-original" ${filter.original?'checked':''}>Только оригиналы</label>

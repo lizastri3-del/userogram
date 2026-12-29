@@ -1,11 +1,10 @@
 import { coins, escape as esc, icon } from './icons.js';
 import { beforeSale } from './journal-ui.js';
-import { gradeOf } from './editions.js';
+import { valuable } from './catalog.js';
+import { mutationOf } from './mutations.js';
 
 const back = '<button class="secondary wide" data-action="back">Назад</button>';
 const close = '<button class="secondary wide" data-action="close">Закрыть</button>';
-// Заказы уже исключают слова и ники короче шести знаков.
-const valuable = i => i.design || gradeOf(i)>=3;
 
 // Если заказы открыты из подтверждения продажи, ограничиваем выбор этими выпусками.
 export function matchingOrders(entries, scope) {
@@ -49,7 +48,7 @@ export function ordersSheet(v, data = {}) {
     <p class="note">${esc(details)} · Выкуп + ${coins(bonus)}</p>
     ${items.map(i => `<button class="order-item" data-action="order-review" data-id="${esc(id)}"
         data-name="${esc(i.name)}" data-edition="${i.edition}">
-        <span>@${esc(i.name)}<small>${i.edition === 1 ? 'Оригинал' : `Выпуск №${i.edition}`}${valuable(i)?' · Ценный':''}</small></span>
+        <span>@${esc(i.name)}<small>${i.edition === 1 ? 'Оригинал' : `Выпуск №${i.edition}`}${valuable(i)?' · Ценный':''}${mutationOf(i)?' · '+mutationOf(i).label:''}</small></span>
         ${coins(i.price + bonus)}${icon('right', 16)}
       </button>`).join('') || '<p class="note">В коллекции пока нет подходящих ников.</p>'}
     ${back}`];
@@ -64,6 +63,7 @@ export function ordersSheet(v, data = {}) {
     <div class="warning">${icon('shield', 22)}<p>
       ${item.edition === 1 ? '<b>Оригинал исчезнет навсегда.</b>' : ''}
       ${valuable(item)?'<b>Ты сдаёшь ценный ник.</b>':''}
+      ${mutationOf(item)?`Мутация «${mutationOf(item).label}» останется только в истории выпуска.`:''}
       Выпуск закроется, ник вернётся в генератор. История сохранится. Отменить сдачу нельзя.
     </p></div>
     <button class="primary wide" data-action="close">Оставить в коллекции</button>

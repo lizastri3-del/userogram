@@ -2,6 +2,7 @@ import { handle, itemAttrs, empty } from './pages.js';
 import { icon, art, coins, escape as esc, lengthText, luck } from './icons.js';
 import { rarity } from './motion.js';
 import { grades, gradeOf } from './editions.js';
+import { mutationBadge } from './mutation-art.js';
 import { filterItems, query, filtered, PAGE_SIZE, protection, ordinary, bulkEligible, valuable } from './catalog.js';
 export { ordinary, bulkEligible, valuable };
 
@@ -28,6 +29,7 @@ function row(item,market,selected) {
       <span class="item-title">${handle(item)}${item.favorite&&!market?icon('star',14):''}${item.edition===1&&!item.closed?icon('medal',16):''}</span>
       <small>${meta?meta+'<em>·</em>':''}${lengthText(item.name.length)}${item.equipped&&item.mine?'':'<em>·</em>+'+luck(item.luck)}</small>
       ${word?`<span class="word-value" data-tier="${esc(word.tier)}">${esc(word.label)} · ${esc(word.category)}</span>`:''}
+      ${mutationBadge(item)}
       ${item.design||gradeOf(item)>=3?`<small>${esc(grades[gradeOf(item)].label)} ${esc(item.design||'')}</small>`:''}
     </span>
     <span class="list-price">${item.closed ? (item.paidToMe ? `<small>Получено</small>${coins(item.price)}` : '') :
@@ -66,7 +68,7 @@ export function multiFooter(v,f,selected) {
   const hidden=chosen.length-available.filter(i=>selected.has(i.name)).length;
   return `<div class="selection-tools">
       <button data-action="select-all" ${available.length?'':'disabled'}>Выбрать все (${available.length})</button>
-      <button data-action="select-common" title="6–12 знаков без слов, свойств и дизайна, до редкого включительно. Включая оригиналы" ${available.some(ordinary)?'':'disabled'}>Обычные</button>
+      <button data-action="select-common" title="6–12 знаков без слов, свойств, дизайна и мутаций, до редкого включительно. Включая оригиналы" ${available.some(ordinary)?'':'disabled'}>Обычные</button>
       <button data-action="select-none" ${selected.size?'':'disabled'}>Сбросить</button>
     </div>
     <div class="selection-total" aria-live="polite">

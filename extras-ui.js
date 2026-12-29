@@ -7,6 +7,7 @@ import { itemAttrs, closedLabel } from './pages.js';
 import { price } from './currency.js';
 import { builderQuote } from './builder.js';
 import { meltDust } from './rewards.js';
+import { mutationOf } from './mutations.js';
 
 const button=(action,text,attr='',cls='secondary')=>`<button class="${cls} wide" data-action="${action}" ${attr}>${text}</button>`;
 const note=text=>`<p class="note">${text}</p>`;
@@ -22,7 +23,7 @@ function rarities(v) {
     ${note('На редкость влияют длина, повторы, последовательности, зеркала и слова. Календарь может гарантировать ник определённой редкости или выше.')}
     <h3>Особые издания</h3><div class="ug-rarities">${Object.entries(designRates).map(([design,m])=>`<div>
       ${card(example('sun_24',1,design),{size:'mini'})}<span>${design}<small>К выкупу ×${m}</small></span></div>`).join('')}</div>
-    ${button('odds','Шансы и цены')}${button('pass','Imperial Edition · батлпасс')}`];
+    ${button('mutations',icon('sparkle',18)+' Альбом мутаций')}${button('odds','Шансы и цены')}${button('pass','Imperial Edition · батлпасс')}`];
 }
 
 function daily() {
@@ -59,6 +60,7 @@ function network(v) {
       `${note('Приглашения с наградой доступны в общем мире Telegram. Сейчас можно поделиться ссылкой на игру.')}
       ${button('share-game',`${icon('share',18)} Поделиться игрой`)}`}
     ${key('Приглашено',people.length)}${key('Активны',active)}
+    ${v.online&&/^[a-f0-9]{20}$/.test(code)?`<div class="ow-code">Код игрока для поддержки<code>${esc(code)}</code></div>`:''}
     ${ready?button('friends',`Забрать ${ready*5} зарядов`,'','primary'):''}
     ${people.map(p=>`<div class="ug-friend">${avatar(p.label,'',36)}<span>${esc(p.label)}</span>
       <b>${p.ready?icon('check',20):`${p.rolls} / 10`}</b></div>`).join('')}`];
@@ -101,6 +103,7 @@ export function extraSheet(keyName,v,data) {
         <div class="ug-review">${card(i)}</div>
         ${key('Выкуп сейчас',price(i.price))}${key(melt?'После переплавки':'Стоимость',benefit)}
         ${note(melt?'Вместо игровых ₽ ты получишь пыль для дерева улучшений.':'Ты получишь другой ник той же длины и редкости. Дизайн сохранится, цена может измениться.')}
+        ${mutationOf(i)?note(`Мутация «${mutationOf(i).label}» ${melt?'останется в истории выпуска.':'перейдёт на новый ник.'}`):''}
         <div class="warning">${icon('shield')}<p>Выпуск @${esc(i.name)} закроется. ${i.edition===1?'Оригинал исчезнет навсегда. ':''}Отменить действие нельзя.</p></div>
         ${button('back','Оставить в коллекции','','primary')}${button('confirm-recycle',melt?'Переплавить':'Перекрутить','','danger')}`];
     }

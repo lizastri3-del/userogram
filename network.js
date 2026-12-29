@@ -98,7 +98,23 @@ export function onlineSession(endpoint, initData) {
       throw Error('Не удалось открыть платёж. Повтори позже.');
     return data.url;
   }
+  async function inspect(owner,signal) {
+    if(!latest?.owner||!(latest.ownerUntil>Date.now()+offset))throw failure('unauthorized');
+    let response,answer;
+    try {
+      response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({initData,requestId:crypto.randomUUID(),owner}),cache:'no-store',
+        redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',signal});
+      answer=await response.json();
+    }catch{throw failure('offline');}
+    if(response.status===401||response.status===403)throw failure('unauthorized');
+    if(response.status===429)throw failure('rate');
+    const data=answer?.inspection;
+    if(!response.ok||data?.operation!==owner.operation||!Number.isSafeInteger(data.at)||
+      !Object.hasOwn(data,'data')||typeof data.data!=='object')throw failure('offline');
+    return data;
+  }
   // Фильтры только читают данные. Задержавшийся ответ не обновляет профиль.
-  return {request, invoice, current:()=>latest, now:()=>Date.now()+offset,
+  return {request, invoice, inspect, current:()=>latest, now:()=>Date.now()+offset,
     catalog:(f,revision)=>send(null,revision,f)};
 }

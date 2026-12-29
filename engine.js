@@ -9,6 +9,7 @@ import { ordersView, validateOrder } from './orders.js';
 import { PAGE_SIZE, filterItems, filtered, query, valuable } from './catalog.js';
 import { addEnergy, energyView, spinCost } from './energy.js';
 import { finishCard, gradeOf } from './editions.js';
+import { mutationCountsOf, mutationForTicket, mutationOf, mutationTickets } from './mutations.js';
 import { builderQuote } from './builder.js';
 import { incomeAt, collectIncome, meltDust, titlesFor, chooseTitle } from './rewards.js';
 import { networkView, claimFriends, isSpin } from './extras.js';
@@ -66,12 +67,19 @@ function checkCredit(p, amount) {
 }
 
 function secureFloat() {
+  return secureSample();
+}
+
+function secureSample(spare) {
   check(globalThis.crypto?.getRandomValues, 'Не удалось запустить генератор случайных чисел.');
   const [hi, lo] = globalThis.crypto.getRandomValues(new Uint32Array(2));
+  // Верхние 11 бит не входят в 53-битную выборку. Сохраняем четыре из них
+  // отдельно: они независимы и от длины, и от отбрасывания неполной группы.
+  if(spare)spare.bits=hi>>>28;
   return ((hi & 0x1fffff) * 2 ** 32 + lo) / 2 ** 53;
 }
 
-function draw(random, bound) {
+function draw(random, bound, spare) {
   if (typeof bound === 'bigint') {
     check(bound > 0n, 'Свободных ников этой длины нет.');
     if (random !== secureFloat) {
@@ -94,7 +102,7 @@ function draw(random, bound) {
     // Убираем неполную группу исходов даже для триллионов длинных строк.
     const limit = 2 ** 53 - (2 ** 53 % bound);
     let sample;
-    do sample = random() * 2 ** 53;
+    do sample = secureSample(spare) * 2 ** 53;
     while (sample >= limit);
     return sample % bound;
   }
@@ -298,7 +306,7 @@ function weightsFor(pools, luck) {
   return weights;
 }
 
-function planRoll(state, count, luck, bonuses, random) {
+function planRoll(state, count, luck, bonuses, random, spare) {
   const pools = poolsFor(state.pools);
   const picks = [];
   const words = wordRate(luck,bonuses);
@@ -308,7 +316,7 @@ function planRoll(state, count, luck, bonuses, random) {
     // При целой удаче все границы кратны 100: сохраняем старый порядок
     // 100 подбилетов на миллионную долю. Дробной удаче нужны ещё 4 разряда.
     const whole = luck % 100 === 0;
-    const drawId = draw(random, whole ? TOTAL : TOTAL * 10_000);
+    const drawId = draw(random, whole ? TOTAL : TOTAL * 10_000, spare);
     let ticket = whole ? Math.floor(drawId/100)*100 : Math.floor(drawId/10_000);
     const feature = whole ? drawId % 100 * 100 : drawId % 10_000;
     const i = weights.findIndex(weight => (ticket -= weight) < 0);
@@ -385,9 +393,17 @@ function current(state, name) {
 
 // Закрытые выпуски до появления словаря оценивались только по длине.
 // Страница истории и сортировка всего реестра должны использовать одну цену.
-const issuePrice = (name,item) => item.owner === null
-  ? item.paid ?? item.value ?? PRICES[name.length-1]
-  : item.value ?? priceFor(name,item);
+// Сумма закрытия может включать бонус заказа. Только получатель видит
+// выплату; другим остаётся та же оценка, что была у выпуска до закрытия.
+const paidTo = (item,id) => item.owner===null && id!==undefined &&
+  Object.hasOwn(item,'paidTo') && item.paidTo===id;
+function issuePrice(name,item,id) {
+  if(paidTo(item,id) && item.paid!=null)return item.paid;
+  if(item.value!=null)return item.value;
+  // Архив до словаря: закрытие без записанной суммы не получает новую надбавку.
+  if(item.owner===null && item.paid==null)return PRICES[name.length-1];
+  return priceFor(name,item);
+}
 const valuation = (state,name) => issuePrice(name,current(state,name));
 const earnings = (state,p,now) => incomeAt(p,p.owned.reduce((total,name)=>total+valuation(state,name),0),now);
 
@@ -421,10 +437,11 @@ function itemFor(state, id, name, edition = state.names[name].issues.length) {
   return {
     name, edition, finder: publicLabel(state, record.finder), owner: publicLabel(state, item.owner),
     closed: item.owner === null,
-    paidToMe: item.owner === null && Object.hasOwn(item, 'paidTo') && item.paidTo === id,
+    paidToMe: paidTo(item,id),
     foundAt: record.issues[0].issuedAt, issuedAt: item.issuedAt,
-    price: issuePrice(name,item),
+    price: issuePrice(name,item,id),
     design:item.design??'',
+    ...(mutationOf(item) && {mutation:item.mutation}),
     grade:item.grade??gradeOf({name,traits:traitsFor(state,name),word}),
     pinned:mine && !!item.pinned, symbolRate:item.symbolRate??10, traitRate:item.traitRate??10,
     source:item.source??'roll', closedBy:item.closedBy??'',
@@ -587,9 +604,10 @@ export function getCatalog(state,id,f) {
     const item=record.issues[number-1];
     const {owner}=item;
     return {name,edition:number,ask,mine:owner===id,closed:owner===null,
+      mutation:f.mutation ? item.mutation : undefined,
       traits:f.trait?traitsFor(state,name):[],
       luck:f.sort==='luck'?itemLuck(state,name):0,
-      price:!market && (f.sort==='low'||f.sort==='high') ? issuePrice(name,item):0};
+      price:!market && (f.sort==='low'||f.sort==='high') ? issuePrice(name,item,id):0};
   }).reverse();
   const matches=filterItems(rows,market,f,p.trades);
   const offset=pageOffset(matches.length);
@@ -632,6 +650,7 @@ export function getView(state, id, now = Date.now(), {historyLimit=Infinity,mark
     tree, wordCount:WORD_COUNT, wordRate:wordRate(luck,tree.bonuses)/100, patternRate:patternRate(luck)/100,
     rankings: rankingIndex ? rankingIndex.view(id) : rankings(state,id,priceFor,wordInfo),
     journal,
+    mutationCounts:mutationCountsOf(p),
     orders: ordersView(p,owned,now),
     capacity, slots: p.slots, rolls:journal.rolls, historyTotal:p.history.length, discoveries: p.discoveries,
     owned,
@@ -705,7 +724,7 @@ function prepareFinds(state,id,results,now,autoSell,spent=0) {
   const {rolls,first}=progressQuests(state,draft,found,now);
   recordFinds(world,id,found,now,draft);
   const sales=autoSell?found.filter(item=>item.edition>1 && item.name.length>=6 &&
-    !item.traits.length && item.grade<=1 && !item.design):[];
+    !item.traits.length && item.grade<=1 && !item.design && !item.mutation):[];
   const sold=sales.reduce((sum,item)=>sum+item.price,0);
   checkCredit(p,sold-spent);
   seasonProgress(draft,now,{rolls,words,sales:sales.length,originals:first,
@@ -727,7 +746,7 @@ function finishSpin(state,id,results,now,{draft,community,sales,sold}) {
   return {items:refs.map(r=>itemFor(state,id,r.name,r.edition)),sold};
 }
 
-function spin(state,id,action,now,random) {
+function spin(state,id,action,now,random,mutationRandom) {
   const p=state.players[id];
   const {count,autoSell=false}=action;
   check(Number.isInteger(count) && count>=1 && count<=4 && typeof autoSell==='boolean','Проверь режим крутки.');
@@ -748,16 +767,25 @@ function spin(state,id,action,now,random) {
   let pools=state.pools;
   const results=[];
   for(let i=0;i<count;i++){
+    const spare=mutationRandom===secureFloat ? {} : null;
     let best;
     for(let n=0;n<(events.luck?3:1);n++){
-      const plan=planRoll({pools,names:state.names},1,luck,bonuses,random);
+      const plan=planRoll({pools,names:state.names},1,luck,bonuses,random,n===0 ? spare : null);
       const pick=plan.picks[0];
       const design=i<imperial?'Imperial Edition':drawDesign(random,events);
       const card=priced(pick.name,now,design,shop.freeSpins[i]??0);
       if(!best || best.card.value<card.value)best={pick,card,pools:plan.pools};
     }
-    results.push(best);
+    results.push({...best,spare});
     pools=best.pools;
+  }
+  // Все победители Luck Time уже определены. До списания проверяем и этот источник.
+  if(mutationRandom)for(const {card,spare} of results){
+    // В игре 16 равновероятных групп по 625 билетов. Все 200 призовых
+    // билетов в одной группе, только для неё нужен дополнительный выбор.
+    if(spare && spare.bits!==15)continue;
+    const mutation=mutationForTicket(draw(mutationRandom,spare ? mutationTickets/16 : mutationTickets));
+    if(mutation)card.mutation=mutation;
   }
   const prepared=prepareFinds(state,id,results,now,autoSell,cost.units);
   if(cost.charges)addEnergy(p,-cost.charges,now,events);
@@ -766,7 +794,13 @@ function spin(state,id,action,now,random) {
   if(imperial)p.shop.imperial-=imperial;
   p.coins-=cost.units;
   state.pools=pools;
-  return {...finishSpin(state,id,results,now,prepared),cost};
+  const result=finishSpin(state,id,results,now,prepared);
+  // Перекрутка тоже вызывает finishSpin, но открытие засчитывает только spin.
+  for(const {mutation} of result.items)if(mutation){
+    p.mutationCounts??={};
+    p.mutationCounts[mutation]=(p.mutationCounts[mutation]??0)+1;
+  }
+  return {...result,cost};
 }
 
 function buildName(state,id,action,now) {
@@ -842,6 +876,7 @@ function reroll(state,id,action,now,random) {
   const replacement=takeName(next,name.length,random);
   // При перекрутке фиксируем редкость до расчёта цены новой строки.
   const card=priced(replacement,now,item.design,0,item.grade);
+  if(item.mutation)card.mutation=item.mutation;
   card.source='reroll';
   const results=[{pick:{name:replacement,probability:1},card}];
   const prepared=prepareFinds(state,id,results,now,false);
@@ -961,9 +996,9 @@ function trade(state, id, { type, listingId, ask }, now) {
   delete state.listings[listingId];
 }
 
-function perform(state,id,p,action,now,random) {
+function perform(state,id,p,action,now,random,mutationRandom) {
   switch (action.type) {
-    case 'spin':return spin(state,id,action,now,random);
+    case 'spin':return spin(state,id,action,now,random,mutationRandom);
     case 'build':return buildName(state,id,action,now);
     case 'melt':case 'smelt':return melt(state,id,action,now);
     case 'reroll':return reroll(state,id,action,now,random);
@@ -1054,7 +1089,10 @@ function perform(state,id,p,action,now,random) {
 }
 
 const changesIncome=new Set(['spin','build','melt','smelt','reroll','roll','buy','order','sell','purchase']);
-export function act(state, id, action, { now = Date.now(), random = secureFloat } = {}) {
+// В игре оба розыгрыша берут независимые выборки. Прогоны с заданным random
+// подключают мутации только явной передачей второго генератора.
+export function act(state, id, action, { now = Date.now(), random = secureFloat,
+  mutationRandom = random === secureFloat ? secureFloat : null } = {}) {
   const p = playerFor(state, id);
   check(action && typeof action === 'object' && !Array.isArray(action), 'Некорректное действие.');
   const income=changesIncome.has(action.type) || (!p.income && p.owned.length && action.type!=='income')
@@ -1064,7 +1102,7 @@ export function act(state, id, action, { now = Date.now(), random = secureFloat 
   const previous=seller && earnings(state,seller,now).saved;
   const waiting=(action.type==='skill'||action.type==='ascend') && p.energy ? {...p} : null;
   if(waiting)addEnergy(waiting,0,now,activeEvents(state,now));
-  const result=perform(state,id,p,action,now,random);
+  const result=perform(state,id,p,action,now,random,mutationRandom);
   if(waiting)p.energy=waiting.energy;
   if(income)p.income=income;
   if(seller)seller.income=previous;

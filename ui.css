@@ -74,7 +74,7 @@ main,.play-page,.console,.subpage{min-height:0;min-width:0;height:100%}
 .galaxy,.galaxy::before,.galaxy::after{position:absolute;inset:0;pointer-events:none;z-index:-1}
 .galaxy{
   background:linear-gradient(180deg,#101d39aa,transparent 24%,#131e3a34 44%,#101a2df2 87%,#101a2d),
-    url('assets/nebula.webp?v=2.2.0') center 38% / cover no-repeat,
+    url('assets/nebula.webp?v=2.3.0') center 38% / cover no-repeat,
     radial-gradient(ellipse at 42% 34%,#264681,#101a2d 75%);
 }
 .galaxy::before,.galaxy::after{content:"";opacity:.69;background-image:radial-gradient(circle,#cdedff9e 0 .7px,transparent 1px),radial-gradient(circle,#7197ef 0 .85px,transparent 1px),radial-gradient(circle,#97c6ff6e 0 .65px,transparent 1px);
@@ -96,7 +96,7 @@ body[data-theme=violet] .galaxy,body[data-theme=violet] .figure{filter:hue-rotat
 .figure{position:relative;display:grid;place-items:center;width:min(64cqh,63cqw,310px);aspect-ratio:1;flex-shrink:1;animation:drift 6.5s ease-in-out infinite;isolation:isolate;pointer-events:none}
 @keyframes drift{0%,100%{transform:translateY(-1.4%)}50%{transform:translateY(1.6%)}}
 .emblem{position:absolute;width:85%;height:85%;object-fit:contain;filter:drop-shadow(-5px 10px 6px #050e4366) drop-shadow(2px 6px 19px #729dff55);transform:rotate(1deg)}
-.figure::after{content:'';position:absolute;inset:7.5%;transform:rotate(1deg);mask:url('assets/orbit.webp?v=2.2.0') center/contain no-repeat;pointer-events:none}
+.figure::after{content:'';position:absolute;inset:7.5%;transform:rotate(1deg);mask:url('assets/orbit.webp?v=2.3.0') center/contain no-repeat;pointer-events:none}
 .figure .glint{z-index:1;background:white;width:9%;height:10%;--delay:-1.6s}
 .beam{position:absolute;inset:-29%;background:radial-gradient(ellipse,#5285fe59,transparent 52%),radial-gradient(ellipse at 43% 35%,#3ad9ec33,transparent 51%);mask-image:radial-gradient(ellipse closest-side,#000 58%,transparent);z-index:-2}
 .orbit{width:148%;height:44%;border-radius:50%;position:absolute;transform:rotate(-17deg);box-shadow:0 -1px 0 #7ae9ff62,inset 0 -1px #6acaf9ab,0 -1px 6px #61ebff23;mask-image:linear-gradient(160deg,black 10%,#0004 50%,black 78%);z-index:-1}
@@ -104,7 +104,7 @@ body[data-theme=violet] .galaxy,body[data-theme=violet] .figure{filter:hue-rotat
 .orbit i{position:absolute;top:23%;left:5%;width:7px;height:7px;border-radius:50%;background:#a5fff4;box-shadow:0 0 13px 2px #49f5ff}
 .orbit i:nth-child(2){left:auto;top:71%;right:5.7%;width:5px;height:5px;background:#d6beff;box-shadow:0 0 12px 2px #9660ff}
 .orbit i:nth-child(3){left:18%;top:88%;width:4px;height:4px}
-.key{width:24%;aspect-ratio:1;position:absolute;background:url('assets/keys.webp?v=2.2.0') 0 0/300% 100% no-repeat;top:18%;left:-17%;font-size:0;filter:drop-shadow(0 5px 7px #05133680);--delay:-1.5s}
+.key{width:24%;aspect-ratio:1;position:absolute;background:url('assets/keys.webp?v=2.3.0') 0 0/300% 100% no-repeat;top:18%;left:-17%;font-size:0;filter:drop-shadow(0 5px 7px #05133680);--delay:-1.5s}
 .key.k2{top:2%;left:auto;right:-10%;width:21%;background-position:50% 0;--delay:-3.3s}
 .key.k3{top:68%;left:auto;right:-18%;background-position:100% 0;--delay:-.2s}
 @media(prefers-reduced-motion:no-preference){

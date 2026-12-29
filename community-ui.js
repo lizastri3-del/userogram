@@ -3,6 +3,7 @@ import {balance,price,rub} from './currency.js';
 import {avatar} from './game-art.js';
 import {card} from './cards.js';
 import {grades} from './editions.js';
+import {mutationOf} from './mutations.js';
 
 const art = {luck:'sparkle',edition:'gem',energy:'bolt',fusion:'star',exclusive:'crown'};
 const live = v => v.online ? 'LIVE' : 'Лента';
@@ -48,7 +49,7 @@ function findRow(item,now,rank) {
     <div class="cm-person">${portrait(item,38)}${rank ? `<b>#${rank}</b>`:''}</div>
     <div class="cm-info">
       <small><bdi>${esc(item.label)}</bdi>${item.mine?' · Ты':''} · ${ago(now-item.issuedAt)}</small>
-      <small style="color:${grade.color}">${esc(item.design || grade.label)}</small>
+      <small style="color:${mutationOf(item)?.color??grade.color}">${esc(mutationOf(item)?.label || item.design || grade.label)}</small>
       <strong>@${esc(item.name)}</strong>
     </div>
     <span class="cm-mini">${card(item,{size:'tiny'})}</span>
@@ -58,9 +59,10 @@ function findRow(item,now,rank) {
 
 function feed(v,tab) {
   const c = v.community;
-  const tabs = {all:'Все',rare:'Редкие',collections:'Издания'};
+  const tabs = {all:'Все',rare:'Редкие',collections:'Издания',mutations:'Мутации'};
   if (!Object.hasOwn(tabs,tab)) tab = 'all';
-  const items = c.feed.filter(x => tab==='rare' ? x.grade>=1 : tab==='collections' ? x.design : true);
+  const items = c.feed.filter(x => tab==='rare' ? x.grade>=1 : tab==='collections' ? x.design :
+    tab==='mutations'?mutationOf(x):true);
   return `<div class="cm-feed${v.online?' cm-live':''}" role="region" aria-label="${live(v)}">
     <div class="cm-tabs segments">${Object.entries(tabs).map(([key,title]) =>
       `<button class="${key===tab?'chosen':''}" data-action="feed-tab" data-tab="${key}" aria-pressed="${key===tab}">${title}</button>`).join('')}</div>

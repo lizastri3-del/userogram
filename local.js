@@ -429,6 +429,10 @@ export function invoice(amount) {
   if(!session?.current()?.payments)throw Error('Пополнение пока недоступно.');
   return session.invoice(amount);
 }
+export function inspect(owner,signal) {
+  if(!session)throw Error('Для просмотра нужен общий мир.');
+  return session.inspect(owner,signal);
+}
 export function commit(action, expectedRevision) {
   if(action.type==='device-bonus')throw Error('Эта награда больше недоступна.');
   if(session)return session.request(action,expectedRevision);

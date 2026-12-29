@@ -1,11 +1,14 @@
 import { icon, escape as esc, lengthText, date, luck, percent } from './icons.js';
-import { prefs, memoryOnly, storageWarning, newsUnread } from './local.js';
+import { prefs, memoryOnly, storageWarning, newsUnread, gameNow } from './local.js';
+import { ownerAvailable } from './owner-ui.js';
 import { releases } from './releases.js';
 import { avatar } from './game-art.js';
 import { card } from './cards.js';
 import { grades, gradeOf, traitText } from './editions.js';
 import { price, rub, balance } from './currency.js';
 import { itemAttrs, nameBadge, luckAfter } from './pages.js';
+import { mutationProgress } from './mutation-ui.js';
+import { mutationOf } from './mutations.js';
 
 const secondary='pf-btn secondary';
 const button = (action, text, cls=secondary, attrs='') =>
@@ -62,6 +65,7 @@ function menu(v) {
     ${link('orders','target','Заказы коллекционеров',v.orders?.ready||'')}
     ${link('journal','medal','Достижения и слова',j?.ready?`Забрать · ${j.ready}`:`${j?.completed??0} / ${j?.badges?.length??0}`)}
     ${link('open-album','cards','Альбом слов')}
+    ${link('mutations','sparkle','Мутации',mutationProgress(v))}
     ${link('tree-open','tree','Дерево улучшений',`Этап ${v.tree?.stage??1}`)}
     ${link('rules','medal','Об оригиналах')}
     ${link('examples','dice','Посмотреть анимации')}
@@ -77,6 +81,7 @@ function profile(v,preview) {
   const warning=!v.online && storageWarning();
   return `${warning?`<p class="pf-note" role="alert">${esc(warning)}</p>`:''}
     ${showcase(v,false)}
+    ${ownerAvailable(v,gameNow())?link('owner','lock','Панель владельца','Общий мир'):''}
     ${button('titles',`<span><b>Титулы и награды</b><small>Твой вклад · ${rub(v.contribution??0)}</small></span><strong>Выбрать ›</strong>`,'pf-title')}
     <div class="pf-tools">
       ${button('profile-preview',icon('people',19)+'Как меня видят другие','pf-btn secondary pf-preview')}
@@ -127,6 +132,7 @@ function controls(v,i) {
 
 function details(v,i) {
   const grade=grades[gradeOf(i)];
+  const mutation=mutationOf(i);
   const showPrice=!i.closed || i.paidToMe;
   const history=`
     ${row('Выпуск',nameBadge(i))}
@@ -151,7 +157,9 @@ function details(v,i) {
       ${row('Надбавка к цене','+'+price(i.word.bonus))}
       ${button('open-album','Открыть в альбоме слов',secondary,itemAttrs(i))}`:''}`;
   return [grade.label,`<div class="pf-root pf-detail">
-    <div class="pf-face${showPrice?'':' pf-no-price'}">${card(showPrice?i:{...i,price:0})}</div>
+    <div class="pf-face${showPrice?'':' pf-no-price'}">${card(i)}</div>
+    ${mutation?button('mutations',`${icon('sparkle',18)}<span>Мутация · ${mutation.label}</span><small>${percent(mutation.chance)}</small>${icon('right',15)}`,
+      'pf-link sheet-link mu-profile',`data-id="${mutation.id}"`):''}
     ${i.word && !i.closed ? row(`${esc(i.word.label)} слово`,'+'+price(i.word.bonus)) : ''}
     ${controls(v,i)}
     ${fold('Характеристики ника',traits+history)}

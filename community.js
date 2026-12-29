@@ -1,5 +1,6 @@
 import {credit, rub} from './currency.js';
 import {gradeOf} from './editions.js';
+import {mutationOf} from './mutations.js';
 
 const DAY = 86_400_000;
 const energyMemory = 80*60_000;
@@ -19,8 +20,10 @@ function player(state,id) {
 }
 
 // Сохраняем только снимок свойств выпуска. Цена и автор находки переживают продажу.
-function snapshot({name,edition,price,issuedAt,symbolRate=10,design='',grade,traits,word}) {
-  return {name,edition,price,issuedAt,symbolRate,design,grade:gradeOf({name,grade,traits,word})};
+function snapshot(item) {
+  const {name,edition,price,issuedAt,symbolRate=10,design='',grade,traits,word}=item;
+  return {name,edition,price,issuedAt,symbolRate,design,grade:gradeOf({name,grade,traits,word}),
+    ...(mutationOf(item) && {mutation:item.mutation})};
 }
 
 const demo = ref => ref.startsWith('demo:');

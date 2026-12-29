@@ -7,6 +7,9 @@ import { bulkEligible, listItems, multiFooter, ordinary, valuable, visibleItems 
 import { avatar, gameArt } from './game-art.js';
 import { meltDust } from './rewards.js';
 import { handle, itemAttrs } from './pages.js';
+import { mutationOf } from './mutations.js';
+import { mutationBadge } from './mutation-art.js';
+import { mutationProgress } from './mutation-ui.js';
 
 const value = items => price(items.reduce((sum,item) => sum + item.price, 0));
 
@@ -45,6 +48,7 @@ function row(item,selected,proceeds) {
   return `<button class="collection-row${active?' selected':''}" data-action="${selected?'select-item':'detail'}" ${itemAttrs(item)} ${control} style="--rarity:${esc(grade.color)}">
     <span class="collection-main">
       <span class="collection-title">${handle(item)}${item.favorite?icon('star',14):''}</span>
+      ${mutationBadge(item)}
       <small><b>${esc(grade.label)}</b> · ${esc(properties.join(' · '))}${item.luck&&!item.equipped?` · +${luck(item.luck)}`:''}</small>
     </span>
     <span class="collection-meta">
@@ -85,6 +89,10 @@ export function collectionPage(v,f,selected) {
       <button class="quiet" data-action="select" aria-pressed="${!!selected}" ${!selected&&!v.owned.length?'disabled':''}>${selected?'Отмена':'Выбрать'}</button>
       <button class="quiet" data-action="sell-grades" aria-haspopup="dialog" ${f.tab!==0||!v.owned.some(bulkEligible)?'disabled':''}>Продать по редкости</button>
     </div>
+    <div class="mu-strip">
+      <button data-action="mutations">${icon('sparkle',16)} Мутации <b>${mutationProgress(v)}</b>${icon('right',14)}</button>
+      ${f.mutation?`<button data-action="clear-mutation">${mutationOf(f)?.label??'С мутацией'}${icon('close',14)}</button>`:''}
+    </div>
     <div id="items">${collectionItems(v,f,selected)}</div>
     <div class="catalog-pages" aria-live="polite"></div>
     ${selected?`<div class="multi-footer">${multiFooter(v,f,selected)}</div>`:''}
@@ -100,7 +108,7 @@ function furnaceRow(i,fusion,selected) {
   const tag = i.edition===1?'Оригинал':`Выпуск №${esc(i.edition)}`;
   const content = `<span aria-hidden="true">${avatar(i.name,'',34)}</span>
     <span class="fn-meta"><strong>@${esc(i.name)}</strong>
-      <small style="color:${esc(grade.color)}">${esc(grade.label)}</small>
+      <small style="color:${esc(grade.color)}">${esc(grade.label)}${mutationOf(i)?' · '+mutationOf(i).label:''}</small>
       <small class="${furnaceRisk(i)?'fn-warn':''}">${tag}${valuable(i)?' · Особо ценный':''}${locked?' · Защищён':''}</small>
     </span>
     <b class="fn-dust">+${meltDust(gradeOf(i),fusion)} ${icon('sparkle',16)}</b>`;

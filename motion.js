@@ -334,7 +334,7 @@ function makeRow(host, item, scene, count, reduced) {
   };
 }
 
-export async function playRoll(stage, items, { variant, fast, reduced, tick, signal } = {}) {
+export async function playRoll(stage, items, { variant, fast, reduced, tick, signal, discovery=false } = {}) {
   if (signal?.aborted || !items.length) return;
   const doc = stage.ownerDocument;
   const win = doc.defaultView;
@@ -352,6 +352,9 @@ export async function playRoll(stage, items, { variant, fast, reduced, tick, sig
   // показываем актуальную фазу, без очереди запоздалых щелчков.
   const delay = scene===calm ? 0 : 115;
   const until = scene.duration + delay * (rows.length - 1);
+  // Полный хронометраж сохраняется в галерее примеров. В игре не удерживаем
+  // управление во время долгой заставки, даже для нескольких находок.
+  const pace = discovery ? until / (fast ? 440 : 1680) : fast ? 4 : 1;
   const start = win.performance.now();
   let previous = start;
   let slowFrames = 0;
@@ -369,7 +372,7 @@ export async function playRoll(stage, items, { variant, fast, reduced, tick, sig
     function paint(now) {
       if (host.parentNode !== stage || signal?.aborted) return abort();
       try {
-        const time = Math.max(0, now - start) * (fast ? 4 : 1);
+        const time = Math.max(0, now - start) * pace;
         if (now - previous > 35) slowFrames++;
         previous = now;
         const sounds = rows.map((draw, i) => draw(time - i * delay, slowFrames >= 4));

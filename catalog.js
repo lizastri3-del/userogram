@@ -1,11 +1,12 @@
 import { gradeOf } from './editions.js';
+import { mutationOf } from './mutations.js';
 
 // Одинаковая фильтрация для автономной коллекции и страниц общего мира.
 export const PAGE_SIZE = 40;
 export const traits = ['Слово','Повтор','Палиндром','Последовательность'];
 export const sorts = ['new','short','high','low','luck'];
 export const query = f => f.query.trim().toLowerCase().replace(/^@/,'');
-export const filtered = f => f.length || f.original || f.trait || f.maximum || f.minimum;
+export const filtered = f => f.length || f.original || f.trait || f.mutation || f.maximum || f.minimum;
 
 export function protection(item) {
   if(item.closed) return 'Выпуск закрыт';
@@ -19,7 +20,7 @@ export function protection(item) {
 }
 
 export const bulkEligible = item => !protection(item);
-export const valuable = i => !!(i.word || i.name.length<=5 || i.design || gradeOf(i)>=3);
+export const valuable = i => !!(i.word || i.name.length<=5 || i.design || gradeOf(i)>=3 || mutationOf(i));
 export const ordinary = item => bulkEligible(item) && !valuable(item) && !item.traits?.length && gradeOf(item)<=1;
 export const quickSale = item => item.edition>1 && ordinary(item);
 
@@ -39,6 +40,7 @@ export function filterItems(list,market,f,trades) {
   const visible=list.filter(i=>i.name.includes(q) && (!f.original||(i.edition===1&&!i.closed)) &&
     (!f.length||f.length===i.name.length) && (!market || ((!f.maximum||i.ask<=f.maximum) &&
     (!f.minimum||i.ask>=f.minimum))) && (!f.trait||i.traits.includes(f.trait)) &&
+    (!f.mutation || (f.mutation==='any' ? mutationOf(i) : mutationOf(i)?.id===f.mutation)) &&
     (market?f.tab===0||i.mine:f.tab!==2||i.favorite));
   if(f.sort==='short') visible.sort((a,b)=>a.name.length-b.name.length);
   if(f.sort==='high'||f.sort==='low') {

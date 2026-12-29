@@ -1,0 +1,131 @@
+/* Ширина screen уже учитывает безопасные поля Telegram. */
+#hud:not(:empty) {
+  --portrait:36px;
+  --pad:clamp(7px,2cqw,16px);
+  height:52px;
+  padding:0 var(--pad);
+  gap:0;
+  border:1px solid #b2d2ff20;
+  border-radius:17px;
+  background:linear-gradient(108deg,#93baff0d,transparent 52%,#88ffe809),
+    color-mix(in srgb,var(--panel) 82%,transparent);
+  box-shadow:inset 0 1px #ffffff06;
+}
+#hud .counters {display:contents}
+#hud button {
+  height:100%;
+  min-height:0;
+  min-width:44px;
+  padding:0;
+  border:0;
+  background:none;
+  border-radius:12px;
+  color:var(--text);
+  font-size:15px;
+  line-height:1.15;
+  transition:none;
+}
+#hud button:active {transform:none;opacity:.76}
+#hud small {
+  display:flex;
+  align-items:center;
+  gap:3px;
+  color:var(--muted);
+  font-size:12px;
+  font-weight:650;
+  line-height:1.15;
+}
+#hud .ug-profile {
+  container:hud-profile / inline-size;
+  flex:1;
+  justify-content:flex-start;
+  gap:11px;
+  width:auto;
+  text-align:left;
+  box-shadow:none;
+}
+.hud-portrait {
+  position:relative;
+  flex:none;
+  width:var(--portrait);
+  height:var(--portrait);
+  border-radius:50%;
+  box-shadow:0 0 0 1px #b0d1ff38;
+}
+#hud .hud-portrait i {width:16px;height:16px;bottom:-2px;right:-3px;background:var(--card)}
+#hud .ug-profile::before,#hud .ug-profile::after {
+  top:calc(50% - var(--portrait)/2 - 1px);
+  z-index:2;
+  border-color:var(--panel);
+}
+#hud .ug-profile.online::after {left:calc(var(--portrait) - 8px);right:auto}
+.hud-player {min-width:0;display:grid;padding-right:6px}
+.hud-player b {line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
+@container hud-profile (width < 89px) {
+  .hud-player {display:none}
+}
+@container hud-profile (89px <= width < 108px) {
+  .hud-player {padding-right:3px}
+  #hud .hud-player small {display:none}
+}
+#hud .stat {flex:none;position:relative;padding-inline:clamp(9px,3cqw,32px)}
+#hud .stat+.stat::before {
+  content:"";
+  position:absolute;
+  left:0;
+  height:54%;
+  width:1px;
+  background:#adc8ff24;
+}
+#hud .stat>span {display:grid;gap:3px;justify-items:center}
+#hud .ug-capacity {gap:6px}
+#hud .ug-capacity .ic {color:var(--blue)}
+#hud .ug-capacity em {font-style:normal;color:var(--muted);font-size:inherit}
+#hud .ug-capacity.nearly-full :is(b,em,.ic) {color:var(--gold)}
+#hud .luck b {display:flex;align-items:center;gap:4px;color:#90edc6}
+#hud .luck img {width:16px;height:16px;filter:none}
+#hud .ug-wallet {justify-content:flex-end;padding-right:0;min-width:clamp(104px,22cqw,162px)}
+#hud .ug-wallet>span {justify-items:end}
+#hud .ug-wallet b {font-size:17px;letter-spacing:-.02em}
+#hud .ug-wallet small {color:var(--accent);font-weight:800}
+#hud time {color:var(--light);font-weight:600}
+#hud .ug-wallet time {margin-left:3px}
+
+@container screen (width < 460px) {
+  #hud:not(:empty) {--portrait:32px;height:48px;border-radius:15px}
+  #hud button {font-size:13px}
+  #hud small {font-size:11px}
+  #hud .ug-profile {gap:7px}
+  #hud .stat {padding-inline:clamp(4px,2cqw,9px)}
+  #hud .ug-capacity {flex-direction:column;gap:2px;font-size:12px}
+  #hud .ug-wallet {min-width:90px}
+  #hud .ug-wallet b {font-size:15px}
+  #hud .ug-wallet.large b {font-size:13px}
+}
+@container screen (width < 340px) {
+  #hud .stat {padding-inline:4px;font-size:12px}
+  #hud .ug-wallet {min-width:0}
+  #hud .ug-wallet b {font-size:14px}
+  #hud .ug-wallet.large b {font-size:12px}
+  #hud small {font-size:10px}
+}
+@container screen (width < 310px) {
+  #hud:not(:empty) {--pad:5px}
+  #hud .stat {padding-inline:3px}
+  #hud .ug-capacity.large {flex-direction:row;gap:3px;font-size:11px}
+  #hud .ug-capacity.large b {display:grid;justify-items:start;gap:2px}
+  #hud .ug-capacity.large .ic {width:14px}
+  #hud .ug-wallet.large b {font-size:11px}
+}
+@container screen (width < 280px) {
+  #hud .ug-capacity.large .ic {display:none}
+  #hud .luck img {width:12px;height:12px}
+  #hud .luck b {gap:2px;font-size:11px}
+}
+@container screen (height < 420px) {
+  #hud:not(:empty) {--portrait:28px;height:38px;border-radius:12px}
+  #hud button {font-size:13px}
+  #hud small {font-size:10px}
+  #hud .stat>span {gap:1px}
+  #hud .ug-wallet b {font-size:14px}
+}
