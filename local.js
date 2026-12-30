@@ -259,7 +259,7 @@ export const systemMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const defaults = {
   sound:true, haptic:true, fast:false, reduced:false,
   theme:'ocean', typeface:'jet', trail:'classic', dial:'rainbow', hints:true, count:1,autoSell:false,
-  classicRoll:true, learned:0
+  classicRoll:true, learned:0, keySet:'all'
 };
 export const prefs = {};
 // Не записывать временное системное ограничение в настройки профиля.

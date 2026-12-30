@@ -19,7 +19,7 @@
   text-align:left;padding:0 6px;line-height:1.25;text-wrap:balance;
   font-size:clamp(12px,3.8cqw,15px);font-variant-numeric:tabular-nums;
 }
-#hud #notice~.ug-profile,#hud #notice~.counters .stat:not(.ug-wallet){display:none}
+#hud #notice~.ug-profile{display:none}
 #hud button {
   height:100%;
   min-height:0;
@@ -70,11 +70,11 @@
 .hud-player {min-width:0;display:grid;padding-right:6px}
 .hud-player b {line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
 @container hud-profile (width < 89px) {
-  .hud-player {display:none}
+  .hud-player {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 }
 @container hud-profile (89px <= width < 108px) {
   .hud-player {padding-right:3px}
-  #hud .hud-player small {display:none}
+  #hud .hud-player small {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 }
 #hud .stat {flex:none;position:relative;padding-inline:clamp(9px,3cqw,32px)}
 #hud .stat+.stat::before {
@@ -90,8 +90,7 @@
 #hud .ug-capacity .ic {color:var(--blue)}
 #hud .ug-capacity em {font-style:normal;color:var(--muted);font-size:inherit}
 #hud .ug-capacity.nearly-full :is(b,em,.ic) {color:var(--gold)}
-#app[data-page-id=names] #hud .ug-capacity,
-#app[data-page-id=roll] #hud .ug-capacity:not(.nearly-full) {display:none}
+
 #hud .ug-capacity.nearly-full {background:color-mix(in srgb,var(--gold) 9%,transparent);font-size:12px}
 #hud .ug-wallet {justify-content:flex-end;padding-right:0;min-width:clamp(104px,22cqw,162px)}
 #hud .ug-wallet>span:not([hidden]) {justify-items:end}

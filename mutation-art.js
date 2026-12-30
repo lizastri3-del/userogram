@@ -84,7 +84,55 @@ const singularity = pair(`
   </g>${star(172,48,9)}${star(47,92,6)}`);
 
 // У маленьких пиктограмм собственный контур, читаемый при 14–16 px.
+const ripple = pair(`
+  <g transform="translate(95 75) rotate(-8)">
+    ${repeat(3,i=>`<ellipse rx="${30+i*32}" ry="${10+i*13}" stroke-width="${5-i}" opacity="${1-i*.22}"/>`)}
+    <path d="M-59 7A62 23 0 0 0 59 7" stroke="white" stroke-width="3"/>
+    <path d="M0-57C-5-45-14-36-14-27A14 14 0 0 0 14-27C14-36 5-45 0-57Z" fill="currentColor"/>
+    <path d="M-7-32Q-11-24-4-21" stroke="white" stroke-width="4"/>
+    <ellipse class="um-fine" rx="120" ry="48" stroke-dasharray="16 10 2 6" stroke-width="2"/>
+  </g>${star(157,65,8)}`);
+
+const meteor = pair(`
+  <path d="M45 77L195-11 60 95Q37 106 45 77Z" fill="currentColor" stroke="none"/>
+  <path d="M54 85L161 12M92 93L176 37M17 60L71 24" stroke-width="4"/>
+  <path d="M54 85L134 31" stroke="white" stroke-width="4"/>
+  <path class="um-fine" d="M8 43L68 3M118 91L218 24M159 86L184 69" stroke-width="2"/>
+  ${star(54,85,21)}${star(92,93,9)}${star(17,60,7)}`);
+
+const bloom = pair(`
+  <path d="M94 69Q143 26 200 44Q159 72 94 69M92 68Q60 18 2 32Q38 64 92 68"
+    fill="currentColor" fill-opacity=".26" stroke-width="3"/>
+  <g transform="translate(92 65) rotate(12)">
+    ${repeat(6,i=>`<path transform="rotate(${60*i})" d="M0-5C-42-34-10-66 0-52C10-66 42-34 0-5Z"
+      stroke-width="3" fill="currentColor" fill-opacity="${i%2 ? .28 : .5}"/>`)}
+    <circle r="10" fill="white" stroke-width="3"/>
+    <circle class="um-fine" r="18" stroke="white" stroke-dasharray="1 8.42" stroke-width="3"/>
+  </g>${star(167,27,8)}${star(33,88,6)}`);
+
+const pulse = pair(`
+  <path class="um-fine" d="M0 37H184M0 99H184M29 12V117M60 12V117M91 12V117M122 12V117M153 12V117"
+    opacity=".5" stroke-dasharray="3 5" stroke-width="2"/>
+  <path d="M-5 68H43L60 49 75 82 92 11 109 112 124 55 138 68H212" stroke-width="7"/>
+  <path d="M75 82L92 11 109 112 124 55" stroke="white" stroke-width="3"/>
+  <circle cx="158" cy="68" r="13" fill="currentColor" opacity=".35"/>
+  <circle cx="158" cy="68" r="6" fill="white"/>`);
+
+const portal = pair(`
+  <g transform="translate(92 64) rotate(26)">
+    <circle r="47" stroke-width="19" opacity=".19"/>
+    <circle r="54" stroke-width="5" stroke-dasharray="81 14 8 10"/>
+    <circle r="37" stroke="white" stroke-width="4" stroke-dasharray="42 16"/>
+    <circle class="um-fine" r="64" stroke-width="2" stroke-dasharray="1 9"/>
+    ${star(0,-54,13)}${star(0,37,8)}
+  </g>`);
+
 const motifs = new Map([
+  ['ripple', [ripple, '<path d="M12 2Q5 12 12 12Q19 12 12 2Z" fill="currentColor"/><ellipse cx="12" cy="16" rx="10" ry="4"/><path d="M9 16H15"/>']],
+  ['meteor', [meteor, '<circle cx="7" cy="17" r="4" fill="currentColor"/><path d="M4 13L15 3M9 15L21 3M11 20L20 11"/>']],
+  ['bloom', [bloom, '<path d="M12 8C4-6-6 10 8 12C-6 20 10 30 12 16C20 30 30 14 16 12C30 4 14-6 12 8Z"/><circle cx="12" cy="12" r="2"/>']],
+  ['pulse', [pulse, '<path d="M2 12H6L9 4 13 20 16 9 18 12H22"/>']],
+  ['portal', [portal, '<circle cx="12" cy="12" r="9" stroke-dasharray="23 5"/><circle cx="12" cy="12" r="5"/><circle cx="19" cy="6" r="1.5" fill="currentColor"/>']],
   ['echo', [echo, '<ellipse cx="8" cy="12" rx="5" ry="8"/><path d="M12 4a5 8 0 0 1 0 16M17 5a5 8 0 0 1 0 14"/>']],
   ['constellation', [constellation, '<path d="M4 16L10 5 20 10 15 19Z"/><g fill="currentColor"><circle cx="4" cy="16" r="2"/><circle cx="10" cy="5" r="2"/><circle cx="20" cy="10" r="2"/><circle cx="15" cy="19" r="1.5"/></g>']],
   ['discharge', [discharge, '<path fill="currentColor" d="M14 2L4 14H11L9 22 20 9H13Z"/>']],

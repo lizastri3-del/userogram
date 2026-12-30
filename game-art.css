@@ -45,47 +45,90 @@
 .ug-avatar {
   position:relative;
   isolation:isolate;
-  border-radius:50%;
-  background:linear-gradient(145deg,hsl(var(--avatar-tone,204) 72% 45%),hsl(calc(var(--avatar-tone,204) + 35) 68% 28%));
-  box-shadow:inset 0 0 0 1px #ffffff18;
+  width:var(--avatar-size);
+  max-width:100%;
+  aspect-ratio:1;
+  container-type:inline-size;
   color:#fff;
   line-height:1;
+  --face-inset:0%;
+}
+/* 70% of the 124-unit canvas puts the photo edge under the ring at r=44. */
+.ug-avatar.ug-framed {--face-inset:15%}
+.ug-avatar>.ug-initial,.ug-avatar>.ug-photo {
+  position:absolute;
+  inset:var(--face-inset);
+  border-radius:50%;
+  background:hsl(var(--avatar-tone,204) 72% 26%);
+  background:linear-gradient(145deg,oklch(51% .14 var(--avatar-tone,204)),oklch(36% .12 calc(var(--avatar-tone,204) + 35)));
+  pointer-events:none;
 }
 .ug-avatar>.ug-initial {
-  position:absolute;
-  inset:0;
   display:grid;
   place-items:center;
-  font:750 .44em/1 Manrope,system-ui,sans-serif;
+  overflow:hidden;
+  white-space:nowrap;
+  font:700 44cqi/1 system-ui,sans-serif;
   letter-spacing:0;
   text-shadow:0 1px 3px #1117;
+  box-shadow:inset 0 0 0 1px #ffffff18;
 }
-.ug-avatar>.ug-initial.pair {font-size:.36em}
+.ug-avatar>.ug-initial.pair {font-size:33cqi}
+.ug-framed>.ug-initial {font-size:31cqi}
+.ug-framed>.ug-initial.pair {font-size:22cqi}
+@container (width <= 52px) {
+  .ug-framed>.ug-initial {font-size:33cqi}
+  .ug-framed>.ug-initial.pair {font-size:24cqi}
+}
 .ug-avatar>.ug-photo {
-  position:absolute;
-  inset:0;
-  width:100%;height:100%;
+  width:calc(100% - 2 * var(--face-inset));
+  height:calc(100% - 2 * var(--face-inset));
   object-fit:cover;
-  border-radius:50%;
-  background:inherit;
-  pointer-events:none;
   opacity:0;
 }
 .ug-avatar>.ug-photo.loaded {opacity:1}
 .ug-avatar>.ug-rim {
   position:absolute;
-  inset:-25%;
-  width:150%;
-  height:150%;
-  max-width:none;
+  inset:0;
+  width:100%;
+  height:100%;
+  border-radius:0;
   pointer-events:none;
-  filter:drop-shadow(0 1px 1.5px #090a0d99);
+  filter:drop-shadow(0 1px 1px #090a0d99);
 }
-
+.hud-portrait>.ug-avatar {display:block;width:100%}
+#hud .ug-profile {--framed-size:calc(var(--portrait) + 10px)}
+@container screen (height < 428px) {
+  #hud .ug-profile {--framed-size:37px}
+}
+#hud .hud-portrait:has(.ug-framed) {
+  width:var(--framed-size);
+  height:var(--framed-size);
+  box-shadow:none;
+}
+#hud .ug-profile:has(.ug-framed)::before,#hud .ug-profile.online:has(.ug-framed)::after {
+  box-sizing:border-box;
+  width:10px;height:10px;
+  top:calc(50% - var(--framed-size)/2 + 1px);
+  left:-3px;
+}
+#hud .ug-profile.online:has(.ug-framed)::after {left:calc(var(--framed-size) - 7px)}
+.pf-identity>.ug-framed {width:82px}
+.cm-link>.ug-framed {width:38px}
+.cm-person>.ug-framed {width:42px}
+.sh-frames .sh-frame {justify-content:flex-start}
+.sh-frame>.primary:last-child,.sh-frame>progress:last-child {margin-top:auto}
+.sh-frame>b,.sh-frame>small {max-width:100%;text-wrap:balance}
+@container screen (width < 312px) {
+  .sh-frame>small {letter-spacing:-.03em}
+}
+.sh-frame .ug-framed {width:72px}
+.sh-sheet>.ug-framed {width:126px}
+.ug-fit>.ug-framed {width:min(210px,54dvh)}
 /* Выбираем нужную грань из одного листа. Поворот и разлёт задаёт крутка. */
 body[data-trail=prism] :is(.sample-sign i,.ug-roll-spark,.uc-spark),
 body[data-trail=classic] :is(.ug-roll-spark,.uc-spark):nth-last-child(4n) {
-  background:url('assets/shards.webp?v=2.4.5') var(--cut,0 0) / 200% 200% no-repeat;
+  background:url('assets/shards.webp?v=2.5.3') var(--cut,0 0) / 200% 200% no-repeat;
   clip-path:none;box-shadow:none;border-radius:0;
 }
 body[data-trail=prism] :is(.sample-sign i,.ug-roll-spark) {width:.38em;height:.38em}
@@ -99,13 +142,13 @@ body[data-trail=prism] :is(.sample-sign i,.ug-roll-spark,.uc-spark):nth-last-chi
 .prize::before {
   content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
   background:linear-gradient(180deg,#0b14252b,#101929fa 84%),
-    url('assets/nebula.webp?v=2.4.5') center 40% / cover no-repeat;
+    url('assets/nebula.webp?v=2.5.3') center 40% / cover no-repeat;
 }
 .prize p {padding-inline:10px}
 @media(prefers-reduced-motion:no-preference) {
   body:not(.reduced) .prize::after {
     content:"";position:absolute;top:-57px;z-index:-1;width:245px;height:245px;
-    background:url('assets/nova.webp?v=2.4.5') 0 0 / 400% 300% no-repeat;
+    background:url('assets/nova.webp?v=2.5.3') 0 0 / 400% 300% no-repeat;
     filter:brightness(1.16);
     mix-blend-mode:screen;pointer-events:none;
     animation:ug-nova .71s steps(1,end) both;

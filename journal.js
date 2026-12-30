@@ -1,3 +1,4 @@
+import { mutationOf } from './mutations.js';
 import { isSpin } from './extras.js';
 
 const SET_SIZE = 3;
@@ -20,6 +21,7 @@ function count(value) {
 }
 
 function findings(state, p, wordInfo) {
+  const keys = {all:{},short:{},mutated:{}};
   const lengths = new Set();
   const traits = new Set();
   const seen = new Set();
@@ -34,6 +36,12 @@ function findings(state, p, wordInfo) {
     const issue = record?.issues?.[edition-1];
     const source = issue?.source;
     if (source === 'builder' || source === 'device') continue;
+    const letter = name[0];
+    if (/^[a-z0-9]$/.test(letter)) {
+      keys.all[letter] ??= {name,edition};
+      if (name.length <= 6) keys.short[letter] ??= {name,edition};
+      if (mutationOf(issue)) keys.mutated[letter] ??= {name,edition};
+    }
     if (isSpin(source)) rolls++;
     else rerolls++;
     const properties = record?.traits ?? [];
@@ -56,7 +64,7 @@ function findings(state, p, wordInfo) {
   const categories = [...groups.values()];
   const sets = categories.filter(group => group.words.length >= SET_SIZE).length;
   return {
-    discoveries: count(p.discoveries ?? first), rolls, rerolls, repeats, lengths: lengths.size, traits: traits.size,
+    keys, discoveries: count(p.discoveries ?? first), rolls, rerolls, repeats, lengths: lengths.size, traits: traits.size,
     album: { words, categories, sets, goal: SET_SIZE },
   };
 }
@@ -74,7 +82,7 @@ export function rememberCollection(state,p) {
 
 export function journalView(state, id, wordInfo) {
   const p = playerFor(state, id);
-  const { discoveries, rolls, rerolls, repeats, lengths, traits, album } = findings(state, p, wordInfo);
+  const { keys, discoveries, rolls, rerolls, repeats, lengths, traits, album } = findings(state, p, wordInfo);
   const originals = p.originalsReached ? ORIGINALS : originalCount(state,p);
   const stage = count(p.tree?.stage ?? 1);
   const largest = album.categories.reduce((max, group) => Math.max(max, group.words.length), 0);
@@ -104,7 +112,7 @@ export function journalView(state, id, wordInfo) {
   const completed = ready + badges.filter(b => b.claimed).length;
   const next = TITLES.find(([goal]) => goal > completed);
   const title = TITLES.filter(([goal]) => goal <= completed).at(-1)[1];
-  return { badges, ready, completed, title, next: next && { goal: next[0], title: next[1] }, album, rolls, rerolls };
+  return { keys, badges, ready, completed, title, next: next && { goal: next[0], title: next[1] }, album, rolls, rerolls };
 }
 
 function award(p, badges) {

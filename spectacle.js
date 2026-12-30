@@ -13,39 +13,39 @@ const themes = [
   ['code',          '#6dffba','#55f7ef',2],
   ['split',         '#ff8ac6','#48f4ff',4],
   ['singularity',   '#ffb579','#ff6388',1],
-  ['aurora',        '#77ffe0','#bc8bff',7],
-  ['black',         '#daeaff','#859bff',5],
-  ['kintsugi',      '#ffd78c','#fff0ad',6],
-  ['imperial',      '#ffe48c','#ff8356',6],
+  ['ripple',        '#77eaff','#548dff',0,7],
+  ['meteor',        '#ffbf78','#ff7052',1,11],
+  ['bloom',         '#ffacd9','#eb78ff',4,14],
+  ['pulse',         '#ff819d','#ff477e',1,5],
   ['star',          '#76edff','#8391ff',0],
   ['moon',          '#e0b0ff','#8398ff',3],
   ['sun',           '#ffe49a','#ffa656',6],
   ['prism',         '#ffbbd9','#c18aff',4],
   ['zenith',        '#fff2a1','#9ecaff',7],
+  ['portal',        '#b6a2ff','#64f5ff',3,8],
 ];
-const editions = ['Aurora Edition','Black Edition','Kintsugi Edition','Imperial Edition'];
-const stones = [11,11,11,13,12,14,11,12,15,15];
-const tierMist = [0,0,0,6,3,4,0,7,5,6];
+const stones = [11,11,11,13,12,14,11,12,15,15,12,13,14,15];
+const tierMist = [0,0,0,6,3,4,0,7,5,6,2,1,3,6];
 // У тонированной вспышки nova сохраняются белая сердцевина и прозрачность.
 const hues = [157,-19,110,229,291,180,1,142];
-const tint = ['','','','#ffdc99','#d0a6ff','#ff9fbf','#92efff','#a5baff','#ffd7f3','#ffea97'];
+const tint = ['','','','#ffdc99','#d0a6ff','#ff9fbf','#92efff','#a5baff','#ffd7f3','#ffea97','#acff84','#ff9471','#e4caff','#fff7a1'];
 const sealXY = i => `${i%4*100/3}% ${Math.floor(i/4)*100/3}%`;
 
 export function lightOf(item) {
   if (!isDiscovery(item)) return null;
   const mutation = mutationOf(item);
-  const edition = editions.indexOf(item.design);
   const word = item.word?.tier;
   const grade = gradeOf(item);
   const mark = mutation ? themes.findIndex(row=>row[0]===mutation.id) : -1;
-  const emblem = mark >= 0 ? mark : edition >= 0 ? edition+7 :
+  const emblem = mark >= 0 ? mark :
     [1,2,3].includes(word) ? 10+word : stones[grade];
-  const [theme,main,second,mist] = themes[emblem];
-  const pure = !mutation && edition<0 && !word;
-  const level = grade >= 8 || mark===6 || edition===3 ? 3 :
-    grade >= 6 || mark >= 3 || edition >= 0 ? 2 : 1;
-  return {theme,emblem,level,main:pure&&tint[grade]||main,
-    second:mutation&&edition>=0 ? themes[edition+7][1] : second,
+  const [theme,base,second,mist,seal=emblem] = themes[emblem];
+  const main=mark>=7 ? mutation.color||base : base;
+  const pure = !mutation && !word;
+  const level = grade >= 8 || mark===6 ? 3 :
+    grade >= 6 || mark >= 3 ? 2 : 1;
+  return {theme,emblem:seal,level,main:pure&&tint[grade]||main,
+    second,
     mist:pure?tierMist[grade]:mist};
 }
 
@@ -70,6 +70,18 @@ const compass = `<circle r="77" stroke-dasharray=".8 5.25" opacity=".8"/>
 
 // Каждая фигура рисуется под буквами, на одном общем слое из двух половин.
 // Статичные контуры переиспользуются; никаких идентификаторов SVG между строками.
+const gates = repeat(2,i=>{
+  const r=i?95:134;
+  return `<g stroke="${i?'currentColor':'var(--fx-main)'}">
+    <circle r="${r}" opacity=".21" stroke-width="10"/>
+    <circle r="${r}" stroke-width="3" stroke-dasharray="${i?'88 14 4 43':'120 20 6 22'}"/>
+    <path d="M0 ${-r}A${r} ${r} 0 0 1 ${r} 0" stroke="white" stroke-width="2"/>
+    ${star(r,0,13)}${star(-r,0,7)}</g>`;
+});
+function spinGates(groups,turn) {
+  groups[0].style.transform=`rotate(${turn}deg)`;
+  groups[1].style.transform=`rotate(${55-turn*1.35}deg)`;
+}
 function pattern(theme) {
   switch(theme) {
     case 'echo':
@@ -109,19 +121,21 @@ function pattern(theme) {
         <path fill="currentColor" opacity=".67" d="M-229-5Q-81 70 232 0Q62 111-229-5"/>
         ${repeat(4,i=>`<ellipse rx="${212-i*13}" ry="${52+i*5}" opacity="${.9-i*.18}" stroke-dasharray="119 34 56 33"/>`)}
         ${star(70,-81,14)+star(-105,14,10)}</g>`;
-    case 'aurora':
-      return twin(repeat(8,i=>`<path transform="translate(0 ${i*4})" opacity="${.86-.09*i}"
-        d="M-218-37C-122-217-64 4 25-97S132-48 218-86" stroke-width="${i===0?2.5:1}"/>`)+star(25,-97,9));
-    case 'black':
-      return '<circle r="106" fill="#020311" stroke-width="2.7"/><circle r="118" stroke-width=".6"/>'+
-        trace('M-120 0A120 120 0 0 1 120 0','stroke-width="2"')+star(81,-70,24)+star(-85,64,11);
-    case 'kintsugi':
-      return twin(trace('M-172-155L-163-114 -120-105 -115-78 -85-54 -12-67 50-115 79-107 106-151','stroke-width="2"')+
-        '<path d="M-187-43L-165-79 -115-78M-85-54L-60-117 -34-132M50-115L88-129 148-84 187-100"/>'+star(-115,-78,9));
-    case 'imperial':
-      return twin(trace('M-200-103Q-180-45-84-50L-143-116Q-87-72-38-85L0-145 38-85Q98-69 143-116L84-50')+
-        repeat(8,i=>`<path transform="rotate(${i*6-26})" d="M-111 63Q-129 52-158 55Q-131 73-111 63" fill="currentColor" opacity=".7"/>`)+
-        star(0,-145,10)+star(-143,-116,8)+star(143,-116,8));
+    case 'ripple':
+      return twin(repeat(3,i=>`<ellipse cx="84" rx="${45+48*i}" ry="${39+43*i}"
+        stroke-width="${3-i}" opacity="${1-i*.23}"/>`));
+    case 'meteor':
+      return repeat(7,i=>{
+        const x=i*59-190,y=(i*97)%217-104;
+        return `<path d="M${x} ${y}l142-158-136 161Z" fill="currentColor"/>`+star(x,y,7+i%4);
+      });
+    case 'bloom':
+      return repeat(10,i=>`<path transform="rotate(${36*i})" d="M0-20Q-73-90 0-151Q73-90 0-20Z"
+        fill="currentColor" fill-opacity=".19" stroke-width="2"/>`);
+    case 'pulse':
+      return '<path stroke-width="4" d="M-210 0H-160L-124-56 -89 36 -56-127 -14 119 27-44 53 0H89L116-69 145 38 162 0H208"/>';
+    case 'portal':
+      return gates;
     case 'prism':
       return twin(repeat(4,i=>`<path transform="rotate(${i*45})" d="M-70-71L0-140 72-70 0-107Z" opacity=".7"/>`)+
         trace('M-200 0L-110-89 -56-89 -9-134 103-53 145-94 208-30')+star(-110,-89,13));
@@ -225,6 +239,23 @@ function ink(theme,count) {
   switch(theme) {
     case 'echo':
       return '<span class="uf-scan"></span><span class="uf-scan"></span>';
+    case 'ripple':
+      // The leading @ and its .07em gap offset each monospaced glyph.
+      return repeat(count,i=>`<i style="left:calc(50% + ${i+1-count/2}ch + .035em)"></i>`);
+    case 'meteor':
+      return svg(repeat(8,i=>`<g>
+        <path d="M0 0L${i%2?53:84} ${i%2?-36:-57} 3 2Z" fill="currentColor" stroke="none"/>
+        <path d="M0 0L23-15" stroke="white" stroke-width="1.2"/>
+        ${star(0,0,5+i%4)}</g>`));
+    case 'bloom':
+      return svg(repeat(2,side=>`<g transform="translate(${side?'301 79':'59 33'})">
+        ${repeat(6,i=>`<path transform="rotate(${i*60})" d="M0-3C-21-19-4-35 0-29C4-35 21-19 0-3Z"
+          fill="currentColor" fill-opacity=".38" stroke-width="1.4"/>`)}
+        <circle r="4" fill="white"/></g>`));
+    case 'pulse':
+      return svg(trace('M4 79H57L72 72 82 83 92 56 103 91 113 73 123 79H206L220 71 233 83 245 51 258 92 269 70 282 79H356'));
+    case 'portal':
+      return svg(gates,'-200 -160 400 320');
     case 'constellation': {
       const n=Math.max(3,Math.min(count,9));
       const coords=Array.from({length:n},(_,i)=>[Math.round(54+276*i/(n-1)),[19,9,23,14,7,17,11][i%7]]);
@@ -256,6 +287,8 @@ function inscribe(face,theme,count) {
   layer.className=`uf-etch uf-${theme}`;
   layer.setAttribute('aria-hidden','true');
   layer.innerHTML=ink(theme,count);
+  if(theme==='ripple')layer.style.fontSize=face.querySelector('.uc-name')?.style.getPropertyValue('--uc-font')||'12cqw';
+  const petals=theme==='bloom'?layer.querySelectorAll('path'):[];
   face.append(layer);
   const letters=theme==='mirror'||theme==='split' ?
     face.querySelectorAll('.ug-roll-glyph,.uc-name') : [];
@@ -270,6 +303,30 @@ function inscribe(face,theme,count) {
     const step=smooth(p/.76);
     layer.style.opacity=alpha;
     switch(theme){
+      case 'ripple':
+        for(let i=0;i<count;i++){
+          const age=clamp((p-.34*i/Math.max(1,count-1))/.66);
+          paint(layer.children[i],.8*Math.sin(Math.PI*age),`translate(-50%,-50%) scale(${.35+2.55*out(age)})`);
+        }
+        break;
+      case 'meteor':
+        nodes.forEach((g,i)=>{
+          const age=clamp((p-.057*(i*5%8))/.6);
+          paint(g,Math.sin(Math.PI*age),`translate(${64+42*i-185*age}px,${-12+i%3*12+126*age}px)`);
+        });
+        break;
+      case 'bloom':
+        petals.forEach((petal,i)=>{
+          const open=out((p-.04*(i%6)-.08*(i>5))/.59);
+          paint(petal,open,`rotate(${60*i+38*(1-open)}deg) scale(${.23+.77*open},${.44+.56*open})`);
+        });
+        break;
+      case 'portal':
+        spinGates(nodes,165*p);
+        break;
+      case 'pulse':
+        line.style.strokeDashoffset=1-clamp(p/.8);
+        break;
       case 'echo':
         paint(a,1,`translateX(${smooth(p/.68)*850}%)`);
         paint(b,.65,`translateX(${smooth((p-.18)/.75)*850}%)`);
@@ -326,6 +383,7 @@ export function mountSky(parent,item,compact=false,outro=false) {
   parent.style.setProperty('--fx-hue',hues[mist]+'deg');
   sky.style.setProperty('--fx-mist', `${mist%4*100/3}% ${Math.floor(mist/4)*100}%`);
   sky.style.setProperty('--fx-seal',sealXY(emblem));
+  const etched=!!mutationOf(item) && !(outro&&compact);
   const crowned=!compact&&!outro;
   sky.innerHTML=artwork(light,compact,crowned);
   parent.append(sky);
@@ -353,7 +411,7 @@ export function mountSky(parent,item,compact=false,outro=false) {
       detail?.remove();
       detail=null;
     }
-    if(emblem<7 && t>=0 && !frugal && !(outro&&compact)) {
+    if(etched && t>=0 && !frugal) {
       if(!detail&&t<.42) {
         const face=parent.querySelector('.ug-roll-plate,.uc-full:not(.uc-rolling)');
         if(face)detail=inscribe(face,theme,item.name.length);
@@ -389,14 +447,17 @@ export function mountSky(parent,item,compact=false,outro=false) {
         case 'code':pose+=` translateY(${(t+.28)*7}%)`;break;
         case 'split':pose+=` skewX(${(1-hit)*pull*13}deg)`;break;
         case 'discharge':pose+=` scaleY(${.72+.28*pull+.18*wave})`;break;
-        case 'aurora':pose+=` translateX(${7*Math.sin(t*2.8)}%) skewY(${10*Math.sin(t*3.4)}deg)`;break;
-        case 'black':pose+=` rotate(${-16*t-28*settle}deg) scale(${1.16-.24*pull+.17*hit})`;break;
-        case 'kintsugi':pose+=` scaleX(${.87+.16*pull+.08*hit})`;break;
-        case 'imperial':pose+=` scaleY(${.53+.47*rush})`;break;
+        case 'ripple':pose=`scale(${.68+.72*settle})`;break;
+        case 'meteor':pose+=` translate(${-39*t}%,${54*t}%)`;break;
+        case 'bloom':pose=`rotate(${-27+36*settle}deg) scale(${.54+.62*settle})`;break;
+        case 'pulse':pose+=` scaleY(${.5+.64*Math.sin(2*Math.PI*t)**2})`;break;
+        case 'portal':
+          if(!detail)spinGates(map.children,84*t);
+          break;
         case 'sun':case 'prism':case 'zenith':pose+=` rotate(${t*7+27*(settle-.5)}deg)`;break;
         case 'moon':pose+=` rotate(${-17*t}deg)`;break;
       }
-      paint(map,clamp(.24*rush+.32*pull+.47*wave)*after,pose);
+      paint(map,theme==='portal'&&detail ? 0 : clamp(.24*rush+.32*pull+.47*wave)*after,pose);
       paint(ring,wave*(.72+.16*level/3),`scale(${.36+1.04*out(t/.84)})`);
       if(rays)paint(rays,wave*.83,`scale(${.46+.76*out(t/.67)}) rotate(${9*settle}deg)`);
       paint(near,clamp(.6*rush+.63*wave)*after,`rotate(${7*t}deg) scale(${1.18-.53*pull+.66*settle})`);

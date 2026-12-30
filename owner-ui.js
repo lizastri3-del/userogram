@@ -84,7 +84,7 @@ function nickname(d) {
     ${row('Первооткрыватель',d.finder)}
     ${row('Выпущен',stamp(d.issuedAt))}${row('Источник',source)}
     ${row('Редкость',grades[d.grade]?.label??'—')}
-    ${d.design?row('Издание',d.design):''}${row('Мутация',mutationOf(d)?.label??'Нет')}
+    ${row('Мутация',mutationOf(d)?.label??'Нет')}
     ${d.closed?'':row('Выкуп',amount(d.price))}
     ${d.lot?`<button class="ow-entry" data-action="owner-lot" data-lot="${esc(d.lot.id)}"><span>${esc(d.lot.id)}</span>
       <b>${amount(d.lot.ask)}</b>${icon('right',16)}</button>`:''}

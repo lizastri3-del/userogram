@@ -1,4 +1,5 @@
 import { balance, credit } from './currency.js';
+import { grades } from './editions.js';
 import { addEnergy } from './energy.js';
 
 const forever = Number.MAX_SAFE_INTEGER;
@@ -7,23 +8,23 @@ const capacityLimit = 140;
 const slots = [0, 6, 15];
 
 export const frames = [
-  {id:'patron', label:'Меценат', contribution:10_000_000},
-  {id:'magnate', label:'Магнат', contribution:100_000_000},
-  {id:'lens', label:'Объектив', rub:250000},
-  {id:'speed', label:'Форсаж', rub:1000000},
-  {id:'pearl', label:'Перламутр', rub:3000000},
-  {id:'tide', label:'Прилив', grade:1, goal:50},
-  {id:'glacier', label:'Ледник', grade:2, goal:25},
-  {id:'triumph', label:'Триумф', grade:3, goal:10},
-  {id:'prism', label:'Призма', grade:4, goal:5},
-  {id:'phoenix', label:'Феникс', grade:5, goal:3},
-  {id:'halo', label:'Нимб', grade:6, goal:2},
-  {id:'orbit', label:'Орбита', grade:7, goal:1},
-  {id:'constellation', label:'Созвездие', grade:8, goal:1},
-  {id:'absolute', label:'Абсолют', grade:9, goal:1},
-  {id:'waves', label:'волны', stars:99},
-  {id:'crown', label:'корона', stars:149},
-  {id:'vip', label:'Золото VIP'}
+  {id:'patron', label:'Связь', contribution:10_000_000},
+  {id:'magnate', label:'Хештег', contribution:100_000_000},
+  {id:'lens', label:'Курсор', rub:250000},
+  {id:'speed', label:'Слеш', rub:1000000},
+  {id:'pearl', label:'Сноска', rub:3000000},
+  {id:'tide', label:'Пульс', grade:1, goal:50},
+  {id:'glacier', label:'Тильда', grade:2, goal:25},
+  {id:'triumph', label:'Эквалайзер', grade:3, goal:10},
+  {id:'prism', label:'Скобки', grade:4, goal:5},
+  {id:'phoenix', label:'Искра', grade:5, goal:3},
+  {id:'halo', label:'Тег', grade:6, goal:2},
+  {id:'orbit', label:'Маяк', grade:7, goal:1},
+  {id:'constellation', label:'Астериск', grade:8, goal:1},
+  {id:'absolute', label:'Первый @', grade:9, goal:1},
+  {id:'waves', label:'Двойная волна', stars:99},
+  {id:'crown', label:'Корона @', stars:149},
+  {id:'vip', label:'Код VIP'}
 ].map(Object.freeze);
 Object.freeze(frames);
 
@@ -105,7 +106,7 @@ export function shopView(p,now,counts=[]) {
     ? (s.plusUntil===forever ? forever : s.plusUntil-s.vipUntil) : 0;
   const plusUntil = vipUntil ? active(s.plusUntil) : 0;
   const vip = plusUntil ? 2 : vipUntil ? 1 : 0;
-  const totals = Array.from({length:10},(_,i)=>number(counts[i]));
+  const totals = grades.map((_,i)=>number(counts[i]));
   const contribution = number(p.contribution);
   const unlocked = frames.filter(f=>{
     if (f.id==='vip') return vip;

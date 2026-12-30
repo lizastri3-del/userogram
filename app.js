@@ -5,12 +5,11 @@ import { PAGE_SIZE, filtered, query, quickSale, valuable } from './catalog.js';
 import { treePage } from './tree-ui.js';
 import { wordLookup } from './journal-ui.js';
 import { connect, commit, refresh, pendingPrize, seenPrize, memoryOnly, storageWarning, subscribe, prefs, update, learn, needsDatabaseSync, sync, gameNow, loadCatalog, markNewsRead, newContest, seenContest, invoice, inspect, reducedMotion, systemMotion, hasLocalSave, newsUnread, deviceOffer, inspectDevice } from './local.js';
-import { sheetContent, proceeds, examples, themes, wheelPrizes } from './sheets.js';
+import { themeAvailable, sheetContent, proceeds, examples, themes, wheelPrizes } from './sheets.js';
 import { setupTelegram, backButton, haptic, fullscreen, share, showInvoice, canPay } from './telegram.js';
 import { createWheel } from './wheel.js';
 import { createSound } from './sound.js';
-import { playRoll } from './motion.js';
-import { playCardRoll } from './cards.js';
+import { beginRoll, finishReveal } from './motion.js';
 import { highlights, isDiscovery } from './discovery.js';
 import { playSky } from './spectacle.js';
 import { mutationOf, mutations } from './mutations.js';
@@ -57,7 +56,7 @@ const liveSheet=()=>['rankings','trades','feed','weekly','contest','events','net
   (current()?.key==='stars'&&view.online&&!current().pending);
 // Эти окна можно перерисовать при смене дня и истечении усилений.
 // Для них не нужен постоянный опрос сервера, как для ленты.
-const refreshableSheet=()=>liveSheet()||['daily-bonus','odds','luck','pass','mode'].includes(current()?.key);
+const refreshableSheet=()=>liveSheet()||['daily-bonus','odds','luck','pass','mode','roll-bonuses','balance'].includes(current()?.key);
 const newDay=()=>view.orders.day!==Math.floor(gameNow()/86400000);
 const expiredOrders=()=>current()?.key==='orders' && newDay();
 const busy=()=>writing||!!controller||connecting;
@@ -87,7 +86,13 @@ function toast(text,warning=false,{receipt=false}={}) {
   }
   noticeTimer=setTimeout(clearNotice,warning?3200:2100);
 }
-const showReceipt=text=>toast(text,false,{receipt:true});
+function showReceipt(text){
+  if(page==='roll'&&view.last.some(i=>i.paidToMe)&&/^(Продано|Автопродажа)/.test(text)){
+    $('#status').textContent=text;
+    return;
+  }
+  toast(text,false,{receipt:true});
+}
 function report(err) {
   const message=err?.message || 'Не удалось выполнить действие';
   stopAuto();
@@ -113,7 +118,7 @@ function report(err) {
 }
 function applyPrefs() {
   const t=themes.find(t=>t.id===prefs.theme);
-  document.body.dataset.theme=t && (!t.special || view.wheel.tickets) ? t.id : 'ocean';
+  document.body.dataset.theme=themeAvailable(t,view) ? t.id : 'ocean';
   for(const key of ['typeface','trail','dial'])document.body.dataset[key]=prefs[key];
   document.body.classList.toggle('reduced',reducedMotion());
   sound.setEnabled(prefs.sound);
@@ -121,7 +126,7 @@ function applyPrefs() {
 function drawHud() {
   const focusedPage=navbar.contains(document.activeElement)?document.activeElement.dataset.page:null;
   const receipt=notice.parentNode===hud;
-  hud.innerHTML=header(view);
+  hud.innerHTML=header(view,page);
   if(receipt)hud.prepend(notice);
   navbar.innerHTML=nav(page,view);
   if(focusedPage)navbar.querySelector(`[data-page="${focusedPage}"]`)?.focus({preventScroll:true});
@@ -255,8 +260,7 @@ function revealMatches(focus=false){
   if(!first)return;
   // Скролл ограничен областью списка. Панель с суммой находится за её пределами.
   const {top,bottom}=box.getBoundingClientRect();
-  const active=$('.quick-filters button:focus-visible',box);
-  const start=(active||first).getBoundingClientRect().top-top-4;
+  const start=first.getBoundingClientRect().top-top-4;
   const hidden=(row||first).getBoundingClientRect().bottom-bottom+4;
   box.scrollTop+=Math.min(start,Math.max(0,hidden));
   if(focus)($('button',chips||first)||row)?.focus({preventScroll:true});
@@ -294,6 +298,21 @@ async function sellRepeat({name,edition}) {
     bulk:true,confirmValuable:false},'','coin');
   if(result)showReceipt(`Продано @${name} · +${money(result.sold)}`);
 }
+function openRollOffer(offer) {
+  go('shop',false,'energy');
+  const target=offer==='fast' ? $('.sh-fast',main)?.closest('.sh-panel') :
+    $(`.sh-multi[data-multi="${Number(offer)}"]`,main);
+  if(!target)return;
+  target.tabIndex=-1;
+  target.focus({preventScroll:true});
+  const list=target.closest('.sh-page');
+  if(list){
+    const r=target.getBoundingClientRect(), box=list.getBoundingClientRect();
+    const head=$('.sh-top',list).offsetHeight;
+    const space=Math.max(0,box.height-head-r.height);
+    list.scrollTop+=r.top-box.top-head-space/2;
+  }
+}
 function go(next,reset=false,section='catalog') {
   if(busy()) return;
   if(notice.parentNode===hud)clearNotice();
@@ -313,6 +332,11 @@ function go(next,reset=false,section='catalog') {
   if(!pending)applyView(refresh());
   render();
   if(restore)$('.scroll-box',main).scrollTop=shopScroll;
+  if(!reducedMotion() && !document.hidden && main.animate) {
+    main.getAnimations().forEach(a=>a.cancel());
+    main.animate([{opacity:.65,transform:'translateY(4px)'},{opacity:1,transform:'none'}],
+      {duration:160,easing:'cubic-bezier(.22,.75,.22,1)'});
+  }
   if((pending&&!fetching) || (view.online && ['market','community','names','bonus','shop'].includes(next)))syncView();
 }
 // При обновлении разметки возвращаем фокус только на ту же команду и тот же объект.
@@ -328,6 +352,7 @@ let returnToPage;
 function openSheet(key,data={},push=true,scroll=0) {
   const [title,content,footer='']=sheetContent(key,data,view,filters[page]);
   const wasOpen=sheet.open;
+  const changed=wasOpen&&sheet.dataset.sheet!==key;
   const focused=keyboardTarget(sheet);
   if(!wasOpen)returnToPage=keyboardTarget(app);
   if(push){
@@ -350,6 +375,10 @@ function openSheet(key,data={},push=true,scroll=0) {
   if(key==='contest')seenContest(view.community.week);
   if(key==='furnace-result')data.skip=true;
   $('.sheet-body',sheet).scrollTop=scroll;
+  if(changed&&!reducedMotion()&&sheet.animate) {
+    $('.sheet-body',sheet).animate([{opacity:.5,transform:`translateX(${push?9:-9}px)`},{opacity:1,transform:'none'}],
+      {duration:180,easing:'cubic-bezier(.22,.75,.22,1)'});
+  }
   if(key==='pass'&&push)jumpPass('current');
   backButton(true);
 }
@@ -435,10 +464,28 @@ function ownerAction(a,d) {
     return openOwner(tab,filter);
   }
 }
+function fitKeyboard() {
+  const viewport=window.visualViewport;
+  const editing=viewport && viewport.scale===1 && sheet.open && sheet.querySelector('input:focus,textarea:focus');
+  if(editing && viewport.height<innerHeight-60){
+    sheet.style.setProperty('--visible-height',`${viewport.height}px`);
+    sheet.style.top=`${viewport.offsetTop}px`;
+    sheet.style.bottom=`${Math.max(0,innerHeight-viewport.height-viewport.offsetTop)}px`;
+  }else{
+    sheet.style.removeProperty('--visible-height');
+    sheet.style.removeProperty('top');
+    sheet.style.removeProperty('bottom');
+  }
+}
+window.visualViewport?.addEventListener('resize',fitKeyboard);
+window.visualViewport?.addEventListener('scroll',fitKeyboard);
+sheet.addEventListener('focusin',fitKeyboard);
+sheet.addEventListener('focusout',()=>queueMicrotask(fitKeyboard));
 function closeSheet() {
   if(!sheet.open)return;
   cancelInspection();
   sheet.close();
+  fitKeyboard();
   sheet.innerHTML='';
   modals=[];
   if(returnToPage&&document.activeElement===document.body)
@@ -646,7 +693,7 @@ function stopAuto() {
 function lockUi(enabled) {
   hud.inert=enabled;
   navbar.inert=enabled;
-  for(const node of main.querySelectorAll('.top-tools,.roll-footer,.guarantee,#stage,.daily,.quest,.page-top'))node.inert=enabled;
+  for(const node of main.querySelectorAll('.top-tools,.ug-options,.roll-footer,.guarantee,#stage,.ug-rhythm,.daily,.quest,.page-top'))node.inert=enabled;
 }
 let stopGlow;
 function clearGlow(){
@@ -683,18 +730,10 @@ function showDemo(){
   $('.play-controls').innerHTML=`
     <button class="control" data-action="examples" aria-label="Все примеры">${icon('cards',22)}</button>
     <button class="roll-main primary" data-action="sample" data-variant="${(demoIndex+1)%examples.length}">Следующий ${icon('right',19)}</button>
-    <button class="control" data-action="home" aria-label="Вернуться в игру">${icon('close',22)}</button>`;
+`;
   backButton(true);
 }
-function finishReveal(origin) {
-  const plate=$('#stage .name-focus');
-  if(!plate||!origin?.width||!origin.height)return;
-  const end=plate.getBoundingClientRect();
-  if(!end.width)return;
-  plate.style.setProperty('--offset',`${origin.top-end.top+(origin.height-end.height)/2}px`);
-  plate.style.setProperty('--zoom',String(Math.max(.68,Math.min(1.14,origin.width/end.width))));
-  plate.parentElement.classList.add('arrived');
-}
+let activeRoll;
 async function refreshAfterSpin(){
   if(view.online||(!needsRefresh&&!needsDatabaseSync()))return;
   needsRefresh=false;
@@ -715,7 +754,7 @@ function announceEntry(contest=true) {
   const prize=pendingPrize();
   if(prize)announcePrize(prize);
   else if(view.online && deviceOffer()?.cards)openSheet('move-names',deviceOffer());
-  else if(contest && (view.online||!memoryOnly()&&!storageWarning()) && newContest(view.community.week))
+  else if(contest && view.rolls>0 && (view.online||!memoryOnly()&&!storageWarning()) && newContest(view.community.week))
     openSheet('contest',{localSave:view.online&&newsUnread()&&hasLocalSave()});
 }
 async function spinWheel() {
@@ -765,10 +804,11 @@ async function spin(sample=-1,imperial=null) {
   const count=spinCount(view);
   const fast=!demo&&prefs.fast&&view.shop.fastUntil>gameNow();
   const {units}=spinCost(view,count,gameNow());
+  const keysBefore=view.journal.keys;
   const dustBefore=view.tree.dust;
   if(!demo){
     if(imperial && (imperial.revision!==revision || !view.imperial))
-      throw Object.assign(Error('Гарантия Imperial изменилась. Проверь крутку ещё раз.'),{stale:true});
+      throw Object.assign(Error('Гарантия мутации изменилась. Проверь крутку ещё раз.'),{stale:true});
     if(autoLeft && (count!==autoWidth || units>autoBudget)){
       stopAuto();
       closeSheet();
@@ -793,28 +833,20 @@ async function spin(sample=-1,imperial=null) {
   controller=new AbortController();
   const {signal}=controller;
   lockUi(true);
-  // Пока сервер принимает ход оставляем прежнюю карточку на месте. Не
-  // запускать барабан, вспышки или звук, пока неизвестен итоговый выпуск.
   stage.setAttribute('aria-busy','true');
   clearGlow();
   stage.classList.remove('ug-celebrate');
-  // «Стоп» доступен уже во время запроса. Не заменяем эту кнопку при
-  // переходе к анимации: на ней может оставаться клавиатурный фокус.
-  if(autoLeft){
-    $('.play-controls').innerHTML=rollControls(view,autoLeft,true);
-    if(keyboardSeries)$('.roll-main[data-action=stop]')?.focus({preventScroll:true});
-  }
-  const pending = autoLeft?null:setTimeout(()=>{
-    if (!signal.aborted && stage.isConnected && stage.hasAttribute('aria-busy')) {
-      $('.play-controls').innerHTML=rollControls(view,autoLeft,true);
-    }
-  },350);
   const before=demo?null:motionStart();
   let items=[],sold=0,featured=[];
   try {
+    $('.play-controls').innerHTML=rollControls(view,autoLeft,true);
+    if(keyboardSeries)$('.roll-main[data-action=stop]')?.focus({preventScroll:true});
+    if(!reducedMotion()&&stage.animate){
+      tick('start');
+      activeRoll=beginRoll(stage,demo?1:count,{signal,fast,tick,light:prefs.classicRoll});
+    }
     if(demo){
       items=[examples[sample]];
-      $('.top-tools').insertAdjacentHTML('beforeend','<small class="example-label">Пример</small>');
     }else{
       const answer=await commit({type:'spin',count,autoSell:prefs.autoSell,maxCost:units},revision);
       applyView(answer.view);
@@ -822,22 +854,10 @@ async function spin(sample=-1,imperial=null) {
       items=answer.result.items;
       sold=answer.result.sold;
     }
-    clearTimeout(pending);
-    stage.removeAttribute('aria-busy');
     featured=highlights(items);
-    // В барабанах видна вся серия в исходном порядке. Редкость влияет
-    // на оформление остановки, но не на набор знаков и его скорость.
-    if(items.length&&!signal.aborted&&!reducedMotion()){
-      stage.replaceChildren();
-      stage.dataset.state='rolling';
+    if(items.length&&!signal.aborted&&activeRoll){
       hud.innerHTML=header(view);
-      if(!autoLeft)$('.play-controls').innerHTML=rollControls(view,0,true);
-      tick('start');
-      const animate=demo||prefs.classicRoll?playRoll:playCardRoll;
-      // В галерее «Повторить» воспроизводит ту же сцену. Для одного и двух
-      // знаков сохраняются их собственные паузы из playRoll.
-      const variant=demo && items[0].name.length>2 ? (sample<6 ? sample : 0) : undefined;
-      await animate(stage,items,{variant,fast,reduced:false,signal,tick});
+      await activeRoll.settle(items);
     }
     if(!signal.aborted){
       if(featured.length){
@@ -848,7 +868,8 @@ async function spin(sample=-1,imperial=null) {
     }
   } catch(e) { if(!signal.aborted)report(e); }
   finally {
-    clearTimeout(pending);
+    const skipped=activeRoll?.skipped;
+    activeRoll?.stop();activeRoll=null;
     stage.removeAttribute('aria-busy');
     await refreshAfterSpin();
     controller=null;lockUi(false);
@@ -858,8 +879,8 @@ async function spin(sample=-1,imperial=null) {
       document.hidden||inactive||signal.aborted||count!==spinCount(view)||!items.length)autoLeft=0;
     const celebrate=featured.length>0&&!signal.aborted&&!reducedMotion()&&!document.hidden&&!inactive&&
       (demo||(items.length===view.last.length&&items.every((item,i)=>match(view.last[i],item))));
-    const origin=celebrate&&items.length===1
-      ?$('.ug-roll-plate',stage)?.getBoundingClientRect():null;
+    const origin=items.length&&!skipped&&!signal.aborted&&!reducedMotion()
+      ?Array.from(stage.querySelectorAll('.uc-grid .uc-name'),node=>node.getBoundingClientRect()):null;
     const returnAuto=!autoLeft&&!sheet.open&&!inactive&&!document.hidden&&
       (document.activeElement?.matches('[data-action=stop]:focus-visible')||
         (keyboardSeries&&document.activeElement===document.body));
@@ -867,17 +888,31 @@ async function spin(sample=-1,imperial=null) {
     if(returnAuto)$('.play-controls [data-action=auto]')?.focus({preventScroll:true});
     if(!signal.aborted&&items.length)
       motionFinish(before,{found:items.some(i=>view.owned.some(owned=>match(owned,i)))});
-    if(celebrate&&!demo && view.tree.dust>dustBefore){
-      const dust=$('.dust-quick');
-      if(dust){
-        dust.dataset.gained='+'+(view.tree.dust-dustBefore);
-        dust.classList.add('earned');
+if(celebrate&&!demo&&view.tree.dust>dustBefore){
+      const earned=$('.ug-earned',main);
+      if(earned){
+        earned.textContent='+'+(view.tree.dust-dustBefore);
+        earned.animate([{opacity:0,transform:'translateY(3px)'},{opacity:1,transform:'none',offset:.16},
+          {opacity:1,offset:.77},{opacity:0}],{duration:1200,easing:'ease-out'}).onfinish=()=>{earned.textContent='';};
       }
     }
     if(demo&&!signal.aborted){demoIndex=sample;showDemo();}
-    else if(autoLeft) autoTimer=setTimeout(()=>spin().catch(report),fast?520:1100);
+    else if(autoLeft) autoTimer=setTimeout(()=>spin().catch(report),reducedMotion()?(fast?520:1100):(fast?420:620));
     if(celebrate)celebrateResult(items);
-    finishReveal(origin);
+    finishReveal(origin,fast);
+    if(!demo&&items.length&&!signal.aborted&&keysBefore&&view.journal.keys) {
+      const count=(keys,id)=>Object.keys(keys[id]||{}).length;
+      const unlocked=themes.find(t=>t.set&&count(keysBefore,t.set)<t.goal&&themeAvailable(t,view));
+      const hits=Object.keys(view.journal.keys).filter(id=>count(keysBefore,id)<count(view.journal.keys,id));
+      if(hits.length){
+        const keyButton=$('.new-key',main);
+        if(keyButton&&!reducedMotion()&&!skipped&&!document.hidden) {
+          keyButton.animate([{transform:'scale(1)'},{transform:'scale(1.13)',color:'var(--accent)'},{transform:'scale(1)'}],
+            {duration:320,delay:150,easing:'ease-out'});
+        }
+        if(unlocked&&!sheet.open&&!sold)toast(`Открыта тема «${unlocked.label}». Бонусы → Клавиши.`);
+      }
+    }
     if(sold)showReceipt(`Автопродажа · +${money(sold)}`);
     if(needsRefresh&&!sheet.open)syncView();
   }
@@ -931,7 +966,7 @@ async function openPayment() {
 }
 async function shareGame(item,invite=false) {
   const mutation=mutationOf(item);
-  const text=item?`Моя находка в Юзерограме: @${item.name} · ${grades[gradeOf(item)].label}${item.design?' · '+item.design:''}${mutation?' · Мутация «'+mutation.label+'»':''}.`:
+  const text=item?`Моя находка в Юзерограме: @${item.name} · ${grades[gradeOf(item)].label}${mutation?' · Мутация «'+mutation.label+'»':''}.`:
     'Собирай со мной редкие игровые @ники в Юзерограме!';
   const fallback=await share(text,invite?view.network.code:'');
   if(fallback){
@@ -958,6 +993,12 @@ async function handleClick(button) {
   const d=button.dataset;
   const a=d.action;
   if(a==='stop'){stopAuto();return;}
+  if(a==='skip-roll'){
+    activeRoll?.skip();
+    button.disabled=true;
+    button.textContent='Ждём ответ…';
+    return;
+  }
   if(busy())return;
   if(a==='play-offline')return enter(true);
   if(a==='play-online')return enter(false);
@@ -992,9 +1033,42 @@ async function handleClick(button) {
     case 'move-result':if(view.deviceMove)return openSheet('move-result',view.deviceMove);return;
     case 'move-collection':closeSheet();go('names');return;
     case 'roll':return spin();
+    case 'roll-goal':{
+      const journal=d.tab==='journal';
+      if(journal)openSheet('journal');
+      else if(d.tab==='wheel')go('wheel');
+      else {taskTab=d.tab;go('bonus');}
+      const root=journal?sheet:main;
+      const row=[...root.querySelectorAll('article[data-task]')].find(el=>el.dataset.task===d.id);
+      if(!row)return;
+      const target=$('button:enabled',row)||row;
+      if(target===row)row.tabIndex=-1;
+      target.focus({preventScroll:true});
+      const list=row.closest('.sheet-body,.scroll-box');
+      if(list) {
+        const r=row.getBoundingClientRect(),box=list.getBoundingClientRect();
+        list.scrollTop+=r.top-box.top-(box.height-r.height)/2;
+      }
+      return;
+    }
     case 'imperial-spin':
       if(current()?.key!=='imperial')return;
       return startSeries(data,true);
+    case 'keyboard':
+      tick('tap');
+      return openSheet('keyboard',{set:d.set||prefs.keySet,letter:d.letter||'',fromThemes:current()?.key==='themes'});
+    case 'key-set':
+      if(current()?.key==='keyboard'&&['all','short','mutated'].includes(d.set)){
+        update({keySet:d.set});data.set=d.set;data.letter='';
+        render(true);redrawSheet(0);tick('tap');
+      }
+      return;
+    case 'key-letter':
+      if(current()?.key==='keyboard'&&/^[a-z0-9]$/.test(d.letter)){
+        data.letter=d.letter;redrawSheet();tick('tap');
+      }
+      return;
+    case 'roll-bonuses':return openSheet(a,{compact:button.classList.contains('ug-compact-tools')});
     case 'daily-bonus':case 'rarities':case 'series':
     case 'builder':case 'profile-preview':case 'profile-progress':case 'titles':case 'sell-grades':return openSheet(a);
     case 'mutations':return openSheet(a,{id:d.id});
@@ -1028,7 +1102,7 @@ async function handleClick(button) {
       return;
     }
     case 'contest-claim':return mutate({type:'contest',week:Number(d.week)},'','reward',{stay:true});
-    case 'shop-section':return go('shop',false,d.section);
+    case 'shop-section':return d.offer?openRollOffer(d.offer):go('shop',false,d.section);
     case 'shop-buy':return openSheet('purchase',{sku:d.sku});
     case 'confirm-purchase':return mutate({type:'purchase',sku:d.sku},'','coin');
     case 'frame':return mutate({type:'frame',id:d.frame},'','equip');
@@ -1092,8 +1166,11 @@ async function handleClick(button) {
       if(result?.items)openSheet('detail',{item:result.items[0]});
       return;
     }
-    case 'collection-more':case 'sales-menu':
-      if(page==='names'&&!sheet.open && (a==='collection-more'||(!selection&&f.tab===0)))openSheet(a);
+    case 'collection-views':case 'collection-more':
+      if(page==='names'&&!sheet.open&&!selection)openSheet(a);
+      return;
+    case 'sales-menu':
+      if(page==='names'&&current()?.key==='collection-more'&&!selection&&f.tab===0)openSheet(a);
       return;
     case 'odds-format':
       if(current()?.key==='odds'){
@@ -1182,8 +1259,12 @@ async function handleClick(button) {
     case 'home':return go('roll');
     case 'storage':case 'sell-start':go('names',true);if(a==='sell-start')toast('Выбери ник → Продать → На рынок');return;
     case 'quests':return go('bonus');
+    case 'preview-frame':return openSheet('preview-frame',{id:d.frame});
+    case 'speed':
+      if(view.shop.fastUntil<=gameNow())return openRollOffer('fast');
+      update({fast:!prefs.fast});render(true);tick('tap');return;
     case 'count':
-      if(Number(d.count)>view.shop.multi)return go('shop',false,'energy');
+      if(Number(d.count)>view.shop.multi)return openRollOffer(d.count);
       update({count:Number(d.count)});closeSheet();render(true);return;
     case 'start-auto':
       if(current()?.key!=='auto'||!button.isConnected||Number(d.count)!==(data.runs??3))return;
@@ -1206,18 +1287,24 @@ async function handleClick(button) {
       if(keyboard)(target?.matches('button:enabled')?target:sheet.open?$('.close-x',sheet):$('[aria-current]',navbar))?.focus({preventScroll:true});
       return;
     }
-    case 'theme':update({theme:d.theme});render(true);redrawSheet();return;
+    case 'theme':
+      if(themeAvailable(themes.find(t=>t.id===d.theme),view)){
+        update({theme:d.theme});render(true);redrawSheet();tick('equip');
+      }
+      return;
     case 'style':update({[d.key]:d.value});applyPrefs();redrawSheet();tick('tap');return;
     case 'fullscreen':fullscreen();return;
     case 'sample':return spin(Number(d.variant));
-    case 'tab':selection=null;f.tab=Number(d.index);f.limit=PAGE_SIZE;f.offset=0;if(f.tab===1)f.quick='';render();return;
-    case 'quick-filter':
-      if(page!=='names'||f.tab===1||!['all','price','rare','repeat'].includes(d.quick))return;
-      f.quick=d.quick==='all'?'':d.quick;
-      if(f.quick==='price')f.sort='new';
-      if(f.quick==='repeat')f.original=false;
-      f.limit=PAGE_SIZE;f.offset=0;
-      render(true);revealMatches();return;
+    case 'tab':{
+      const index=Number(d.index);
+      if(page==='names'){
+        if(current()?.key!=='collection-views'||selection||![0,1,2].includes(index))return;
+        closeSheet();
+      }
+      selection=null;f.tab=index;f.limit=PAGE_SIZE;f.offset=0;
+      if(f.tab===1)f.quick='';
+      render();return;
+    }
     case 'remove-filter':{
       if(page!=='names'||!['length','original','trait','mutation','sort','query','quick'].includes(d.key))return;
       const keyboard=button.matches(':focus-visible');
@@ -1239,7 +1326,10 @@ async function handleClick(button) {
           throw Error('Укажи цену от 230 до 230 000 000 000 ₽ или оставь поле пустым.');
       if(maximum&&minimum>maximum)throw Error('Минимальная цена выше максимальной.');
       Object.assign(f,{minimum,maximum,length:Number($('#f-length').value),sort:$('#f-sort').value,trait:$('#f-trait').value,mutation:$('#f-mutation').value,original:$('#f-original').checked,limit:PAGE_SIZE,offset:0});
-      if((f.quick==='price'&&f.sort!=='new')||(f.quick==='repeat'&&f.original))f.quick='';
+      if(!data.market){
+        f.quick=$('#f-quick',sheet)?.value||'';
+        if(f.quick==='repeat')f.original=false;
+      }
       const keyboard=button.matches(':focus-visible');
       closeSheet();render();revealMatches(keyboard);return;
     }
@@ -1266,7 +1356,14 @@ async function handleClick(button) {
       if(!instantSale(item,view)||newDay())return openSheet('sell',{item});
       return sellRepeat(item);
     }
-    case 'pin':case 'favorite':return mutate({type:a,name:d.name,edition:Number(d.edition)},'','tap',{stay:true});
+    case 'pin':case 'favorite':{
+      const quick=a==='favorite'&&!sheet.open;
+      if(quick&&(page!=='roll'||demoIndex>=0||!button.isConnected||!view.last.some(i=>match(i,d)&&i.mine&&!i.listed)))return;
+      const saved=quick&&!findItem(d).favorite;
+      await mutate({type:a,name:d.name,edition:Number(d.edition)},'','tap',{stay:sheet.open});
+      if(quick)$('#status').textContent=saved?'Ник добавлен в избранное':'Ник убран из избранного';
+      return;
+    }
     case 'equip':return mutate({type:'equip',name:d.name,edition:Number(d.edition)},findItem(d).equipped?'Ник снят с удачи':'Ник применён для удачи','equip',{stay:sheet.open});
     case 'best':return mutate({type:'best'},'Выбраны лучшие ники','equip',{stay:true});
     case 'upgrade':return openSheet('upgrade',{upgrade:view.upgrades.find(u=>String(u.id)===d.id)});
@@ -1381,6 +1478,11 @@ document.addEventListener('input',e=>{
     $('[data-action="furnace-confirm"]',sheet).disabled=!e.target.checked;
   }
   if(e.target.id==='price')$('.proceeds').innerHTML=inputPrice()?proceeds(inputPrice(),current().data.item.price):'Укажи целую сумму в игровых ₽';
+  if(e.target.id==='f-quick'){
+    const original=$('#f-original',sheet);
+    original.disabled=e.target.value==='repeat';
+    if(original.disabled)original.checked=false;
+  }
   if(e.target.id==='search'){
     Object.assign(filters[page],{query:e.target.value,limit:PAGE_SIZE,offset:0});
     renderItems();
@@ -1412,7 +1514,51 @@ async function enter(device=false) {
   filters={market:emptyFilter(),names:emptyFilter()};
   backButton(false);
   hud.replaceChildren();navbar.replaceChildren();
-  main.innerHTML=`<section class="login-panel" role="status"><img src="assets/mark.webp?v=2.4.5" alt=""><h2>Юзерограм</h2><p>Загружаем твою коллекцию…</p></section>`;
+  if(!main.querySelector('.ug-launch'))main.innerHTML=`<section class="login-panel" role="status"><div class="ug-launch"><svg aria-hidden="true" viewBox="0 0 360 224" fill="none">
+        <defs>
+          <linearGradient id="face" x1=".2" y1="0" x2=".8" y2="1">
+            <stop stop-color="#fff" stop-opacity=".42"/><stop offset=".7" stop-color="#fff" stop-opacity="0"/>
+          </linearGradient>
+          <pattern id="screenDots" width="6" height="6" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#c9cad0" opacity=".28"/></pattern>
+        </defs>
+        <path d="M56 126C14 94 82 43 159 32c83-12 165 17 157 76s-75 87-168 76c-71-9-112-30-92-58Z" fill="url(#screenDots)"/>
+        <g class="cap-back" transform="translate(52 94) rotate(-23 47 44)">
+          <path d="M0 19Q1 8 15 7L76 4Q89 4 91 19L94 78Q94 91 81 93L13 97Q1 97 0 84Z" fill="#08090b" stroke="#08090b" stroke-width="8"/>
+          <path d="M0 19Q1 8 15 7L76 4Q89 4 91 19L94 78Q94 91 81 93L13 97Q1 97 0 84Z" fill="#25272e" stroke="#686970"/>
+          <rect y="1" width="89" height="80" rx="14" fill="#42454e" stroke="#898c91" stroke-width="1.5"/>
+          <rect x="6" y="6" width="76" height="68" rx="11" fill="#33363e"/>
+          <path d="M28 34q1-9 13-9 13 0 13 11v17m-1-14c-19-3-26 3-24 10 2 9 22 7 24-5" stroke="#f4f2eb" stroke-width="6" stroke-linecap="round"/>
+        </g>
+        <g class="cap-back" transform="translate(228 36) rotate(21 44 44)">
+          <rect x="-3" y="1" width="91" height="94" rx="16" stroke="#08090b" stroke-width="7" fill="#898c89"/>
+          <rect x="1" y="11" width="84" height="81" rx="13" fill="#a2a4a1"/>
+          <rect x="-3" width="86" height="80" rx="14" fill="#e2e2da" stroke="#fffef4" stroke-width="2"/>
+          <rect x="4" y="6" width="72" height="66" rx="10" fill="#f3f2e9"/>
+          <path d="M26 30v-8h28L36 57" stroke="#25262a" stroke-linejoin="round" stroke-width="7" stroke-linecap="round"/>
+        </g>
+        <g class="cap-main">
+          <g transform="translate(106 29) rotate(-10 78 79)">
+            <path d="M0 27Q1 7 23 5L121 1Q141-1 148 20L158 132Q161 155 139 158L28 163Q6 164 5 144Z" fill="#0a0a0b" stroke="#0a0a0b" stroke-width="12"/>
+            <path d="M0 27Q1 7 23 5L121 1Q141-1 148 20L158 132Q161 155 139 158L28 163Q6 164 5 144Z" fill="currentColor"/>
+            <path d="M0 27Q1 7 23 5L121 1Q141-1 148 20L158 132Q161 155 139 158L28 163Q6 164 5 144Z" fill="#111308" opacity=".39"/>
+            <path d="M9 123 143 114 154 146Q150 157 137 158L29 163Q13 163 9 154Z" fill="currentColor" opacity=".51"/>
+            <rect width="146" height="137" rx="24" fill="currentColor" stroke="currentColor" stroke-width="2"/>
+            <rect x="1" y="1" width="144" height="134" rx="23" stroke="url(#face)" stroke-width="3"/>
+            <rect x="10" y="9" width="125" height="117" rx="18" fill="#151711" opacity=".11"/>
+            <rect x="11" y="11" width="124" height="116" rx="18" fill="currentColor"/>
+            <rect x="11" y="11" width="124" height="116" rx="18" fill="url(#face)" opacity=".55"/>
+            <g stroke="#191b17" stroke-width="9.5" stroke-linecap="round">
+              <ellipse cx="70" cy="69" rx="16" ry="18" transform="rotate(18 70 69)"/>
+              <path d="m89 52-5 25c-2 17 24 11 26-9 2-23-14-37-35-37-24 0-42 17-44 39-2 27 23 46 50 38"/>
+            </g>
+            <path d="m24 149 31-1" stroke="#181a12" stroke-opacity=".35" stroke-width="4" stroke-linecap="round"/>
+          </g>
+        </g>
+        <g stroke="currentColor" stroke-width="4" stroke-linecap="round">
+          <path d="M78 40 65 26m8 31-18-6m41-22-3-12M292 160l17 4m-24 10 10 12"/>
+        </g>
+        <path d="M36 67q0 12 11 13-11 0-11 13 0-13-11-13 11-1 11-13m241 113q0 13 13 15-13 1-13 15-1-14-13-15 12-2 13-15" fill="#f6f6ed"/>
+      </svg></div><h2>Юзерограм</h2><p>Загружаем твою коллекцию…</p><div class="ug-progress" aria-hidden="true"></div></section>`;
   try {
     view=await connect(device);
     // У миров разные часы. Остаток ожидания LIVE прежней сессии не переносим.
@@ -1424,7 +1570,51 @@ async function enter(device=false) {
     if(!view.online&&storageWarning())toast(storageWarning(),true);
   }catch(e){
     view=null;
-    main.innerHTML=`<section class="login-panel"><img src="assets/mark.webp?v=2.4.5" alt=""><h2>Не удалось открыть игру</h2><p>${esc(e.message)}</p>
+    main.innerHTML=`<section class="login-panel"><div class="ug-launch"><svg aria-hidden="true" viewBox="0 0 360 224" fill="none">
+        <defs>
+          <linearGradient id="face" x1=".2" y1="0" x2=".8" y2="1">
+            <stop stop-color="#fff" stop-opacity=".42"/><stop offset=".7" stop-color="#fff" stop-opacity="0"/>
+          </linearGradient>
+          <pattern id="screenDots" width="6" height="6" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#c9cad0" opacity=".28"/></pattern>
+        </defs>
+        <path d="M56 126C14 94 82 43 159 32c83-12 165 17 157 76s-75 87-168 76c-71-9-112-30-92-58Z" fill="url(#screenDots)"/>
+        <g class="cap-back" transform="translate(52 94) rotate(-23 47 44)">
+          <path d="M0 19Q1 8 15 7L76 4Q89 4 91 19L94 78Q94 91 81 93L13 97Q1 97 0 84Z" fill="#08090b" stroke="#08090b" stroke-width="8"/>
+          <path d="M0 19Q1 8 15 7L76 4Q89 4 91 19L94 78Q94 91 81 93L13 97Q1 97 0 84Z" fill="#25272e" stroke="#686970"/>
+          <rect y="1" width="89" height="80" rx="14" fill="#42454e" stroke="#898c91" stroke-width="1.5"/>
+          <rect x="6" y="6" width="76" height="68" rx="11" fill="#33363e"/>
+          <path d="M28 34q1-9 13-9 13 0 13 11v17m-1-14c-19-3-26 3-24 10 2 9 22 7 24-5" stroke="#f4f2eb" stroke-width="6" stroke-linecap="round"/>
+        </g>
+        <g class="cap-back" transform="translate(228 36) rotate(21 44 44)">
+          <rect x="-3" y="1" width="91" height="94" rx="16" stroke="#08090b" stroke-width="7" fill="#898c89"/>
+          <rect x="1" y="11" width="84" height="81" rx="13" fill="#a2a4a1"/>
+          <rect x="-3" width="86" height="80" rx="14" fill="#e2e2da" stroke="#fffef4" stroke-width="2"/>
+          <rect x="4" y="6" width="72" height="66" rx="10" fill="#f3f2e9"/>
+          <path d="M26 30v-8h28L36 57" stroke="#25262a" stroke-linejoin="round" stroke-width="7" stroke-linecap="round"/>
+        </g>
+        <g class="cap-main">
+          <g transform="translate(106 29) rotate(-10 78 79)">
+            <path d="M0 27Q1 7 23 5L121 1Q141-1 148 20L158 132Q161 155 139 158L28 163Q6 164 5 144Z" fill="#0a0a0b" stroke="#0a0a0b" stroke-width="12"/>
+            <path d="M0 27Q1 7 23 5L121 1Q141-1 148 20L158 132Q161 155 139 158L28 163Q6 164 5 144Z" fill="currentColor"/>
+            <path d="M0 27Q1 7 23 5L121 1Q141-1 148 20L158 132Q161 155 139 158L28 163Q6 164 5 144Z" fill="#111308" opacity=".39"/>
+            <path d="M9 123 143 114 154 146Q150 157 137 158L29 163Q13 163 9 154Z" fill="currentColor" opacity=".51"/>
+            <rect width="146" height="137" rx="24" fill="currentColor" stroke="currentColor" stroke-width="2"/>
+            <rect x="1" y="1" width="144" height="134" rx="23" stroke="url(#face)" stroke-width="3"/>
+            <rect x="10" y="9" width="125" height="117" rx="18" fill="#151711" opacity=".11"/>
+            <rect x="11" y="11" width="124" height="116" rx="18" fill="currentColor"/>
+            <rect x="11" y="11" width="124" height="116" rx="18" fill="url(#face)" opacity=".55"/>
+            <g stroke="#191b17" stroke-width="9.5" stroke-linecap="round">
+              <ellipse cx="70" cy="69" rx="16" ry="18" transform="rotate(18 70 69)"/>
+              <path d="m89 52-5 25c-2 17 24 11 26-9 2-23-14-37-35-37-24 0-42 17-44 39-2 27 23 46 50 38"/>
+            </g>
+            <path d="m24 149 31-1" stroke="#181a12" stroke-opacity=".35" stroke-width="4" stroke-linecap="round"/>
+          </g>
+        </g>
+        <g stroke="currentColor" stroke-width="4" stroke-linecap="round">
+          <path d="M78 40 65 26m8 31-18-6m41-22-3-12M292 160l17 4m-24 10 10 12"/>
+        </g>
+        <path d="M36 67q0 12 11 13-11 0-11 13 0-13-11-13 11-1 11-13m241 113q0 13 13 15-13 1-13 15-1-14-13-15 12-2 13-15" fill="#f6f6ed"/>
+      </svg></div><h2>Не удалось открыть игру</h2><p>${esc(e.message)}</p>
       <button class="primary" data-action="${device?'play-offline':'play-online'}">Повторить</button>
       ${!device&&e.reconnect?'<button class="secondary" data-action="play-offline">Играть на устройстве</button><small>У местной игры отдельное сохранение.</small>':''}</section>`;
   }finally{connecting=false;}

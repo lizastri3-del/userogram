@@ -4,50 +4,31 @@ import {rub, UNIT} from './currency.js';
 import {grades} from './editions.js';
 
 const bar = (value,max) => `<div class="season-meter"><i style="width:${100*value/max}%"></i></div>`;
-const dayText = n => `${n} ${n>=11 && n<=14 ? 'дней' : n%10===1 ? 'день' : [2,3,4].includes(n%10) ? 'дня' : 'дней'}`;
+
 const grade = d => esc(grades[d.grade].label)+'+';
 
-function hero(s) {
-  const ready = s.rewards.some(row => row.some(r => r.ready));
-  return `<div class="season-hero">
-    <div class="season-line"><b>Батлпасс · Сезон ${s.season}</b><span>${icon('clock',17)} ${dayText(s.daysLeft)}</span></div>
-    <div class="season-feature"><div><h2>Imperial Edition</h2>50-й уровень · Без VIP<br>Стоимость ника ×10</div>${gameArt('imperial',150)}</div>
-    <div class="season-line"><strong>Уровень ${s.level} из 50</strong><span>${s.xp} / 80 XP</span></div>
+function seasonEnd(s,month='short') {
+  const end = new Date((s.day + s.daysLeft) * 86400000);
+  const date = end.toLocaleDateString('ru-RU',{day:'numeric',month,timeZone:'UTC'});
+  return {end,date};
+}
+
+function deadline(s,clock=dayCountdown(s.dayLeft)) {
+  const {end,date} = seasonEnd(s);
+  const stamp = `datetime="${end.toISOString()}" title="До ${date} 00:00 UTC"`;
+  const text = s.daysLeft === 1
+    ? `Осталось <time ${stamp} data-day-end="${end.getTime()}">${clock}</time>`
+    : `<time ${stamp}>до ${date}</time>`;
+  return `<span class="season-deadline">${icon('clock',15)}${text}</span>`;
+}
+
+function passProgress(s) {
+  return `<div class="season-progress">
+    <div class="season-line"><b>Уровень ${s.level} из 50</b><span>${s.level===50?'Максимум':`${s.xp} / 80 XP`}</span></div>
     ${bar(s.xp,80)}
-    <button class="season-open primary" data-action="pass">Открыть батлпасс ${icon('right',19)}${ready ? '<i class="season-dot"></i>' : ''}</button>
   </div>`;
 }
 
-function calendar({taken,index,days,tomorrow}) {
-  const d = taken && tomorrow ? tomorrow : days[index];
-  return `<div class="season-calendar">
-    <div class="season-line"><div>Бонус на ${taken ? 'завтра' : 'сегодня'}<strong>+${rub(d.cash)}</strong></div>
-      ${taken ? `<span class="season-done">${icon('check',16)} Получен</span>` : '<button data-action="calendar" class="primary">Забрать</button>'}
-    </div>
-    Бесплатная крутка · ${grade(d)}${d.energy?` · +${d.energy} ⚡`:''}${d.rerolls?` · перекрутки +${d.rerolls}`:''}
-    <details><summary class="season-line"><span>Календарь · день ${index+1} из 7</span><span>Правила ${icon('down',13)}</span></summary>
-      ${days.map((r,i) => {
-        const reward=i===index?d:r;
-        return `<div class="season-line${i===index ? ' season-next' : ''}"><span>День ${i+1}</span><b>+${rub(reward.cash)}</b><span>${grade(reward)}</span></div>`;
-      }).join('')}
-      <p>Забирай бонус каждый день после 00:00 UTC. После седьмого дня или пропуска календарь начинается сначала. Бесплатная крутка гарантирует указанную редкость или выше.</p>
-      <p>Забирай XP за задания. Каждый уровень стоит 80 XP. Сезон длится 30 дней. Забери награды до его окончания. Игровые ₽ не выводятся.</p>
-    </details>
-  </div>`;
-}
-
-const symbols = {rolls:'dice',repeats:'sparkle',words:'search',orders:'bag',originals:'medal'};
-function mission(q) {
-  const limit = q.xpLimited ? (q.xp ? 'До 50-го уровня' : 'Уже 50-й уровень') : '';
-  return `<article class="season-task" data-task="${esc(q.id)}">
-    <div class="season-symbol season-${esc(q.stat)}">${q.stat==='sales' ? '₽' : icon(symbols[q.stat],20)}</div>
-    <div><h3>${esc(q.title)}</h3>${esc(q.text)}${bar(q.progress,q.goal)}</div>
-    <div class="season-line"><div><b>+${rub(q.cash)}</b>${q.claimed?'':`<small>+${q.xp} XP</small>${limit?`<small>${limit}</small>`:''}`}</div>
-      ${q.ready ? `<button class="primary" data-action="mission" data-id="${esc(q.id)}">Забрать</button>` :
-        q.claimed ? `<span class="season-done">${icon('check',16)} Получено</span>` : `<small>${q.progress} / ${q.goal}</small>`}
-    </div>
-  </article>`;
-}
 
 export function dayCountdown(ms) {
   const minutes=Math.max(0,Math.ceil(ms/60000));
@@ -89,23 +70,116 @@ function rewardSummary(v){
   </div>`;
 }
 
+function hero(s,clock) {
+  const count = s.rewards.flat().filter(r => r.ready).length;
+  const final = s.rewards[49][0];
+  const hint = final.claimed ? 'Награда получена' : final.ready ? 'Можно забрать' : 'Уровень 50 · Без VIP';
+  return `<section class="season-hero">
+    <div class="season-line"><h2>Батлпасс <span>· Сезон ${s.season}</span></h2>${deadline(s,clock)}</div>
+    ${passProgress(s)}
+    <div class="season-feature">
+      ${gameArt('imperial',48)}
+      <div><strong>Гарантия мутации</strong><small>${hint}</small></div>
+      <button class="season-open" data-action="pass" aria-haspopup="dialog"
+        aria-label="Открыть батлпасс${count ? ` · Награды: ${count}` : ''}">
+        ${count ? `${icon('gift',17)}<span class="pass-caption">Награды:</span><b>${count}</b>` : 'Открыть'}${icon('right',16)}
+      </button>
+    </div>
+  </section>`;
+}
+
+function calendar({taken,index,days,tomorrow}) {
+  // После получения index уже указывает на следующий день, включая переход 7 → 1.
+  const d = taken && tomorrow ? tomorrow : days[index];
+  const when = taken ? 'Завтра' : 'Сегодня';
+  const extras = [
+    d.energy && `Энергия +${d.energy}`,
+    d.rerolls && `Перекрутки +${d.rerolls}`
+  ].filter(Boolean);
+  return `<section class="season-calendar">
+    <div class="season-line">
+      <h2>Ежедневный бонус</h2>
+      ${taken ? `<span class="season-done">${icon('check',16)} Получен</span>` : ''}
+    </div>
+    <div class="daily-offer">
+      <div>
+        <strong>${taken ? 'Завтра ' : ''}+${rub(d.cash)}</strong>
+        <div>Бесплатная крутка <b>${grade(d)}</b></div>
+        ${extras.length ? `<div>${extras.join(' · ')}</div>` : ''}
+      </div>
+      ${taken ? '' : '<button data-action="calendar" class="primary" aria-label="Забрать ежедневный бонус">Забрать</button>'}
+    </div>
+    <details>
+      <summary aria-description="${when} день ${index+1} из 7. Показать награды и правила">
+        <span class="daily-steps" aria-hidden="true">${days.map((r,i) =>
+          `<span class="${i<index ? 'past' : i===index ? 'next' : ''}">${i<index ? icon('check',15) : i+1}</span>`
+        ).join('')}</span>
+        Календарь ${icon('down',15)}
+      </summary>
+      ${days.map((r,i) => {
+        const reward = i===index ? d : r;
+        return `<div class="daily-row${i===index ? ' season-next' : ''}">
+          <span>День ${i+1}</span><b>+${rub(reward.cash)}</b><span>${grade(reward)}</span>
+        </div>`;
+      }).join('')}
+      <p>${when} день ${index+1} из 7. Забирай бонус каждый день с 00:00 UTC. После седьмого дня или пропуска календарь начинается сначала. Крутка даёт ник указанной редкости или выше.</p>
+      <p>За задания начисляется опыт. Каждые 80 XP дают уровень батлпасса. Сезон длится 30 дней. Забери награды до его окончания. Игровые ₽ не выводятся.</p>
+    </details>
+  </section>`;
+}
+
+function mission(q) {
+  const limit = q.xpLimited ? (q.xp ? 'До 50-го уровня' : 'Уже 50-й уровень') : '';
+  const link = q.stat==='orders' ? ['data-action="orders"','Заказы']
+    : q.stat==='sales' ? ['data-page="names"','Коллекция'] : ['data-page="roll"','Крутки'];
+  const status = q.claimed ? 'claimed' : q.ready ? 'ready' : 'active';
+  return `<article class="season-task ${status}" data-task="${esc(q.id)}">
+    <div class="task-goal">
+      <h3>${esc(q.text)}</h3>
+      <span class="task-count">${q.progress} / ${q.goal}</span>
+    </div>
+    ${bar(q.progress,q.goal)}
+    <div class="task-bottom">
+      <div class="task-payout">
+        <span>${esc(q.title)}</span>
+        <div><b>+${rub(q.cash)}</b>${!q.claimed && q.xp ? `<b>+${q.xp} XP</b>` : ''}</div>
+        ${!q.claimed && limit ? `<small>${limit}</small>` : ''}
+      </div>
+      ${q.claimed ? `<span class="season-done">${icon('check',16)} Получено</span>` :
+        q.ready ? `<button class="primary" data-action="mission" data-id="${esc(q.id)}" aria-label="Забрать награду за задание «${esc(q.title)}»">Забрать</button>` :
+        `<button class="task-link" ${link[0]} aria-label="${link[1]} · ${esc(q.title)}">${link[1]}${icon('right',16)}</button>`}
+    </div>
+  </article>`;
+}
+
+function missionOrder(q) {
+  return q.claimed ? 2 : q.ready ? 0 : 1;
+}
+
 export function tasksPage(v,tab='day',now) {
-  const s = v.season;
+  const {season:s} = v;
   const tabs = {day:'Сегодня',week:'Неделя',badges:'Достижения'};
   if (!Object.hasOwn(tabs,tab)) tab = 'day';
-  const end=(s.day+1)*86400000;
-  const clock=dayCountdown(now===undefined?s.dayLeft:end-now);
-  const hint = {day:`Обновление в полночь UTC · через <time data-day-end="${end}">${clock}</time>`, week:'Обновление в понедельник · 00:00 UTC', badges:'Достижения сохраняются между сезонами'};
+  const end = (s.day+1)*86400000;
+  const clock = dayCountdown(now===undefined ? s.dayLeft : end-now);
+  const hint = {
+    day:`Обновление через <time data-day-end="${end}" title="В 00:00 UTC">${clock}</time>`,
+    week:'Обновление в пн, 00:00 UTC',
+    badges:'Сохраняются между сезонами'
+  };
+  const list = s.missions[tab].slice().sort((a,b) => missionOrder(a)-missionOrder(b));
+  const done = list.filter(q => q.ready || q.claimed).length;
   return `<section class="season-page scroll-box">
     <div class="season-line season-heading"><h1>Задания</h1><button class="quiet" data-action="events">${icon('sparkle',17)}События</button></div>
     ${rewardSummary(v)}
-    ${hero(s)}${calendar(s.calendar)}
-    <div class="season-tabs">${Object.entries(tabs).map(([id,label]) => {
-      const list = s.missions[id];
-      return `<button data-action="tasks-tab" data-tab="${id}" aria-pressed="${id===tab}">${label} ${list.length}${list.some(q=>q.ready) ? '<i class="season-dot"></i>' : ''}</button>`;
+    <div class="season-ticket">${hero(s,clock)}${calendar(s.calendar)}</div>
+    <div class="season-tabs" role="group" aria-label="Задания по сроку">${Object.entries(tabs).map(([id,label]) => {
+      const ready = s.missions[id].filter(q => q.ready).length;
+      return `<button data-action="tasks-tab" data-tab="${id}" aria-pressed="${id===tab}"
+        ${ready ? `aria-description="Наград доступно: ${ready}"` : ''}>${label}${ready ? `<span class="season-dot" aria-hidden="true">${ready}</span>` : ''}</button>`;
     }).join('')}</div>
-    <div class="season-hint">${hint[tab]}</div>
-    ${s.missions[tab].slice().sort((a,b)=>a.claimed-b.claimed).map(mission).join('')}
+    <div class="season-hint"><span>Готово <b>${done}/${list.length}</b></span><span>${hint[tab]}</span></div>
+    ${list.map(mission).join('')}
     <div class="season-links">
       <button data-page="wheel">${icon('dice')}Задания и колесо</button>
       <button data-action="journal">${icon('medal')}Журнал достижений</button>
@@ -114,7 +188,6 @@ export function tasksPage(v,tab='day',now) {
     </div>
   </section>`;
 }
-
 function prize(r,vip) {
   if (r.cash) return [vip ? 'gold' : 'coin',rub(r.cash)];
   if (r.energy) return ['energy',`${r.energy} ⚡`];
@@ -132,19 +205,22 @@ function reward(r,level,vip) {
   const status = r.ready ? 'Забрать' : r.claimed ? 'Получено' : 'Закрыто';
   return `<button class="season-prize ${vip?'season-vip':'season-free'} ${r.ready?'season-ready':r.claimed?'season-used':''}"
     data-action="pass-claim" data-level="${level}" data-vip="${vip}" ${r.ready?'':'disabled'}
-    aria-label="${status} · ${vip?'VIP':'Бесплатная'} · ${level} · ${esc(text)}${note?' · '+esc(note):''}${r.imperial?' и Imperial Edition ×10':''}">
+    aria-label="${status} · ${vip?'VIP':'Бесплатная'} · ${level} · ${esc(text)}${note?' · '+esc(note):''}${r.imperial?' и гарантия мутации':''}">
     <span>${icon(r.ready?'gift':r.claimed?'check':'lock',16)}</span>
-    ${gameArt(r.imperial?'imperial':art,r.imperial?72:44)}${r.imperial?'<strong>Imperial Edition ×10</strong>':''}<b>${esc(text)}</b>${note?`<small>${esc(note)}</small>`:''}
+    ${gameArt(r.imperial?'imperial':art,r.imperial?52:44)}${r.imperial?'<strong>Гарантия мутации</strong>':''}<b>${esc(text)}</b>${note?`<small>${esc(note)}</small>`:''}
   </button>`;
 }
 
 export function passSheet(v) {
   const s = v.season;
-  return ['Imperial Edition', `<div class="season-pass">
-    <div class="season-top"><details><summary>${gameArt('imperial',68)}
-      <div><strong>Imperial Edition</strong><div class="season-line"><span>Уровень ${s.level}/50</span><span>${s.xp} / 80 XP</span></div>${bar(s.xp,80)}</div>${icon('down',20)}
+  return ['Батлпасс', `<div class="season-pass">
+    <div class="season-top"><details><summary>
+      <div><div class="season-line"><strong>Сезон ${s.season}</strong>${deadline(s)}</div>
+        ${passProgress(s)}
+      </div>${icon('down',18)}
     </summary>
-    <p>80 XP за уровень. Слева — бесплатные награды, справа — бонусы VIP. На 50-м уровне доступно оформление Imperial Edition без VIP. Оно увеличивает стоимость ника в 10 раз. Перед круткой подтверди применение оформления. Игровые ₽ не выводятся.</p>
+    <p>Забери награды до ${seasonEnd(s,'long').date}, 00:00 UTC. За каждые 80 XP даётся уровень.</p>
+    <p>Гарантия мутации на 50-м уровне доступна без VIP. Перед круткой игра попросит подтверждение. Игровые ₽ не выводятся.</p>
     </details><button data-action="close" aria-label="Закрыть">${icon('close',18)}</button></div>
     <div class="season-tracks"><b>Бесплатная</b><b>${icon('crown',14)}VIP</b></div>
     <div class="pass-list" tabindex="0" aria-label="Уровни батлпасса">
@@ -155,6 +231,6 @@ export function passSheet(v) {
         </div>`;
       }).join('')}
     </div>
-    <div class="season-jump"><button class="secondary" data-action="pass-scroll" data-target="current">Мой уровень</button><button class="secondary" data-action="pass-scroll" data-target="end">К Imperial ↓</button></div>
+    <div class="season-jump"><button class="secondary" data-action="pass-scroll" data-target="current">Мой уровень</button><button class="secondary" data-action="pass-scroll" data-target="end">К награде ↓</button></div>
   </div>`];
 }

@@ -50,11 +50,11 @@ export function setupTelegram(back,hide,resume) {
     if(supports('6.1')) {
       tg.BackButton.onClick(back);
       backButton(backVisible);
-      if(supports('6.9')) tg.setHeaderColor('#090e1b');
-      tg.setBackgroundColor('#090e1b');
+      if(supports('6.9')) tg.setHeaderColor('#101114');
+      tg.setBackgroundColor('#101114');
     }
     if(supports('8.0')) {
-      tg.setBottomBarColor?.('#090e1b');
+      tg.setBottomBarColor?.('#101114');
       for (const type of ['safeAreaChanged','contentSafeAreaChanged','fullscreenChanged']) tg.onEvent(type,resize);
       let inactive=false;
       tg.onEvent('deactivated',()=>{inactive=true;hideAction?.();});

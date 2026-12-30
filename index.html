@@ -3,97 +3,141 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#090e1b">
+  <meta name="theme-color" content="#101114">
   <meta name="userogram-api" content="https://telegramapps.rest/userogram/api/game">
-  <meta name="userogram-version" content="2.4.5">
+  <meta name="userogram-version" content="2.5.3">
   <meta name="color-scheme" content="dark">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://telegram.org 'sha256-xUydgsF/7f522kQFDekEfaxLqLulZ8DaMU3pc08+X/w='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://t.me/i/userpic/ https://cdn1.telesco.pe/file/ https://cdn2.telesco.pe/file/ https://cdn3.telesco.pe/file/ https://cdn4.telesco.pe/file/ https://cdn5.telesco.pe/file/; font-src 'self'; media-src 'self' blob:; connect-src 'self' https://telegramapps.rest/userogram/api/game https://telegramapps.rest/userogram/api/invoice; frame-src https://*.telegram.org; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://telegram.org 'sha256-RVcC6PNYmpcfEUs0gT6zxW4r1qPxObWs1BiljhUAt68='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://t.me/i/userpic/ https://cdn1.telesco.pe/file/ https://cdn2.telesco.pe/file/ https://cdn3.telesco.pe/file/ https://cdn4.telesco.pe/file/ https://cdn5.telesco.pe/file/; font-src 'self'; media-src 'self' blob:; connect-src 'self' https://telegramapps.rest/userogram/api/game https://telegramapps.rest/userogram/api/invoice; frame-src https://*.telegram.org; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>Юзерограм — коллекция ников</title>
   <meta name="description" content="Крути, открывай редкие игровые ники и собирай свою коллекцию оригиналов.">
-  <link rel="icon" href="assets/mark.webp?v=2.4.5" type="image/webp">
-  <link rel="preload" href="assets/orbit.webp?v=2.4.5" as="image">
+  <link rel="icon" href="assets/mark.webp?v=2.5.3" type="image/webp">
+  <link rel="preload" href="assets/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/manrope-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="ui.css?v=2.4.5">
-  <link rel="stylesheet" href="motion.css?v=2.4.5">
-  <link rel="stylesheet" href="wheel.css?v=2.4.5">
-  <link rel="stylesheet" href="inventory.css?v=2.4.5">
-  <link rel="stylesheet" href="tree.css?v=2.4.5">
-  <link rel="stylesheet" href="rankings.css?v=2.4.5">
-  <link rel="stylesheet" href="journal.css?v=2.4.5">
-  <link rel="stylesheet" href="orders.css?v=2.4.5">
-  <link rel="stylesheet" href="cards.css?v=2.4.5">
-  <link rel="stylesheet" href="game-art.css?v=2.4.5">
-  <link rel="stylesheet" href="collection.css?v=2.4.5">
-  <link rel="stylesheet" href="season.css?v=2.4.5">
-  <link rel="stylesheet" href="community.css?v=2.4.5">
-  <link rel="stylesheet" href="shop.css?v=2.4.5">
-  <link rel="stylesheet" href="profile.css?v=2.4.5">
-  <link rel="stylesheet" href="modern.css?v=2.4.5">
-  <link rel="stylesheet" href="hud.css?v=2.4.5">
-  <link rel="stylesheet" href="mutation-art.css?v=2.4.5">
-  <link rel="stylesheet" href="mutation-ui.css?v=2.4.5">
-  <link rel="stylesheet" href="discovery.css?v=2.4.5">
-  <link rel="stylesheet" href="spectacle.css?v=2.4.5">
-  <link rel="stylesheet" href="owner-ui.css?v=2.4.5">
+  <link rel="stylesheet" href="ui.css?v=2.5.3">
+  <link rel="stylesheet" href="motion.css?v=2.5.3">
+  <link rel="stylesheet" href="wheel.css?v=2.5.3">
+  <link rel="stylesheet" href="inventory.css?v=2.5.3">
+  <link rel="stylesheet" href="tree.css?v=2.5.3">
+  <link rel="stylesheet" href="rankings.css?v=2.5.3">
+  <link rel="stylesheet" href="journal.css?v=2.5.3">
+  <link rel="stylesheet" href="orders.css?v=2.5.3">
+  <link rel="stylesheet" href="cards.css?v=2.5.3">
+  <link rel="stylesheet" href="game-art.css?v=2.5.3">
+  <link rel="stylesheet" href="collection.css?v=2.5.3">
+  <link rel="stylesheet" href="season.css?v=2.5.3">
+  <link rel="stylesheet" href="community.css?v=2.5.3">
+  <link rel="stylesheet" href="shop.css?v=2.5.3">
+  <link rel="stylesheet" href="profile.css?v=2.5.3">
+  <link rel="stylesheet" href="modern.css?v=2.5.3">
+  <link rel="stylesheet" href="hud.css?v=2.5.3">
+  <link rel="stylesheet" href="mutation-art.css?v=2.5.3">
+  <link rel="stylesheet" href="mutation-ui.css?v=2.5.3">
+  <link rel="stylesheet" href="discovery.css?v=2.5.3">
+  <link rel="stylesheet" href="spectacle.css?v=2.5.3">
+  <link rel="stylesheet" href="owner-ui.css?v=2.5.3">
   <script type="importmap">{
   "imports": {
-    "./builder.js": "./builder.js?v=2.4.5",
-    "./cards.js": "./cards.js?v=2.4.5",
-    "./catalog.js": "./catalog.js?v=2.4.5",
-    "./collection.js": "./collection.js?v=2.4.5",
-    "./community-ui.js": "./community-ui.js?v=2.4.5",
-    "./community.js": "./community.js?v=2.4.5",
-    "./currency.js": "./currency.js?v=2.4.5",
-    "./discovery.js": "./discovery.js?v=2.4.5",
-    "./editions.js": "./editions.js?v=2.4.5",
-    "./energy.js": "./energy.js?v=2.4.5",
-    "./engine.js": "./engine.js?v=2.4.5",
-    "./extras-ui.js": "./extras-ui.js?v=2.4.5",
-    "./extras.js": "./extras.js?v=2.4.5",
-    "./game-art.js": "./game-art.js?v=2.4.5",
-    "./icons.js": "./icons.js?v=2.4.5",
-    "./inventory.js": "./inventory.js?v=2.4.5",
-    "./journal-ui.js": "./journal-ui.js?v=2.4.5",
-    "./journal.js": "./journal.js?v=2.4.5",
-    "./local.js": "./local.js?v=2.4.5",
-    "./motion.js": "./motion.js?v=2.4.5",
-    "./mutation-art.js": "./mutation-art.js?v=2.4.5",
-    "./mutation-ui.js": "./mutation-ui.js?v=2.4.5",
-    "./mutations.js": "./mutations.js?v=2.4.5",
-    "./network.js": "./network.js?v=2.4.5",
-    "./news-ui.js": "./news-ui.js?v=2.4.5",
-    "./orders-ui.js": "./orders-ui.js?v=2.4.5",
-    "./orders.js": "./orders.js?v=2.4.5",
-    "./owner-ui.js": "./owner-ui.js?v=2.4.5",
-    "./pages.js": "./pages.js?v=2.4.5",
-    "./profile-ui.js": "./profile-ui.js?v=2.4.5",
-    "./rankings-ui.js": "./rankings-ui.js?v=2.4.5",
-    "./rankings.js": "./rankings.js?v=2.4.5",
-    "./releases.js": "./releases.js?v=2.4.5",
-    "./rewards.js": "./rewards.js?v=2.4.5",
-    "./season-ui.js": "./season-ui.js?v=2.4.5",
-    "./season.js": "./season.js?v=2.4.5",
-    "./sheets.js": "./sheets.js?v=2.4.5",
-    "./shop-ui.js": "./shop-ui.js?v=2.4.5",
-    "./shop.js": "./shop.js?v=2.4.5",
-    "./sound.js": "./sound.js?v=2.4.5",
-    "./spectacle.js": "./spectacle.js?v=2.4.5",
-    "./telegram.js": "./telegram.js?v=2.4.5",
-    "./tree-ui.js": "./tree-ui.js?v=2.4.5",
-    "./tree.js": "./tree.js?v=2.4.5",
-    "./wheel.js": "./wheel.js?v=2.4.5",
-    "./words.js": "./words.js?v=2.4.5"
+    "./builder.js": "./builder.js?v=2.5.3",
+    "./cards.js": "./cards.js?v=2.5.3",
+    "./catalog.js": "./catalog.js?v=2.5.3",
+    "./collection.js": "./collection.js?v=2.5.3",
+    "./community-ui.js": "./community-ui.js?v=2.5.3",
+    "./community.js": "./community.js?v=2.5.3",
+    "./currency.js": "./currency.js?v=2.5.3",
+    "./discovery.js": "./discovery.js?v=2.5.3",
+    "./editions.js": "./editions.js?v=2.5.3",
+    "./energy.js": "./energy.js?v=2.5.3",
+    "./engine.js": "./engine.js?v=2.5.3",
+    "./extras-ui.js": "./extras-ui.js?v=2.5.3",
+    "./extras.js": "./extras.js?v=2.5.3",
+    "./game-art.js": "./game-art.js?v=2.5.3",
+    "./icons.js": "./icons.js?v=2.5.3",
+    "./inventory.js": "./inventory.js?v=2.5.3",
+    "./journal-ui.js": "./journal-ui.js?v=2.5.3",
+    "./journal.js": "./journal.js?v=2.5.3",
+    "./local.js": "./local.js?v=2.5.3",
+    "./motion.js": "./motion.js?v=2.5.3",
+    "./mutation-art.js": "./mutation-art.js?v=2.5.3",
+    "./mutation-ui.js": "./mutation-ui.js?v=2.5.3",
+    "./mutations.js": "./mutations.js?v=2.5.3",
+    "./network.js": "./network.js?v=2.5.3",
+    "./news-ui.js": "./news-ui.js?v=2.5.3",
+    "./orders-ui.js": "./orders-ui.js?v=2.5.3",
+    "./orders.js": "./orders.js?v=2.5.3",
+    "./owner-ui.js": "./owner-ui.js?v=2.5.3",
+    "./pages.js": "./pages.js?v=2.5.3",
+    "./profile-ui.js": "./profile-ui.js?v=2.5.3",
+    "./rankings-ui.js": "./rankings-ui.js?v=2.5.3",
+    "./rankings.js": "./rankings.js?v=2.5.3",
+    "./releases.js": "./releases.js?v=2.5.3",
+    "./rewards.js": "./rewards.js?v=2.5.3",
+    "./season-ui.js": "./season-ui.js?v=2.5.3",
+    "./season.js": "./season.js?v=2.5.3",
+    "./sheets.js": "./sheets.js?v=2.5.3",
+    "./shop-ui.js": "./shop-ui.js?v=2.5.3",
+    "./shop.js": "./shop.js?v=2.5.3",
+    "./sound.js": "./sound.js?v=2.5.3",
+    "./spectacle.js": "./spectacle.js?v=2.5.3",
+    "./telegram.js": "./telegram.js?v=2.5.3",
+    "./tree-ui.js": "./tree-ui.js?v=2.5.3",
+    "./tree.js": "./tree.js?v=2.5.3",
+    "./wheel.js": "./wheel.js?v=2.5.3",
+    "./words.js": "./words.js?v=2.5.3"
   }
 }</script>
-  <script type="module" src="app.js?v=2.4.5"></script>
+  <script type="module" src="app.js?v=2.5.3"></script>
 </head>
 <body>
   <div class="space" aria-hidden="true"></div>
   <div class="screen" id="app">
     <header id="hud"></header>
-    <main id="content"></main>
+    <main id="content"><section class="login-panel" role="status"><div class="ug-launch"><svg aria-hidden="true" viewBox="0 0 360 224" fill="none">
+        <defs>
+          <linearGradient id="face" x1=".2" y1="0" x2=".8" y2="1">
+            <stop stop-color="#fff" stop-opacity=".42"/><stop offset=".7" stop-color="#fff" stop-opacity="0"/>
+          </linearGradient>
+          <pattern id="screenDots" width="6" height="6" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#c9cad0" opacity=".28"/></pattern>
+        </defs>
+        <path d="M56 126C14 94 82 43 159 32c83-12 165 17 157 76s-75 87-168 76c-71-9-112-30-92-58Z" fill="url(#screenDots)"/>
+        <g class="cap-back" transform="translate(52 94) rotate(-23 47 44)">
+          <path d="M0 19Q1 8 15 7L76 4Q89 4 91 19L94 78Q94 91 81 93L13 97Q1 97 0 84Z" fill="#08090b" stroke="#08090b" stroke-width="8"/>
+          <path d="M0 19Q1 8 15 7L76 4Q89 4 91 19L94 78Q94 91 81 93L13 97Q1 97 0 84Z" fill="#25272e" stroke="#686970"/>
+          <rect y="1" width="89" height="80" rx="14" fill="#42454e" stroke="#898c91" stroke-width="1.5"/>
+          <rect x="6" y="6" width="76" height="68" rx="11" fill="#33363e"/>
+          <path d="M28 34q1-9 13-9 13 0 13 11v17m-1-14c-19-3-26 3-24 10 2 9 22 7 24-5" stroke="#f4f2eb" stroke-width="6" stroke-linecap="round"/>
+        </g>
+        <g class="cap-back" transform="translate(228 36) rotate(21 44 44)">
+          <rect x="-3" y="1" width="91" height="94" rx="16" stroke="#08090b" stroke-width="7" fill="#898c89"/>
+          <rect x="1" y="11" width="84" height="81" rx="13" fill="#a2a4a1"/>
+          <rect x="-3" width="86" height="80" rx="14" fill="#e2e2da" stroke="#fffef4" stroke-width="2"/>
+          <rect x="4" y="6" width="72" height="66" rx="10" fill="#f3f2e9"/>
+          <path d="M26 30v-8h28L36 57" stroke="#25262a" stroke-linejoin="round" stroke-width="7" stroke-linecap="round"/>
+        </g>
+        <g class="cap-main">
+          <g transform="translate(106 29) rotate(-10 78 79)">
+            <path d="M0 27Q1 7 23 5L121 1Q141-1 148 20L158 132Q161 155 139 158L28 163Q6 164 5 144Z" fill="#0a0a0b" stroke="#0a0a0b" stroke-width="12"/>
+            <path d="M0 27Q1 7 23 5L121 1Q141-1 148 20L158 132Q161 155 139 158L28 163Q6 164 5 144Z" fill="currentColor"/>
+            <path d="M0 27Q1 7 23 5L121 1Q141-1 148 20L158 132Q161 155 139 158L28 163Q6 164 5 144Z" fill="#111308" opacity=".39"/>
+            <path d="M9 123 143 114 154 146Q150 157 137 158L29 163Q13 163 9 154Z" fill="currentColor" opacity=".51"/>
+            <rect width="146" height="137" rx="24" fill="currentColor" stroke="currentColor" stroke-width="2"/>
+            <rect x="1" y="1" width="144" height="134" rx="23" stroke="url(#face)" stroke-width="3"/>
+            <rect x="10" y="9" width="125" height="117" rx="18" fill="#151711" opacity=".11"/>
+            <rect x="11" y="11" width="124" height="116" rx="18" fill="currentColor"/>
+            <rect x="11" y="11" width="124" height="116" rx="18" fill="url(#face)" opacity=".55"/>
+            <g stroke="#191b17" stroke-width="9.5" stroke-linecap="round">
+              <ellipse cx="70" cy="69" rx="16" ry="18" transform="rotate(18 70 69)"/>
+              <path d="m89 52-5 25c-2 17 24 11 26-9 2-23-14-37-35-37-24 0-42 17-44 39-2 27 23 46 50 38"/>
+            </g>
+            <path d="m24 149 31-1" stroke="#181a12" stroke-opacity=".35" stroke-width="4" stroke-linecap="round"/>
+          </g>
+        </g>
+        <g stroke="currentColor" stroke-width="4" stroke-linecap="round">
+          <path d="M78 40 65 26m8 31-18-6m41-22-3-12M292 160l17 4m-24 10 10 12"/>
+        </g>
+        <path d="M36 67q0 12 11 13-11 0-11 13 0-13-11-13 11-1 11-13m241 113q0 13 13 15-13 1-13 15-1-14-13-15 12-2 13-15" fill="#f6f6ed"/>
+      </svg></div><h2>Юзерограм</h2><p>Загружаем твою коллекцию…</p><div class="ug-progress" aria-hidden="true"></div></section></main>
     <nav id="nav" aria-label="Игра"></nav>
   </div>
   <dialog id="sheet" aria-labelledby="sheet-title"></dialog>

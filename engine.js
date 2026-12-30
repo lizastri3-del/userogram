@@ -8,8 +8,8 @@ import { journalView, claimBadge, claimReadyBadges, rememberCollection } from '.
 import { ordersView, validateOrder } from './orders.js';
 import { PAGE_SIZE, filterItems, filtered, query, valuable } from './catalog.js';
 import { addEnergy, energyView, spinCost } from './energy.js';
-import { finishCard, gradeOf } from './editions.js';
-import { mutationCountsOf, mutationForTicket, mutationOf, mutationTickets } from './mutations.js';
+import { finishCard, gradeOf, grades } from './editions.js';
+import { mutationCountsOf, mutationForTicket, mutationOf, mutationTickets, winningTickets } from './mutations.js';
 import { builderQuote } from './builder.js';
 import { incomeAt, collectIncome, meltDust, titlesFor, chooseTitle } from './rewards.js';
 import { networkView, claimFriends, isSpin } from './extras.js';
@@ -440,7 +440,8 @@ function itemFor(state, id, name, edition = state.names[name].issues.length) {
     paidToMe: paidTo(item,id),
     foundAt: record.issues[0].issuedAt, issuedAt: item.issuedAt,
     price: issuePrice(name,item,id),
-    design:item.design??'',
+    ...(item.design && {legacyPremium:true}),
+    ...(item.guaranteed && {guaranteed:true}),
     ...(mutationOf(item) && {mutation:item.mutation}),
     grade:item.grade??gradeOf({name,traits:traitsFor(state,name),word}),
     pinned:mine && !!item.pinned, symbolRate:item.symbolRate??10, traitRate:item.traitRate??10,
@@ -618,7 +619,7 @@ export function getCatalog(state,id,f) {
 }
 
 function countsFor(state,p) {
-  const counts=Array(10).fill(0);
+  const counts=Array(grades.length).fill(0);
   for (const {name,edition} of p.history) {
     const rec=state.names[name];
     const item=rec.issues[edition-1];
@@ -645,7 +646,7 @@ export function getView(state, id, now = Date.now(), {historyLimit=Infinity,mark
   const overflow=p.deviceMove && owned.length>capacity;
   return {
     label: p.label, hidden: p.hidden, coins: p.coins, luck: luck / 100,
-    change:p.change??0, energy:energyView(p,now,events), shop, imperial:p.shop?.imperial??0,
+    change:p.change??0, energy:energyView(p,now,events), shop, imperial:(p.shop?.imperial??0)+(p.shop?.mutationPasses??0),
     passive:earnings(state,p,now).view, season:seasonView(p,now,shop.vip),
     network:networkView(state,id),community:communityView(state,id,now), events,
     contribution:p.contribution??0,...titlesFor(p,journal),
@@ -672,7 +673,7 @@ export function getView(state, id, now = Date.now(), {historyLimit=Infinity,mark
 }
 
 function checkSpace(p, count, now) {
-  check(p.owned.length + count <= capacityOf(p,shopView(p,now,Array(10).fill(0))), 'Не хватает мест в коллекции. Освободи или добавь места.');
+  check(p.owned.length + count <= capacityOf(p,shopView(p,now,Array(grades.length).fill(0))), 'Не хватает мест в коллекции. Освободи или добавь места.');
 }
 
 function closeIssue(state, p, name, premium=0,reason='') {
@@ -695,15 +696,6 @@ function closeIssue(state, p, name, premium=0,reason='') {
   return price;
 }
 
-function drawDesign(random,events) {
-  const sample=draw(random,10_000);
-  const n=events.edition ? 3 : 1;
-  if(sample<50*n)return 'Aurora Edition';
-  if(sample<200*n)return 'Black Edition';
-  if(events.exclusive && sample<300*n)return 'Kintsugi Edition';
-  return '';
-}
-
 function priced(name,now,design,minimum,grade) {
   return finishCard({name,grade,price:priceFor(name),word:wordInfo(name),traits:properties(name)},
     now,design,minimum);
@@ -723,7 +715,9 @@ function prepareFinds(state,id,results,now,autoSell,spent=0) {
   // состав участников, а личный рекорд меняем только в черновике.
   const world={players:state.players,community:state.community};
   const words=found.filter(i=>i.word).length;
-  addDust(draft,words*2);
+  const mutationDust=state.community?.events?.exclusive?.until>now
+    ? 5*found.filter(i=>i.mutation && !i.source).length : 0;
+  addDust(draft,words*2+mutationDust);
   const {rolls,first}=progressQuests(state,draft,found,now);
   recordFinds(world,id,found,now,draft);
   const sales=autoSell?found.filter(item=>item.edition>1 && item.name.length>=6 &&
@@ -765,36 +759,44 @@ function spin(state,id,action,now,random,mutationRandom) {
   const {bonuses}=treeView(p);
   const luck=luckFor(state,p,now,bonuses);
   const imperial=Math.min(count,p.shop?.imperial??0);
+  const passes=Math.min(count-imperial,p.shop?.mutationPasses??0);
   // Резервируем по одному нику. Во время Luck Time пробуем три
   // независимых варианта на одном и том же пуле; два из них не выдаём.
   let pools=state.pools;
   const results=[];
   for(let i=0;i<count;i++){
-    const spare=mutationRandom===secureFloat ? {} : null;
+    const spare=mutationRandom===secureFloat && winningTickets*(events.edition>now?3:1)<=mutationTickets/16 ? {} : null;
     let best;
     for(let n=0;n<(events.luck?3:1);n++){
       const plan=planRoll({pools,names:state.names},1,luck,bonuses,random,n===0 ? spare : null);
       const pick=plan.picks[0];
-      const design=i<imperial?'Imperial Edition':drawDesign(random,events);
-      const card=priced(pick.name,now,design,shop.freeSpins[i]??0);
+      const card=priced(pick.name,now,'',shop.freeSpins[i]??0);
       if(!best || best.card.value<card.value)best={pick,card,pools:plan.pools};
     }
     results.push({...best,spare});
     pools=best.pools;
   }
-  // Все победители Luck Time уже определены. До списания проверяем и этот источник.
-  if(mutationRandom)for(const {card,spare} of results){
-    // В игре 16 равновероятных групп по 625 билетов. Все 200 призовых
-    // билетов в одной группе, только для неё нужен дополнительный выбор.
-    if(spare && spare.bits!==15)continue;
-    const mutation=mutationForTicket(draw(mutationRandom,spare ? mutationTickets/16 : mutationTickets));
-    if(mutation)card.mutation=mutation;
+  // Resolve only the winning handle. Historical guarantees keep their ×10 value.
+  for(const [index,{card,spare}] of results.entries()){
+    const guaranteed=index<imperial+passes;
+    const factor=events.edition>now ? 3 : 1;
+    if(!guaranteed && (!mutationRandom || (spare && spare.bits!==15)))continue;
+    const range=guaranteed ? winningTickets : spare ? mutationTickets/16 : mutationTickets;
+    const ticket=draw(mutationRandom??random,range);
+    const mutation=mutationForTicket(guaranteed ? ticket : Math.floor(ticket/factor));
+    if(!mutation)continue;
+    card.mutation=mutation;
+    if(index<imperial){
+      card.value*=10;
+      card.guaranteed=true;
+    }
   }
   const prepared=prepareFinds(state,id,results,now,autoSell,cost.units);
   if(cost.charges)addEnergy(p,-cost.charges,now,events);
   if(cost.tickets)p.shop.freeSpins.splice(0,cost.tickets);
   if(cost.rescue)p.freeAt=now+(10-bonuses.freeMinutes)*MINUTE;
   if(imperial)p.shop.imperial-=imperial;
+  if(passes)p.shop.mutationPasses-=passes;
   p.coins-=cost.units;
   state.pools=pools;
   const result=finishSpin(state,id,results,now,prepared);
@@ -861,7 +863,7 @@ export function moveDeviceCards(state,id,action,now) {
     const returned=!!record && name.length>3;
     check(returned ? pool.returned.includes(value) : pool.used[position(pool.used,value)]!==value,
       'Не удалось проверить доступность ников.');
-    const card={...priced(name,now,design),source:'device',favorite:!!(flags&1),
+    const card={...priced(name,now,design,0,gradeOf({name,traits:properties(name),word:wordInfo(name)})),source:'device',favorite:!!(flags&1),
       pinned:!!(flags&2)&&pins<3,equipped:!!(flags&4)&&equipped<p.slots};
     if(card.pinned)pins++;
     if(card.equipped)equipped++;
@@ -959,8 +961,9 @@ function reroll(state,id,action,now,random) {
   const next={used:pool.used.slice(),returned:pool.returned.slice()};
   const replacement=takeName(next,name.length,random);
   // При перекрутке фиксируем редкость до расчёта цены новой строки.
-  const card=priced(replacement,now,item.design,0,item.grade);
+  const card=priced(replacement,now,current(state,name).design,0,item.grade);
   if(item.mutation)card.mutation=item.mutation;
+  if(item.guaranteed){card.value*=10;card.guaranteed=true;}
   card.source='reroll';
   const results=[{pick:{name:replacement,probability:1},card}];
   const prepared=prepareFinds(state,id,results,now,false);

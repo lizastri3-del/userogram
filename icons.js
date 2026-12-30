@@ -2,6 +2,13 @@ import {price} from './currency.js';
 
 // One stroke family for the game controls. All text outside this module is escaped separately.
 const shapes = {
+  keyboard:`<rect x="1.5" y="5" width="21" height="14" rx="3"/><path d="M5 9h.1m3.4 0h.1m3.4 0h.1m3.4 0h.1m3.4 0h.1M6.5 12h.1m3.4 0h.1m3.4 0h.1m3.4 0h.1M8 15h8"/>`,
+  leaf:`<path d="M12 12C-2 2 14-2 12 12Zm0 0c10-14 14 2 0 0Zm0 0c14 10-2 14 0 0Zm0 0C2 26-2 10 12 12Zm0 0-3 9" transform="rotate(12 12 12)"/>`,
+  genome:`<path d="M5 3c0 12 14 6 14 18M19 3c0 12-14 6-14 18M6 6h12M6 18h12M9 9h6M9 15h6"/>`,
+  stack:`<rect x="7" y="3" width="13.5" height="16" rx="3"/><path d="M3.5 6v11a5 5 0 0 0 5 5H17M11 8h6M11 12h4"/>`,
+  quests:`<rect x="4" y="4" width="16" height="17" rx="4"/><rect x="9" y="2.2" width="6" height="4" rx="1.5" fill="var(--back)"/><path d="m8.6 13 2.2 2.3 4.9-5"/>`,
+  handle:`<circle cx="12" cy="12" r="4"/><path d="M16 8v6c0 3 5 2.6 5-2a9 9 0 1 0-5.5 8.3"/>`,
+  signal:`<circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M8 7a6.3 6.3 0 0 0 0 10m8-10a6.3 6.3 0 0 1 0 10M5 4a10.5 10.5 0 0 0 0 16M19 4a10.5 10.5 0 0 1 0 16"/>`,
   spin:`<rect x="3" y="5.1" width="18" height="13.8" rx="3.3"/><path d="M3 10.1h18"/>`,
   archive:`<path d="M4.5 8v11h15V8M4 8l2-3.5h12L20 8zm5 4h6"/>`,
   people:`<circle cx="10" cy="8" r="3.7"/><path d="M3 19a7 7 0 0 1 14 0m-.4-14a3.3 3.3 0 0 1 0 6.4m2.1 2.4A6.2 6.2 0 0 1 21 19"/>`,

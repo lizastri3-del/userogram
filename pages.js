@@ -3,9 +3,9 @@ import { sampleSeal } from './spectacle.js';
 import { prefs, gameNow, newsUnread, showHint } from './local.js';
 import { balance, rub } from './currency.js';
 import { avatar } from './game-art.js';
-import { grades, gradeOf, designRates } from './editions.js';
-import { card } from './cards.js';
-import { mutationOf } from './mutations.js';
+import { grades, gradeOf, bonusOf, traitText } from './editions.js';
+import { stageName } from './cards.js';
+import { mutationOf, mutations } from './mutations.js';
 import { mutationArt, mutationBadge } from './mutation-art.js';
 import { isDiscovery } from './discovery.js';
 import { spinCost } from './energy.js';
@@ -20,32 +20,34 @@ export function luckDeadline(v,now=gameNow()){
   const changes=[store,wheel>now&&base<cap?wheel:0].filter(t=>t>now);
   return changes.length?Math.min(...changes):0;
 }
-export function header(v) {
+export function header(v,page) {
   const {count,max,nextAt}=v.energy;
   const amount=balance(v),cost=rub(amount);
   const short=amount>=1e7?amount.toLocaleString('ru-RU',{notation:'compact',maximumFractionDigits:1})+' ₽':cost;
   const now=gameNow();
   const timer=t=>`<time data-until="${t}">${countdown(t-now)}</time>`;
-  return `<button class="avatar ug-profile${v.online?' online':''}" data-action="profile" aria-label="${esc(v.label)} Профиль и настройки" ${newsUnread()?'aria-description="Есть новости игры"':''}>
-      <span class="hud-portrait">${avatar(v.label,v.shop.frame,36,v)}<i>${icon('settings',10)}</i></span>
-      <span class="hud-player"><b dir="auto">${esc(v.label)}</b> <small>Профиль</small></span>
+  return `<button class="avatar ug-profile" data-action="profile" ${newsUnread()?'aria-description="Есть новости игры"':''}>
+<span class="hud-portrait">${avatar(v.label,v.shop.frame,36,v)}</span>
+      <span class="hud-player"><b dir="auto">${esc(v.label)}</b><small>Профиль ${icon('right',12)}</small></span>
     </button>
+    <button class="ug-compact-tools" data-action="roll-bonuses" aria-label="Бонусы и режимы">${icon('settings',21)}</button>
     <div class="counters">
-      <button class="stat capacity ug-capacity${v.capacity-v.owned.length<=4?' nearly-full':''}${v.capacity>=1000?' large':''}" data-action="storage" aria-label="Коллекция ${v.owned.length} из ${v.capacity}" aria-labelledby="hud-capacity-title hud-capacity-count">
-        <span hidden id="hud-capacity-title">Коллекция</span>
-        ${v.capacity-v.owned.length<=4?`<b id="hud-capacity-count">Свободно: ${v.capacity-v.owned.length}</b>`:`${icon('cards',17)}<b id="hud-capacity-count">${v.owned.length}<em>/${v.capacity}</em></b>`}
+      <button class="stat capacity ug-capacity${v.capacity-v.owned.length<=4?' nearly-full':''}"
+        ${page==='names'?'data-action="shop-section" data-section="storage"':'data-action="storage"'}
+        aria-description="Занято ${v.owned.length} из ${v.baseCapacity??v.capacity}. ${page==='names'?'Добавить места':'Открыть коллекцию'}">
+        <small>Места</small><b id="hud-capacity-count">${v.owned.length}<em>/${v.baseCapacity??v.capacity}</em></b>
       </button>
-      <button class="stat balance ug-wallet${short.length>9?' large':''}" data-action="balance" aria-label="Баланс ${cost}, энергия ${count} из ${max}" aria-labelledby="hud-wallet-title hud-wallet-amount hud-energy" ${short!==cost?`aria-description="Точный баланс: ${cost}" title="${cost}"`:''}>
+      <button class="stat balance ug-wallet${short.length>9?' large':''}" data-action="balance" aria-labelledby="hud-wallet-title hud-wallet-amount hud-energy" ${short!==cost?`aria-description="Точный баланс: ${cost}" title="${cost}"`:''}>
         <span hidden id="hud-wallet-title">Баланс и энергия${nextAt?', время до пополнения':''}</span>
-        <span><b id="hud-wallet-amount">${short.slice(0,-1)}<span class="rub-chip">₽</span></b> <small id="hud-energy">${icon('bolt',13)}${count}/${max} ${nextAt?timer(nextAt):''}</small></span>
+        <span><b id="hud-wallet-amount">${short.slice(0,-1)}<span class="rub-chip">₽</span></b> <small id="hud-energy">${icon('bolt',13)}${count>max?count:`${count}/${max}`} ${nextAt?timer(nextAt):''}</small></span>
       </button>
     </div>`;
 }
 export function nav(page,v) {
   const dot=v.season.ready||v.wheel.ready||v.journal.ready||v.quests.some(q=>!q.claimed && q.progress>=q.goal);
   const active=({market:'names',wheel:'bonus',tree:'bonus'})[page]||page;
-  return [['roll','dice','Крутка'],['names','cards','Ники'],['bonus','gift','Задания',dot],
-    ['community','people','Сообщество',v.community.claims.length>0||v.network.ready>0],['shop','bag','Магазин']].map(([key,id,label,indicator])=>
+  return [['roll','handle','Крутки'],['names','stack','Коллекция'],['bonus','quests','Задания',dot],
+    ['community','people','Игроки',v.community.claims.length>0||v.network.ready>0],['shop','bag','Магазин']].map(([key,id,label,indicator])=>
     `<button data-page="${key}" ${active===key?'aria-current="page"':''}><span>${icon(id,24)}${indicator?'<i class="dot"></i>':''}</span>${label}</button>`).join('');
 }
 export function luckButton(v){
@@ -70,24 +72,79 @@ export function handle(item) {
 }
 export function itemAttrs(item) {
   return `data-name="${esc(item.name)}" data-edition="${item.edition}"`+
-    (item.design?` data-design="${esc(item.design)}"`:'')+
     (mutationOf(item)?` data-mutation="${item.mutation}"`:'');
 }
-function stars() {
-  const vals = [[15,19,4],[32,20,7],[66,14,4],[85,30,3],[25,51,5],[73,61,6],[12,64,3],[55,17,3],[78,37,8],[42,62,4],[21,32,8],[59,42,5]];
-  return vals.map(([x,y,r],i)=>`<i class="glint" style="--gx:${x}%;--gy:${y}%;--gs:${r}px;--delay:-${i*.45}s"></i>`).join('');
+function keySet(v) {
+  const set=['short','mutated'].includes(prefs.keySet)?prefs.keySet:'all';
+  return {set,keys:v.journal?.keys?.[set]||{}};
+}
+
+function newKey(v,item){
+  const {set}=keySet(v);
+  return [...new Set([set,'mutated','short','all'])].find(k=>{
+    const ref=v.journal?.keys?.[k]?.[item.name[0]];
+    return ref?.name===item.name&&ref.edition===item.edition;
+  });
+}
+function keyAward(v,item){
+  const set=newKey(v,item);
+  if(!set)return `<small>${item.edition===1?`${icon('medal',15)}Оригинал`:'В коллекции'}</small>`;
+  const letter=esc(item.name[0]);
+  return `<button class="new-key" data-action="keyboard" data-set="${set}" data-letter="${letter}">
+    <kbd>${letter}</kbd>Новая клавиша</button>`;
 }
 function initial(v) {
-  return `<div class="hero">
-    <div class="figure" aria-hidden="true">
-      <div class="beam"></div>
-      <div class="orbit"><i></i><i></i><i></i></div>
-      <i class="key k1">a</i><i class="key k2">7</i><i class="key k3">x</i>
-      <img class="emblem" width="280" height="280" alt="" draggable="false" src="assets/orbit.webp?v=2.4.5">
-      <i class="glint" style="--gx:27%;--gy:16%;--delay:-1s"></i>
-      <i class="glint" style="--gx:71%;--gy:69%;--delay:-3s"></i>
-    </div>
-    <div class="welcome"><h1>${v.rolls?'Найди новый ник':'Найди свой первый ник'}</h1><p>${prefs.hints&&!v.rolls?'Крути, чтобы найти ник. Используй его для удачи или продай игре.':'Лови короткие ники и английские слова'}</p></div>
+  return `<div class="ug-idle">
+    <button class="key-art" data-action="keyboard" aria-label="Как собирать клавиши">
+      <svg aria-hidden="true" viewBox="0 0 360 224" fill="none">
+        <defs>
+          <linearGradient id="face" x1=".2" y1="0" x2=".8" y2="1">
+            <stop stop-color="#fff" stop-opacity=".42"/><stop offset=".7" stop-color="#fff" stop-opacity="0"/>
+          </linearGradient>
+          <pattern id="screenDots" width="6" height="6" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#c9cad0" opacity=".28"/></pattern>
+        </defs>
+        <path d="M56 126C14 94 82 43 159 32c83-12 165 17 157 76s-75 87-168 76c-71-9-112-30-92-58Z" fill="url(#screenDots)"/>
+        <g class="cap-back" transform="translate(52 94) rotate(-23 47 44)">
+          <path d="M0 19Q1 8 15 7L76 4Q89 4 91 19L94 78Q94 91 81 93L13 97Q1 97 0 84Z" fill="#08090b" stroke="#08090b" stroke-width="8"/>
+          <path d="M0 19Q1 8 15 7L76 4Q89 4 91 19L94 78Q94 91 81 93L13 97Q1 97 0 84Z" fill="#25272e" stroke="#686970"/>
+          <rect y="1" width="89" height="80" rx="14" fill="#42454e" stroke="#898c91" stroke-width="1.5"/>
+          <rect x="6" y="6" width="76" height="68" rx="11" fill="#33363e"/>
+          <path d="M28 34q1-9 13-9 13 0 13 11v17m-1-14c-19-3-26 3-24 10 2 9 22 7 24-5" stroke="#f4f2eb" stroke-width="6" stroke-linecap="round"/>
+        </g>
+        <g class="cap-back" transform="translate(228 36) rotate(21 44 44)">
+          <rect x="-3" y="1" width="91" height="94" rx="16" stroke="#08090b" stroke-width="7" fill="#898c89"/>
+          <rect x="1" y="11" width="84" height="81" rx="13" fill="#a2a4a1"/>
+          <rect x="-3" width="86" height="80" rx="14" fill="#e2e2da" stroke="#fffef4" stroke-width="2"/>
+          <rect x="4" y="6" width="72" height="66" rx="10" fill="#f3f2e9"/>
+          <path d="M26 30v-8h28L36 57" stroke="#25262a" stroke-linejoin="round" stroke-width="7" stroke-linecap="round"/>
+        </g>
+        <g class="cap-main">
+          <g transform="translate(106 29) rotate(-10 78 79)">
+            <path d="M0 27Q1 7 23 5L121 1Q141-1 148 20L158 132Q161 155 139 158L28 163Q6 164 5 144Z" fill="#0a0a0b" stroke="#0a0a0b" stroke-width="12"/>
+            <path d="M0 27Q1 7 23 5L121 1Q141-1 148 20L158 132Q161 155 139 158L28 163Q6 164 5 144Z" fill="currentColor"/>
+            <path d="M0 27Q1 7 23 5L121 1Q141-1 148 20L158 132Q161 155 139 158L28 163Q6 164 5 144Z" fill="#111308" opacity=".39"/>
+            <path d="M9 123 143 114 154 146Q150 157 137 158L29 163Q13 163 9 154Z" fill="currentColor" opacity=".51"/>
+            <rect width="146" height="137" rx="24" fill="currentColor" stroke="currentColor" stroke-width="2"/>
+            <rect x="1" y="1" width="144" height="134" rx="23" stroke="url(#face)" stroke-width="3"/>
+            <rect x="10" y="9" width="125" height="117" rx="18" fill="#151711" opacity=".11"/>
+            <rect x="11" y="11" width="124" height="116" rx="18" fill="currentColor"/>
+            <rect x="11" y="11" width="124" height="116" rx="18" fill="url(#face)" opacity=".55"/>
+            <g stroke="#191b17" stroke-width="9.5" stroke-linecap="round">
+              <ellipse cx="70" cy="69" rx="16" ry="18" transform="rotate(18 70 69)"/>
+              <path d="m89 52-5 25c-2 17 24 11 26-9 2-23-14-37-35-37-24 0-42 17-44 39-2 27 23 46 50 38"/>
+            </g>
+            <path d="m24 149 31-1" stroke="#181a12" stroke-opacity=".35" stroke-width="4" stroke-linecap="round"/>
+          </g>
+        </g>
+        <g stroke="currentColor" stroke-width="4" stroke-linecap="round">
+          <path d="M78 40 65 26m8 31-18-6m41-22-3-12M292 160l17 4m-24 10 10 12"/>
+        </g>
+        <path d="M36 67q0 12 11 13-11 0-11 13 0-13-11-13 11-1 11-13m241 113q0 13 13 15-13 1-13 15-1-14-13-15 12-2 13-15" fill="#f6f6ed"/>
+      </svg>
+    </button>
+    <h2>${v.rolls?'Ещё один ник':'Крути и собирай ники'}</h2>
+    ${!v.rolls?'<p class="key-tip">Собери 6 разных первых знаков<br>и открой тему «Лёд».</p>':''}
+    <button data-action="rarities">Редкости и примеры ${icon('right',15)}</button>
   </div>`;
 }
 export function luckEffect(v,item){
@@ -104,44 +161,56 @@ export function protectionLabel(item){
   const reason=protection(item);
   return reason==='В профиле'?'На витрине':reason==='В слоте'?'Для удачи':reason;
 }
+// Narrow radial ticks encode the actual number of symbols in the handle.
+function imprint(item) {
+  const ticks=Array.from({length:12},(_,i)=>`<path d="M${98+i*15} 145v5" opacity="${i<item.name.length?1:.17}"/>`).join('');
+  const detail=item.word?item.word.category:traitText(item);
+  const description=item.grade===10?'Два одинаковых блока':item.grade===11?'Знаки по порядку':
+    item.grade===12?'Один знак повторяется':item.grade===13?'Одна цифра':detail;
+  return `<span class="ug-constellation" aria-hidden="true">
+    <svg viewBox="0 0 360 160" preserveAspectRatio="none" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+      <path d="M8 41V28h13m318 0h13v13M8 119v13h13m318 0h13v-13" opacity=".72"/>
+      <g stroke-width="3">${ticks}</g>
+    </svg>
+    <span class="name-trait">${esc(description)}</span>
+  </span>`;
+}
 function resultTitle(item,grade,mutation) {
-  if(mutation)return `<button class="rarity ug-mutation-title" data-action="mutations" data-id="${mutation.id}">
-    ${icon('sparkle',16)} Мутация · шанс ${percent(mutation.chance)} ${icon('right',14)}</button>`;
-  const design=Object.hasOwn(designRates,item.design)?designRates[item.design]:0;
-  const note=design?` · Выкуп ×${design}`:item.word?` · ${esc(item.word.label)} слово`:'';
-  return `<button class="rarity" data-action="rarities">${icon('gem',16)}${esc(grade.label)}${note}${icon('right',14)}</button>`;
+  const title=mutation?`${esc(mutation.label)} · ${esc(grade.label)}`:
+    esc(grade.label)+(item.word?` · ${esc(item.word.label)} слово`:'');
+  return `<button class="rarity" ${mutation?`data-action="mutations" data-id="${mutation.id}"`:'data-action="rarities"'}>
+    ${icon(mutation?'sparkle':'gem',18)}${title}${icon('right',14)}</button>`;
 }
 function resultEquip(item,v,attrs) {
   const {next,replacement,change}=luckEffect(v,item);
-  if(replacement)return '';
-  const label=item.equipped?'Снять с удачи':change>0?'Повысить удачу':'Для удачи';
-  const forecast=change===0?`Без изменений · ×${luck(next)}`:`${change>0?'↑':'↓'} ×${luck(v.luck)} → ×${luck(next)}`;
-  return `<button data-action="equip" ${attrs} aria-description="${change<0?'Удача снизится':change>0?'Удача вырастет':'Удача не изменится'}"><span>${label}</span> <small class="${change<0?'decrease':change>0?'increase':'unchanged'}">${forecast}</small></button>`;
+  if(replacement||(!item.equipped&&change<=0))return `<button data-action="detail" ${attrs}>О нике${icon('right',14)}</button>`;
+  const label=item.equipped?'Снять с удачи':change>0?'Усилить удачу':'Для удачи';
+  return `<button data-action="equip" ${attrs}>${label}
+    <small class="${change<0?'decrease':change>0?'increase':'unchanged'}">${change===0?'Без изменений':`×${luck(v.luck)} → ×${luck(next)}`}</small></button>`;
 }
 function singleResult(item,v) {
-  const grade=grades[gradeOf(item)];
-  const mutation=mutationOf(item), special=isDiscovery(item);
+  const grade=grades[gradeOf(item)],mutation=mutationOf(item),attrs=itemAttrs(item);
   const holding=item.mine&&!item.listed&&!item.closed;
-  const source=item.source==='device'?'С устройства':item.source==='builder'?'Свой ник':item.source==='reroll'?'Перекрутка':'';
-  const chance=source||(item.probability>0
-    ?item.probability<=.05?`1 из ${Math.round(1/item.probability).toLocaleString('ru-RU')}`:percent(item.probability)
-    :'Шансы');
-  const lengthChance=!source&&item.probability>0;
-  const help=showHint('first')&&v.rolls===1&&holding&&(!item.source||item.source==='roll');
-  const saved=holding?`<small class="saved-name"><span>В коллекции</span>${help?`<button class="first-tip" data-action="first-detail" aria-description="Открыть карточку и историю ника">Нажми на ник ${icon('right',12)}</button>`:''}</small>`:'';
-  const value=instantSale(item,v);
-  const attrs=itemAttrs(item);
-  return `<section class="result ug-result${special?' ug-find':''}" style="--rarity:${grade.color};--aura:${mutation?.color||grade.color}">
-    ${special?resultTitle(item,grade,mutation):''}
-    <button class="name-focus" data-action="detail" ${attrs}
-      aria-description="Открыть историю ника${item.design?' · '+esc(grade.label):''}">
-      ${card(item)}
+  const source=({device:'С устройства',builder:'Свой ник',reroll:'Перекрутка'})[item.source];
+  const chance=source||(!(item.probability>0)?'Шансы':`Шанс длины: ${item.probability<=.05?`1 из ${Math.round(1/item.probability).toLocaleString('ru-RU')}`:percent(item.probability)}`);
+  const instant=instantSale(item,v);
+  const receipt=item.listed?'На рынке · '+money(item.ask):item.paidToMe?'Продано за '+money(item.price):item.closed?'Выпуск закрыт':'Продано игроку';
+  return `<section class="result ug-result${isDiscovery(item)?' ug-find':''}" style="--rarity:${grade.color};--aura:${mutation?.color||grade.color}">
+    ${resultTitle(item,grade,mutation)}
+    <button class="name-focus" data-action="detail" ${attrs} aria-description="Открыть историю ника">
+      ${imprint(item)}${stageName(item)}
     </button>
-    <div class="name-meta">${nameBadge(item)}${saved}<button data-action="odds" aria-description="${lengthChance?`Вероятность получить ник такой длины (${lengthText(item.name.length)}). `:''}Открыть шансы и цены">${lengthChance?'<span class="length-chance">Шанс длины</span>':''}${chance}</button></div>
+    <div class="name-meta">
+      ${holding?keyAward(v,item):''}
+      <button data-action="odds" aria-description="Вероятность получить ник такой длины (${lengthText(item.name.length)})">${chance}${icon('right',13)}</button>
+    </div>
     <div class="result-actions ug-actions">${holding?`
       ${resultEquip(item,v,attrs)}
-      <button data-action="${value?'quick-sale':'sell'}" ${attrs}>${value?'Продать сразу':'Продать'} ${coins(item.price)}</button>`:
-      `<button class="wide ug-receipt" data-action="detail" ${attrs}>${icon(item.listed?'market':'check',17)}${item.listed?'На рынке · '+money(item.ask):item.closed?closedLabel(item):'Продано игроку'} ${icon('right',16)}</button>`}
+      <button class="save-handle" data-action="favorite" ${attrs} aria-pressed="${!!item.favorite}"
+        aria-label="${item.favorite?'Убрать из избранного':'В избранное'}">${icon('star',21)}</button>
+      ${bulkEligible(item)?`<button data-action="${instant?'quick-sale':'sell'}" ${attrs}>${instant?'Продать сразу':'Продать'}${coins(item.price)}</button>`:
+        `<button class="protected-name" data-action="detail" ${attrs}>${protectionLabel(item)}${coins(item.price)}</button>`}`:
+      `<button class="ug-receipt" data-action="detail" ${attrs}>${icon(item.listed?'market':item.paidToMe?'check':'history',18)}${receipt}${icon('right',15)}</button>`}
     </div>
   </section>`;
 }
@@ -160,59 +229,72 @@ export function saleShortcut(item,v,series=false) {
     ${instant?'':'aria-haspopup="dialog"'}><span>${action}</span> ${series?coins(item.price):''}</button>`;
 }
 function multiResult(items,v) {
-  const total=items.reduce((sum,i)=>sum+(i.paidToMe?i.price:0),0);
   const available=items.filter(bulkEligible);
-  return `<div class="series-results ug-series">${items.map(i=>{
-    const grade=grades[gradeOf(i)], mutation=mutationOf(i);
-    const sell=bulkEligible(i);
-    const detail=`<button class="ug-series-row${isDiscovery(i)?' ug-find':''}" style="--rarity:${grade.color};--aura:${mutation?.color||grade.color}" data-action="detail" ${itemAttrs(i)}>
-      ${mutationArt(i)}<span class="ug-series-name">${handle(i)}
-        <span class="ug-series-caption">${mutation?mutationBadge(i):esc(i.design||grade.label)}
-          ${i.word?icon('sparkle',13):''}${i.edition===1&&!i.closed?icon('medal',13):''}
-        </span>
+  const paid=items.reduce((sum,i)=>sum+(i.paidToMe?i.price:0),0);
+  const total=available.reduce((sum,i)=>sum+i.price,0);
+  const row=i=>{
+    const grade=grades[gradeOf(i)],mutation=mutationOf(i);
+    const state=i.paidToMe?'Продано':i.closed?'Закрыт':protectionLabel(i);
+    const amount=i.listed?i.ask:i.price;
+    const price=i.closed&&!i.paidToMe?'':(i.paidToMe?'+':'')+money(amount);
+    const highlight=mutation?.color||grade.color;
+    return `<button class="ug-series-row${isDiscovery(i)?' ug-find':''}" data-action="detail" ${itemAttrs(i)}
+        style="--rarity:${grade.color};--aura:${highlight}" aria-haspopup="dialog">
+      ${mutationArt(i)}
+      <span class="ug-series-name">
+        ${handle(i)}
+        <span class="ug-series-caption">${mutation?mutationBadge(i):esc(grade.label)}
+          ${i.edition===1&&!i.closed?icon('medal',13):''}${newKey(v,i)?`<i class="series-key" aria-label="Новая клавиша">${esc(i.name[0])}</i>`:''}</span>
       </span>
-      ${sell?'':`<small>${i.mine?`<span class="series-lock">${protectionLabel(i)}</span>${coins(i.price)}`:i.closed?(i.paidToMe?`<span class="settled">Продано игре · </span>+${money(i.price)}`:'Выпуск закрыт'):protectionLabel(i)}</small>`}${icon('right',16)}
+      <span class="ug-quote${price.length>11?' ug-wide-quote':''}">
+        ${price}${state?`<small>${esc(state)}</small>`:''}
+      </span>${icon('right',16)}
     </button>`;
-    return sell?`<div class="series-offer">${detail}${saleShortcut(i,v,true)}</div>`:detail;
-  }).join('')}
-  ${total||available.length>1?`<div class="series-footer">
-    ${total?`<button class="ug-receipt" data-action="series"><span>Продано в серии</span> +${money(total)} ${icon('right',14)}</button>`:''}
-    ${available.length>1?`<button data-action="sell-series" aria-haspopup="dialog">Продать серию (${available.length})${total?'':`<b>${money(available.reduce((sum,i)=>sum+i.price,0))}</b>`}</button>`:''}
-  </div>`:''}</div>`;
+  };
+  const caption=available.length===items.length?'Продать все':`Продать ${available.length} ${available.length===1?'ник':'ника'}`;
+  const action=available.length
+    ?`<button data-action="sell-series" aria-haspopup="dialog"><span>${caption}</span><b>${money(total)}</b></button>`
+    :paid?`<button class="ug-receipt" data-action="series"><span>${icon('check',16)} Продано</span><b>+${money(paid)}</b></button>`:'';
+  return `<div class="ug-series" style="--count:${items.length}">
+    <div class="ug-batch">${items.map(row).join('')}</div>
+    ${action?`<div class="series-footer">${action}</div>`:''}</div>`;
 }
+
 export const reveal=(v,items=v.last)=>items?.length>1?multiResult(items,v):items?.length?singleResult(items[0],v):initial(v);
 export function demoResult(item,index){
   const grade=grades[gradeOf(item)],mutation=mutationOf(item),special=isDiscovery(item);
-  const title=mutation?.label || item.design || (item.word?item.word.label+' слово':grade.label);
+  const title=mutation?.label || (item.word?item.word.label+' слово':grade.label);
   return `<section class="result ug-result uf-demo${special?' ug-find':''}" style="--rarity:${grade.color};--aura:${mutation?.color||grade.color}">
     ${special?`<div class="rarity">${sampleSeal(item)}${esc(title)}</div>`:''}
-    <div class="name-focus">${card(item,{sample:true})}</div>
+    <div class="name-focus">${stageName(item)}</div>
     <div class="name-meta"><small>Пример · ${lengthText(item.name.length)}</small></div>
     <div class="result-actions ug-actions"><button data-action="sample" data-variant="${index}">${icon('auto',17)}Повторить</button>
-    <button data-action="home">${icon('dice',18)}В игру</button></div>
+    <button data-action="home">${icon('handle',18)}В игру</button></div>
   </section>`;
 }
 export function rollControls(v,remaining,busy=false) {
-  const count=spinCount(v);
-  const full=v.owned.length+count>v.capacity;
-  const {charges,units,tickets}=spinCost(v,count,gameNow());
-  const low=v.coins<units;
-  const label=full?'Освободить места':low?'Где взять ₽':'Крутить';
-  const parts=[tickets?`${tickets} ${icon('gift',16)}`:'',charges?`${charges} ${icon('bolt',16)}`:'',units?money(units):''].filter(Boolean);
-  const cost=parts.join(' + ')||'Бесплатно';
-  const spoken=[tickets&&`гарантированных выпусков: ${tickets}`,charges&&`энергия: ${charges}`,units&&money(units)].filter(Boolean).join(', ')||'бесплатно';
-  const busyText=remaining>0?'Стоп':'Крутим';
-  const active=busy||remaining>0;
-  const complex=parts.length>1||units||!parts.length;
-  const quantity=`${count} ${count===1?'ник':'ника'}`;
-  return `<button data-action="mode" class="control mode" ${busy?'disabled':''} aria-label="${quantity}" aria-description="Настроить крутку" aria-haspopup="dialog"><b>${count}х</b>${icon('down',15)}</button>
-    <button data-action="${remaining>0?'stop':'roll'}" class="roll-main primary${busy&&!remaining?' waiting':''}${complex&&!active&&!full&&!low?' long-cost':''}" ${remaining>0?`aria-label="Стоп ${remaining}" aria-description="Остановить автокрутку. Число показывает, сколько круток осталось."`:!active&&!full&&!low?`aria-description="Крутить: ${quantity}, ${spoken}"`:''} ${busy&&remaining<=0?'disabled':''}>
-      ${active?(remaining>0?icon('stop',20):''):icon(full?'cards':low?'gift':v.imperial?'crown':'dice',25)}
-      <strong>${active?busyText:label}</strong>
-      ${active?(remaining>0?`<span class="cost">${remaining}</span>`:''):(full||low?'':`<span class="cost">${cost}</span>`)}
-    </button>
-    ${remaining>0?`<span class="control auto enabled">${icon('auto',19)}Авто</span>`:
-      `<button data-action="auto" class="control auto" ${busy?'disabled':''} aria-label="Авто · автоматическая крутка">${icon('auto',19)}Авто</button>`}`;
+  const count=spinCount(v),now=gameNow();
+  const {charges,units,tickets}=spinCost(v,count,now);
+  const full=v.owned.length+count>v.capacity,low=v.coins<units;
+  const speed=v.shop.fastUntil>now,fast=speed&&prefs.fast;
+  const action=remaining?'stop':busy?'skip-roll':'roll';
+  const disabled=busy||remaining?'disabled':'';
+  const label=remaining?'Стоп':busy?'Пропустить':full?'Освободить места':low?'Где взять ₽':'Крутить';
+  const ticket=tickets&&count===1?`Билет · ${esc(grades[v.shop.freeSpins[0]].label)}+`:tickets?`${tickets} ${icon('gift',14)}`:'';
+  const cost=[ticket,charges?`${charges} ${icon('bolt',15)}`:'',units?money(units):''].filter(Boolean).join(' + ')||'Бесплатно';
+  const sub=remaining?`Осталось: ${remaining}`:busy||full||low?'':(v.imperial?'Мутация · ':'')+cost;
+  const spoken=[tickets&&`билеты: ${tickets}`,charges&&`энергия: ${charges}`,units&&money(units)].filter(Boolean).join(', ')||'бесплатно';
+  return `<div class="ug-modes">
+      <div role="group" aria-label="Ников за крутку">${[1,2,3,4].map(n=>`<button data-action="count" data-count="${n}" ${disabled}
+        aria-pressed="${n===count}" aria-label="×${n}${n>v.shop.multi?' · Открыть в магазине':''}">×${n}${n>v.shop.multi?icon('lock',13):''}</button>`).join('')}</div>
+    <button class="ug-side" data-action="auto" ${disabled} aria-description="Автоматическая крутка">${icon('auto',21)}Авто</button>
+    <button class="ug-side" data-action="${speed?'speed':'shop-section'}" data-section="energy" data-offer="fast" ${disabled}
+      aria-description="Быстрая крутка${speed?'':' · Открыть в магазине'}" aria-pressed="${fast}">
+      ${icon('fast',21)}<span>Турбо</span>
+    </button></div>
+    <button data-action="${action}" class="roll-main primary" ${action==='roll'&&!full&&!low?`aria-description="Крутить ×${count}, ${spoken}"`:''}>
+      <strong>${label}</strong>${sub?`<span class="cost">${sub}</span>`:''}
+    </button>`;
 }
 export const spinCount=v=>Math.min(prefs.count,v.shop.multi);
 export function questLine(v) {
@@ -237,27 +319,20 @@ export function questLine(v) {
   return line('quests','target',shortTitle,`${q.progress} / ${q.goal}`);
 }
 export function playPage(v,remaining=0) {
-  const latest=v.online&&v.community.feed[0];
-  const guarantee=v.imperial?'Imperial Edition · ×10':v.shop.freeSpins.length?`Бонус дня · ${grades[v.shop.freeSpins[0]].label}+`:'';
-  const feed=v.online?`<div class="ug-feed"><button data-action="feed" aria-haspopup="dialog" aria-description="Открыть ленту находок">
-      <b class="live-badge">LIVE</b>
-      ${latest?`<span dir="auto">${esc(latest.label)}</span>
-        <bdi dir="ltr">@${esc(latest.name)}</bdi><strong>${money(latest.price)}</strong>`:'<span class="live-title">Лента находок</span>'}
-      ${icon('right',17)}
-    </button></div>`:'';
-  return `<section class="play-page">
-    <div class="console">
-      <div class="galaxy" aria-hidden="true">${stars()}</div>
-      <div class="top-tools">
-        <button class="quiet odds" data-action="odds" aria-label="Шансы">${icon('chart',17)} Шансы</button>
-        ${dustButton(v)}
-        ${luckButton(v)}
-      </div>
-      <div id="stage" data-state="${v.last?.length?'result':'idle'}">${reveal(v)}</div>
-      ${guarantee?`<button class="guarantee" data-action="mode" aria-label="${esc(guarantee)}${v.imperial?'':` · +${v.shop.freeSpins.length}`}">${icon(v.imperial?'crown':'gift',14)}<span>${esc(guarantee)}</span><small>${v.imperial?'×10':`+${v.shop.freeSpins.length}`}</small></button>`:''}
-      <div class="play-controls">${rollControls(v,remaining)}</div>
+  const count=Object.values(v.mutationCounts||{}).filter(n=>n>0).length;
+  const reward=v.quests.some(q=>!q.claimed && q.progress>=q.goal)||v.tree.ready||v.journal.ready;
+  return `<section class="play-page" aria-label="Крутки">
+    <div class="top-tools">
+      <button data-action="mutations" aria-label="Мутации: ${count} из ${mutations.length}">${icon('genome',23)}Мутации</button>
+      <button data-action="luck">${icon('leaf',23)}<span>Удача <b id="hud-luck-value">×${luck(v.luck)}</b></span></button>
+      <button data-action="feed" aria-label="Лента находок">${icon('signal',23)}Лента</button>
+      <button data-action="roll-bonuses" aria-label="Бонусы, события и улучшения">
+        <span>${icon('gift',22)}${reward?'<i class="dot"></i>':''}<b class="ug-earned"></b></span>Бонусы
+      </button>
     </div>
-    <div class="roll-footer">${questLine(v)}${feed}</div>
+    <div id="stage" data-state="${v.last?.length?'result':'idle'}">${reveal(v)}</div>
+    ${rollGoal(v)}
+    <div class="play-controls">${rollControls(v,remaining)}</div>
   </section>`;
 }
 export const empty = (pic,title,desc,action='',button='')=>`<div class="empty">${art(pic,70)}<h2>${esc(title)}</h2><p>${esc(desc)}</p>
@@ -280,10 +355,51 @@ export function bonusPage(v) {
       <div class="section-title" id="tasks"><h2>Задания</h2><small>Сброс в 00:00 UTC</small></div>
       <button class="insight" data-action="journal">${icon('medal',20)} Достижения <small>${v.journal.ready?`Забрать · ${v.journal.ready}`:v.journal.completed+' / '+v.journal.badges.length}</small>${icon('right',16)}</button>
       <button class="insight" data-action="orders">${icon('target',20)} Заказы <small>${v.orders.ready?`Доступно · ${v.orders.ready}`:'Условия'}</small>${icon('right',16)}</button>
-      ${v.quests.map(q=>`<article class="quest box">
+      ${v.quests.map(q=>`<article class="quest box" data-task="${esc(q.id)}">
         <div class="quest-left"><small>${q.weekly?'На неделю':'На сегодня'} · ${Math.min(q.goal,q.progress)}/${q.goal}</small><strong>${esc(q.title)}</strong>
         <span class="track"><i style="width:${Math.min(100,q.progress/q.goal*100)}%"></i></span></div>
         <button data-action="claim" data-id="${esc(q.id)}" ${q.claimed||q.progress<q.goal?'disabled':''}>${q.claimed?icon('check'):coins(q.reward)}${q.progress>=q.goal&&!q.claimed?'<small>Забрать</small>':''}</button></article>`).join('')}
     </div>
   </section>`;
 }
+
+// В заданиях у колеса и в журнале reward хранится в старых единицах.
+// Сезон уже возвращает рубли и XP с учётом ограничения уровня.
+function rollGoal(v) {
+  const goals=[];
+  function add(q,tab,period) {
+    if(q.claimed || !Number.isSafeInteger(q.goal) || q.goal<=0 ||
+       !Number.isSafeInteger(q.progress) || q.progress<0)return;
+    const progress=Math.min(q.progress,q.goal);
+    const left=q.goal-progress;
+    if(tab!=='wheel' && Boolean(q.ready)!==(left===0))return;
+    const seasonal=tab!=='wheel' && tab!=='journal';
+    const amount=seasonal?q.cash:q.reward;
+    if(!Number.isSafeInteger(amount) || amount<=0)return;
+    goals.push({q,tab,period,progress,left,seasonal});
+  }
+  for(const q of v.quests){
+    if(q.id==='rolls' || q.id==='week')add(q,'wheel',q.weekly?'за неделю':'за сегодня');
+  }
+  for(const [tab,period] of [['day','за сегодня'],['week','за неделю'],['badges','за всё время']]){
+    for(const q of v.season.missions?.[tab]??[])if(q.stat==='rolls')add(q,tab,period);
+  }
+  for(const q of v.journal.badges??[])if(/^roll\d+$/.test(q.id))add(q,'journal','за всё время');
+
+  // При равном остатке сохраняем порядок: задания, затем достижения.
+  const next=goals.sort((a,b)=>a.left-b.left)[0];
+  if(!next)return '';
+  const {q,tab,period,progress,left,seasonal}=next;
+  const amount=seasonal?rub(q.cash):money(q.reward);
+  const ready=left===0;
+  const title=tab==='wheel'?'Задания и колесо':tab==='journal'?'Журнал достижений':'Задания';
+  const description=`Крутки ${period}: ${progress} из ${q.goal}. ${ready?'Выполнено. ':''}${q.xp>0?`Также +${q.xp} XP. `:''}Открыть «${title}»: ${q.title}`;
+  return `<button type="button" class="ug-rhythm${ready?' is-ready':''}" data-action="roll-goal"
+    data-tab="${tab}" data-id="${esc(q.id)}" aria-description="${esc(description)}"${tab==='journal'?' aria-haspopup="dialog"':''}>
+    ${icon(ready?'check':tab==='journal'||tab==='badges'?'medal':'target',18)}
+    <span>${ready?'К награде':'Крутки'}</span> <b>${progress}/${q.goal}</b>
+    <span class="ug-rhythm-track" aria-hidden="true"><i style="width:${100*progress/q.goal}%"></i></span>
+    <strong>+${amount}</strong>${icon('right',16)}
+  </button>`;
+}
+

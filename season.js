@@ -156,15 +156,16 @@ function grant(p, r, now) {
   const draft = {...p,shop};
   for (const key of ['rerolls','imperial']) {
     if (!r[key]) continue;
-    const total = (shop[key] ?? 0) + Number(r[key]);
+    const counter=key==='imperial'?'mutationPasses':key;
+    const total = (shop[counter] ?? 0) + Number(r[key]);
     if (!Number.isSafeInteger(total) || total < 0) throw Error('Превышен лимит наград.');
-    shop[key] = total;
+    shop[counter] = total;
   }
   if (r.cash) credit(draft,r.cash);
   if (r.energy) addEnergy(draft,r.energy,now);
   if (r.luck) boost(draft,r.luck,r.minutes,now);
   if (r.grade != null) shop.freeSpins = [...(shop.freeSpins ?? []),r.grade];
-  let message = r.imperial ? 'Imperial Edition на следующей крутке!' : 'Награда получена';
+  let message = r.imperial ? 'Следующий ник получит случайную мутацию.' : 'Награда получена';
   if (r.slots) {
     const {slots:n} = slotReward(r,permanentSpace(p,now));
     shop.bonusSlots = (shop.bonusSlots ?? 0) + n;

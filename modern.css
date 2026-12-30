@@ -1,4 +1,4 @@
-/* Дополнения к интерфейсу 1.2: энергия, издания, события и новые разделы. */
+/* Дополнения к интерфейсу 1.2: энергия, мутации, события и новые разделы. */
 #content>.scroll-box {height:100%}
 .console {grid-template-columns:minmax(0,1fr)}
 .stat>span:not([hidden]) {display:grid;gap:2px;justify-items:start}
@@ -7,8 +7,6 @@
 .stat .ic-bolt {color:var(--accent);fill:currentColor}
 .avatar[aria-description]::before {z-index:2}
 .avatar i {right:0}
-.avatar .ug-rim {width:150%;height:150%;border-radius:0}
-.avatar .ug-avatar {width:100%!important;height:100%!important}
 .play-controls .control:is(.mode,.auto) {flex-direction:column;gap:2px;font-size:12px;line-height:1.15}
 .play-controls span.auto.enabled {display:flex;align-items:center;justify-content:center;color:var(--accent);box-shadow:none;background:none}
 .play-controls .mode b {white-space:nowrap;letter-spacing:-.025em;font-size:16px;line-height:1;font-weight:800;font-variant-numeric:tabular-nums}
@@ -25,14 +23,6 @@
   .console .top-tools .dust-quick {flex-direction:column;gap:1px}
 }
 .ug-pending {position:absolute;inset:0;display:grid;place-items:center;color:var(--light);animation:unfold .2s .15s both}
-.name-focus[data-design] {border-color:var(--ug-metal,var(--rarity))}
-:is(.name-focus,.series-results button,.collection-row,.item-row)[data-design] .nickname>span {color:var(--ug-metal,var(--blue))}
-:is(.series-results button,.collection-row,.item-row)[data-design]:not([aria-pressed]) {
-  background:linear-gradient(90deg,#0913266b,#081329ce 25% 80%,#09132675),
-    url('assets/finishes.webp?v=2.4.5') var(--ug-finish) / 200% 200% no-repeat,var(--panel);
-  text-shadow:0 1px 3px #03061d;
-  box-shadow:inset 0 1px 0 color-mix(in srgb,var(--ug-metal) 16%,transparent);
-}
 .result button.rarity {min-height:24px;max-width:100%;font-size:clamp(11px,3.55cqw,15px)}
 .roll-main .cost {gap:3px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .roll-main .cost .ic {width:1em;height:1em}
@@ -262,4 +252,72 @@
   .inventory {gap:4px}
   .inventory .page-top,.inventory .page-top button,.inventory .segments button {min-height:31px;height:32px}
   .inventory .filters,.inventory .filters>* {height:34px;min-height:32px}
+}
+
+#sheet[data-sheet=cashout]:has(.co-footer) {
+  --co-pad:clamp(14px,4.6vw,22px);
+  background:var(--panel);
+}
+#sheet[data-sheet=cashout]:has(.co-footer) .sheet-heading {
+  padding-inline:var(--co-pad) 8px;
+}
+#sheet[data-sheet=cashout] .sheet-body:has(.co-items) {
+  padding:0 var(--co-pad) 8px;gap:6px;
+}
+#sheet[data-sheet=cashout] .co-items {
+  max-height:none;overflow:visible;border-bottom:1px solid var(--line);
+}
+#sheet[data-sheet=cashout] .co-items>div {
+  display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;
+  gap:2px 8px;padding:10px 0;line-height:1.25;
+}
+#sheet[data-sheet=cashout] .co-name {
+  display:flex;align-items:center;gap:5px;color:var(--gold);
+}
+#sheet[data-sheet=cashout] .co-name .nickname {font-size:clamp(15px,4.4vw,18px)}
+#sheet[data-sheet=cashout] .co-name .nickname>span {color:var(--aura)}
+#sheet[data-sheet=cashout] .co-items small span {color:var(--rarity)}
+#sheet[data-sheet=cashout] .co-items small {grid-column:1/-1}
+#sheet[data-sheet=cashout] .co-items .coins {
+  display:block;margin:0;color:var(--text);font-size:clamp(14px,4vw,16px);
+  white-space:normal;overflow-wrap:anywhere;line-height:1.25;
+}
+#sheet[data-sheet=cashout] .sheet-body:has(.co-items) .choice {
+  background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;
+  padding:5px 0;gap:8px;min-height:44px;font-size:13px;
+}
+#sheet[data-sheet=cashout] .sheet-body:has(.co-items) .choice small {
+  margin-top:2px;line-height:1.3;
+}
+#sheet[data-sheet=cashout] .co-warning {
+  font-size:13px;line-height:1.4;color:var(--gold);padding-block:5px;
+}
+#sheet[data-sheet=cashout] .co-items~.checkbox {color:var(--text);font-size:clamp(12px,3.7vw,13px)}
+#sheet[data-sheet=cashout] .co-items~.checkbox input {flex:none}
+#sheet[data-sheet=cashout] .co-items~[data-action=cashout-common] {
+  text-align:left;justify-content:flex-start;
+}
+#sheet[data-sheet=cashout] .co-footer {
+  flex:none;padding:10px var(--co-pad) 16px;border-top:1px solid var(--line);
+}
+#sheet[data-sheet=cashout] .co-footer .kv {gap:6px;margin-bottom:8px}
+#sheet[data-sheet=cashout] .co-footer .sale-options {grid-template-columns:28% minmax(0,1fr)}
+#sheet[data-sheet=cashout] .co-footer button {
+  min-height:48px;gap:2px 5px;padding:6px 4px;box-shadow:none;border-radius:12px;
+}
+#sheet[data-sheet=cashout] .co-footer .primary {background:var(--accent)}
+#sheet[data-sheet=cashout] .co-footer .danger:disabled {opacity:.85}
+#sheet[data-sheet=cashout] .co-footer .danger:enabled {background:var(--red);color:var(--back)}
+@media (max-width:350px) {
+  #sheet[data-sheet=cashout] .co-footer .sale-options {grid-template-columns:25% minmax(0,1fr)}
+  #sheet[data-sheet=cashout] .co-footer button {font-size:13px}
+}
+@media (max-height:680px) {
+  #sheet[data-sheet=cashout]:has(.co-footer) .sheet-heading {min-height:46px;padding-block:1px}
+  #sheet[data-sheet=cashout] .sheet-body:has(.co-items) {gap:0;padding-bottom:2px}
+  #sheet[data-sheet=cashout] .co-items>div {padding-block:5px;row-gap:1px}
+  #sheet[data-sheet=cashout] .co-warning {font-size:12px;line-height:1.35}
+  #sheet[data-sheet=cashout] .co-footer {padding-block:5px 10px}
+  #sheet[data-sheet=cashout] .co-footer .kv {margin-bottom:4px}
+  #sheet[data-sheet=cashout] .co-footer button {min-height:44px}
 }

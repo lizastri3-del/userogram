@@ -20,7 +20,7 @@ export function protection(item) {
 }
 
 export const bulkEligible = item => !protection(item);
-export const valuable = i => !!(i.word || i.name.length<=5 || i.design || gradeOf(i)>=3 || mutationOf(i));
+export const valuable = i => !!(i.word || i.name.length<=5 || i.legacyPremium || gradeOf(i)>=3 || mutationOf(i));
 export const ordinary = item => bulkEligible(item) && !valuable(item) && !item.traits?.length && gradeOf(item)<=1;
 export const quickSale = item => item.edition>1 && ordinary(item);
 

@@ -8,10 +8,10 @@ const weekOf = now => Math.floor((Math.floor(now / DAY) + 3) / 7);
 const prize = 5300;
 const events = [
   ['luck', 'Luck Time', 'Лучший из 3 ников за крутку', 300, 15],
-  ['edition', 'Edition Time', 'Edition выпадают втрое чаще при крутке', 400, 15],
+  ['edition', 'Всплеск мутаций', 'Шанс мутации при крутке растёт с 2% до 6%', 400, 15],
   ['energy', 'Energy Time', '+1 заряд каждые 40 секунд', 100, 30],
   ['fusion', 'Fusion Time', '×2 пыли за сжигание ников', 200, 30],
-  ['exclusive', 'Exclusive Time', 'Шанс выбить Kintsugi Edition при крутке', 200, 30],
+  ['exclusive', 'Звёздный след', 'За каждую мутацию при крутке — 5 пылинок', 200, 30],
 ].map(([key,title,effect,millions,minutes]) => ({key,title,effect,goal:millions*1e6,minutes}));
 
 function player(state,id) {
@@ -21,8 +21,8 @@ function player(state,id) {
 
 // Сохраняем только снимок свойств выпуска. Цена и автор находки переживают продажу.
 function snapshot(item) {
-  const {name,edition,price,issuedAt,symbolRate=10,design='',grade,traits,word}=item;
-  return {name,edition,price,issuedAt,symbolRate,design,grade:gradeOf({name,grade,traits,word}),
+  const {name,edition,price,issuedAt,symbolRate=10,grade,traits,word}=item;
+  return {name,edition,price,issuedAt,symbolRate,grade:gradeOf({name,grade,traits,word}),
     ...(mutationOf(item) && {mutation:item.mutation})};
 }
 
@@ -106,15 +106,15 @@ export function communityAct(state,id,action,now) {
     const {week} = action;
     if (!Number.isSafeInteger(week) || week >= c.week || c.pending[week] !== id)
       throw Error('Награда недоступна или уже получена.');
-    const imperial = (p.shop?.imperial ?? 0)+1;
-    if (!Number.isSafeInteger(imperial)) throw Error('Проверь количество гарантий Imperial.');
+    const imperial = (p.shop?.mutationPasses ?? 0)+1;
+    if (!Number.isSafeInteger(imperial)) throw Error('Проверь количество гарантий мутации.');
     const pending = {...c.pending};
     delete pending[week];
     credit(p,prize);
     p.shop ??= {};
-    p.shop.imperial = imperial;
+    p.shop.mutationPasses = imperial;
     state.community = {...c,pending};
-    return {message:`Ник недели: гарантия Imperial Edition и +${rub(prize)} в игре.`};
+    return {message:`Ник недели: гарантия мутации и +${rub(prize)} в игре.`};
   }
   if (action?.type !== 'contribute') throw Error('Неизвестное действие.');
   const {id:key,amount} = action;

@@ -13,38 +13,7 @@
 .catalog-pages button {min-width:52px;border-radius:14px;background:var(--panel);color:var(--accent)}
 .inventory .list[aria-busy=true] {opacity:.65}
 .inventory .list {container-type:inline-size}
-@container (width < 320px) {
-  .inventory .item-row:has(.nickname-long) {display:grid;grid-template-columns:minmax(0,1fr) auto}
-  .inventory .item-row:has(.nickname-long) .list-price {grid-area:2/1;justify-items:start}
-  .inventory .item-row:has(.nickname-long)>:last-child {grid-area:1/2/3}
-}
-.inventory .item-row {
-  padding: 11px 12px 11px 17px;
-  gap: 10px;
-  margin-bottom: 6px;
-  border-radius: 14px;
-  outline-offset: -3px;
-}
-.inventory .item-main {gap: 3px; grid-template-columns: minmax(0,1fr)}
-.inventory .item-title {display: flex; align-items: center; gap: 5px; flex-wrap:wrap; container-type:inline-size}
-.inventory .nickname {white-space:normal;overflow-wrap:anywhere}
-.inventory .nickname-long {font-size:clamp(14px,13cqw,19px)}
-.inventory .list-price {display: grid; justify-items: end; gap: 3px}
-.inventory .list-price small {display: flex; align-items: center; gap: 4px}
-.inventory .word-value {
-  color: var(--rarity);
-  font-size: 12px;
-  font-weight: 800;
-  overflow-wrap: anywhere;
-}
-.inventory .item-row:has(.word-value) .coins {color: var(--gold)}
-.inventory .item-row:disabled {opacity: 1; background: var(--sub)}
-.inventory .item-row:disabled .nickname,
-.inventory .item-row:disabled .list-price {color: var(--muted)}
-.inventory .item-row:disabled small,
-.inventory .ic-lock {color: var(--light)}
-.inventory .square,.inventory .ic-lock {flex: none; width: 20px}
-.inventory [aria-pressed="true"] .square {background: var(--accent); color: var(--back)}
+
 .inventory .multi-footer {
   display: grid;
   grid-template-columns: minmax(0,1fr) auto;

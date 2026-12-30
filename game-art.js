@@ -1,3 +1,4 @@
+import { frames } from './shop.js';
 import { personalPhoto } from './network.js';
 
 // Each image owns its paint servers, even when several dialogs show the same reward.
@@ -70,8 +71,12 @@ function orbitArt(crowned=false) {
     (crowned?group('translate(27 -1) scale(.46 .36)',royal()):shine(72,10,6));
 }
 function imperial() {
-  return group('translate(13 1)',orbitArt(true))+
-    '<text x="118" y="87" text-anchor="middle" fill="#ffdf91" stroke="#382243" stroke-width="4" paint-order="stroke" font-family="monospace" font-size="26" font-weight="bold">×10</text>';
+  const facet="M50 7 87 28 87 72 50 93 13 72 13 28Z";
+  return '<title>Гарантия мутации</title>'+path(facet,'v','#cfc4ff',2)+
+    path('M50 7 50 30 13 28ZM87 28 66 40 87 72ZM13 72 40 74 50 93Z','#f3ffff45')+
+    path('M13 28 30 44 13 72ZM87 72 61 74 50 93Z','#342c8340')+
+    group('translate(50 50) scale(1.95)',line(monoAt,'#171045',3.3)+line(monoAt,'#f9ffff',2.45))+
+    shine(81,22,12,'#90ffe6')+shine(15,77,8,'#fff5ff');
 }
 function money(isGold) {
   const face=isGold?'g':'q', dark=isGold?'#773807':'#0b3149', light=isGold?'#ffeb99':'#cefff0';
@@ -83,68 +88,88 @@ function money(isGold) {
     line('M40 73V44H48C61 44 61 59 48 59H35M35 65H51',dark,5))+spark;
 }
 
-function frameArt(id) {
-  const facets=radial(12,line('M50 4 62 9 73 10 80 20 90 27','m',1.8));
-  const gem=path('M50-7 61 7 50 16 39 7Z','v','#ffcbff',1.5)+
-    path('M50-7V6L39 7Z','#fff7fa')+path('M50 6 61 7 50 16Z','#47035d');
-  switch(id) {
-    case 'patron':return ring(45,'#07444b',8)+ring(48,'m',2)+ring(41,'q',2)+
-      pair(times(5,j=>turn(-29-j*17,
-        path('M49 4Q40-6 34 1Q38 9 49 4Z','q','#adfff2',.9)+dot(50,5,1.6,'a')))+
-        line('M49 96Q21 99 10 72Q24 87 39 85','m',3))+
-      path('M50 106C45 100 30 92 37 84Q43 78 50 86Q57 78 63 84C70 92 55 100 50 106Z','q','m',2.5)+
-      shine(43,87,5,'#fff')+shine(50,4,8);
-    case 'magnate':return ring(46,'#301324',10)+ring(51,'g',2)+ring(41,'m',2)+
-      radial(8,path('M33 7 50-2 67 7 50 11Z','m','#ffde89',.8)+
-        path('M40 6 50 1 60 6 50 9Z','r')+dot(67.6,7.5,2.4,'a'))+
-      pair(path('M48 99 20 95 8 77 30 89 21 75 46 88Z','g','#ffedb9'))+
-      path('M33 89 40 81H60L67 89 50 108Z','r','a',2.5)+
-      path('M35 89 46 90 50 105Z','#ff5262')+path('M46 90 53 83 63 89Z','#ffa6a1')+
-      line('M35 89H65M45 89 50 105 55 89','#ffce83',1)+shine(41,85,6)+shine(84,15,8);
-    case 'lens':return ring(45,'#243041',8)+ring(49,'s',1.7)+ring(41,'#a9b5c5',1.5)+
-      radial(4,path('M44 0H56L50 7Z','#eef8ff')+line('M47 1H53','#5d6471'))+shine(17,17,5);
-    case 'speed':return ring(45,'#54242d',8)+ring(49,'#cc3842')+
-      radial(2,line('M50 3A47 47 0 0 1 92 71','f',4)+line('M38 7A45 45 0 0 1 94 46','#fc2c33',2)+
-        line('M52 5 61 1M60 6 69 3M85 17 89 23','#fff5e3',3));
-    case 'pearl':return ring(44,'o',6)+turn(50,`<ellipse cx="50" cy="50" rx="45" ry="51" fill="none" stroke="url(#o)" stroke-width="1.5"/>`)+
-      turn(-39,ring(48,'o',1.3))+shine(81,14,9,'#fff')+shine(13,77,6,'#edffff');
-    case 'tide':return ring(43,'q',3.3)+path('M63 93C3 110-5 55 18 51Q36 49 36 71C19 52 3 82 63 93Z','q')+
-      line('M10 58Q23 45 33 63M8 73Q20 94 52 94','#b4fffe',1.5)+dot(19,40,3,'#70ffff')+
-      dot(39,77,2,'#d6ffff')+dot(25,34,1.4,'#fff')+shine(57,85,3);
-    case 'glacier':return ring(44,'i',4)+pair(path('M10 71-2 46 1 29 10 42 17 38 16 57Z','i','#97d4ff')+
-      path('M10 71 8 48 1 29 11 42 17 38 11 53Z','#ddffffa8')+path('M0 39 9 58-2 46Z','#15359e')+shine(7,44,4));
-    case 'triumph':return ring(44,'m',3)+ring(47,'#ffde8a')+pair(
-      line('M-3 58Q8 95 50 98','g',3)+times(7,j=>turn(-j*9,
-        path('M48 98Q34 97 30 81Q42 84 48 98Z','a','#733619',.65)+
-        path('M46 98Q31 102 26 94Q35 93 46 98Z','m'))))+shine(50,97,8);
-    case 'prism':return ring(43,'v',5)+facets.replaceAll('url(#m)','#fa88ff')+
-      radial(4,gem)+turn(45,radial(4,shine(50,5,4,'#fff')));
-    case 'phoenix':return turn(-55,ring(44,'f',4))+pair(
-      path('M50 98Q-14 80-2 35Q11 86 50 94Z','f','#ffca53')+
-      path('M49 100Q6 96-5 67Q22 93 49 96Z','#fa5525')+shine(0,27,5)+dot(8,19,1.6,'#fff'))+shine(50,98,8);
-    case 'halo':return radial(24,path('M47 7 50-7 53 7Z','a'))+ring(44,'g',4)+ring(42,'#fff4c9',1.6)+
-      turn(18,radial(4,shine(50,5,13,'#ffda88')+shine(50,5,9,'#fff')));
-    case 'orbit':return line('M-3 91Q-6 83 7 67M103 9Q99 4 78 12','#6cdcff',2.4)+
-      ring(44,'v',7)+turn(16,radial(8,dot(50,6,1.7,'#fff')))+
-      line('M-3 91C7 101 115 20 103 9','#59deff',2.6)+
-      shine(13,24,8,'#fff')+dot(87,42,7,'i')+dot(86,41,3,'#c7ffff');
-    case 'constellation':return ring(48,'i',4)+radial(2,line('M2 50 18 15 36 0 82 14 98 50','#8dceff',1.5)+
-      times(9,i=>turn(i*19,dot(50,2,i%3?1:2,'#eaffff'))))+turn(45,radial(4,shine(50,2,12,'#fff')));
-    case 'absolute':return ring(43,'m',2)+ring(48,'m',1.5)+facets+turn(15,facets)+
-      turn(29,radial(4,path('M50-10 60 8 50 15 40 8Z','g','#fff3ba')+
-        path('M50-10V5L40 8Z','#fff5cf')+path('M50 5V15L60 8Z','#97623c')));
-    case 'waves':return ring(42,'q',1.4)+radial(8,line('M33.16 9.35Q50-10 66.84 9.35','#8ddcff',1.6)+
-      line('M50 7Q67 11 80.4 19.6','#548cf2')+dot(50,1,1,'#c4faff'));
-    case 'crown':return path('M32 17 31 5 41 11 50-4 59 11 69 5 68 17Z','g','#ffb54d')+
-      box(32,16,36,3,1,'m')+dot(50,14,2,'#f06831')+shine(51,-1,4);
-    case 'vip':return ring(45,'m',2)+ring(41,'g',1.5)+radial(12,dot(50,7,1.7,'#fff3b4'))+
-      line('M38 7Q50 2 62 7','#65ffc1',2)+shine(22,15,7)+
-      path('M23 90 29 80H71L77 90 71 100H29Z','a','#1c1111',2)+
-      line('M35 85 40 95 45 85M50 85V95M57 96V85H65Q71 91 65 91H57','#161015',3);
+// The outer glyphs live outside the photograph. Paths keep their shape on
+// Telegram clients without the same installed fonts.
+const monoAt='M5 8A12 12 0 1 1 12 1C12 8 5 8 5 3V-5M5 0A5 6 0 1 1-5 0A5 6 0 1 1 5 0';
+// The frame, including its badge, fits inside a 124-unit square centred on (50,50).
+function frameArt(id){
+  const ink='#111629', white='#f4fdff';
+  const base=(c,w=5)=>ring(44,ink,w+3)+ring(44,c,w)+ring(41.8,white,.7);
+  const pin=(glyph,color,x=50,y=94,size=1,weight=2.6)=>{
+    const light=({q:'#88fff0',i:'#bceaff',v:'#e5ceff',o:'#ffe6fe',g:'#ffe39e',a:'#ffecab'})[color];
+    return group(`translate(${x} ${y}) scale(${size})`,
+      dot(0,0,14,ink,ink,3.2)+dot(0,0,13.4,ink,color,2.4)+
+      `<g stroke-linecap="round">${line(glyph,light,weight)}</g>`);
+  };
+  const at='M2 8A8.3 8.3 0 1 1 8.3 0C8.3 5.3 3.4 5.3 3.4 2V-3M3.4 0A3.5 4 0 1 1-3.6 0A3.5 4 0 1 1 3.4 0';
+  const hash='M-2.6-7-5 7M5-7 2.6 7M-7-2.6H7M-7 2.6H7';
+  const starCode='M0-7V7M-6-3.5 6 3.5M-6 3.5 6-3.5';
+  const blocks=(n,c)=>radial(n,box(48,-1,4,9,1,c));
+  const braces=pair(line('M23 7Q5 16 6 36L-2 49 6 62Q6 84 23 93','v',7)+
+    line('M23 7Q5 16 6 36L-2 49 6 62Q6 84 23 93',white,1.7));
+  const packet=(n,c)=>radial(n,path('M40 6 50-2 60 6 50 10Z',c,ink,1));
+  const traces=c=>pair(line('M26 5 9 18V29L1 39V61L9 72V82L26 95',c,3.6)+
+    dot(26,5,3,c)+dot(26,95,3,c));
+  switch(id){
+    case 'patron':return base('q')+traces('#75ffdf')+pin(at,'a');
+    case 'magnate':return base('g',7)+packet(8,'a')+pair(line('M34 91 19 96 10 84','a',5))+
+      pin(hash,'a',50,92,1.12);
+    case 'lens':return base('s',3)+radial(4,line('M21 21V10H35','#84fff1',4))+
+      pin('M-6-5-1 0-6 5M1 5H7','q',82,82);
+    case 'speed':return base('f',4)+turn(35,radial(3,
+      path('M7 39Q14 5 58-1L44 6 54 8Q19 9 7 39','f')+line('M21 9 29 13M30 4 38 9','#ffdc80',3)))+
+      pin('M-5 5 0-5M0 5 5-5','a',81,82);
+    case 'pearl':return base('o',6)+radial(10,dot(50,2,4.5,'o',white,.8))+pin(starCode,'o');
+    case 'tide':return base('q',3)+pair(line('M-4 50H3L7 39 11 60 14 51','#68ffcf',3.4))+
+      pin('M-8 0H-4L-1-7 2 6 5 0H8','q');
+    case 'glacier':return base('i')+turn(45,radial(4,line('M31 4Q50-4 69 4','#88ccff',3)+
+      dot(50,1,3.2,white)))+pin('M-7 2Q-4-5 0 0T7-2','i',82,82);
+    case 'triumph':return base('g',3)+times(32,i=>turn(i*11.25,
+      box(48.5,4-(i%4)*3,3,7+(i%4)*3,1.3,'a')))+pin(hash,'g');
+    case 'prism':return base('v',3)+braces+pin('M-6 3H6M-6-3H6','o',50,6);
+    case 'phoenix':return base('o',4)+radial(6,path('M46 7 52-9 52 0 57 0 49 12 50 5Z','#ff83b4',ink,.8))+
+      pin(starCode,'o');
+    case 'halo':return base('i',3)+blocks(24,'q')+traces('#85f6ff')+
+      pin('M-3-5-8 0-3 5M3-5 8 0 3 5','q');
+    case 'orbit':return base('v')+radial(3,
+      line('M19 11 31 2H69L81 11','#72ffe8',3)+dot(50,2,5,'q',white,1.2))+
+      pin(at,'q',82,82,1.1);
+    case 'constellation':return base('v',5)+radial(4,
+      path('M29 9 42 3 50-8 58 3 71 9 54 7 50 15 46 7Z','o')+shine(50,3,7))+
+      turn(45,radial(4,dot(50,3,2.4,white)))+pin(starCode,'v');
+    case 'absolute':return base('g',7)+turn(15,packet(12,'m'))+pair(
+      path('M39 97 21 99 4 82 20 89-3 62 25 86Z','a',ink,1))+shine(50,3,11)+pin(at,'a',50,92,1.12);
+    case 'waves':return base('q',4)+times(3,i=>turn(i*120,
+      line('M8 16Q40-9 67 5T100 42',i===1?'o':'q',4)+shine(36,3,7)))+
+      pin('M-7-2Q-4-7 0-3T7-4M-7 4Q-4-1 0 3T7 2','o');
+    case 'crown':return base('m',6)+traces('#ffcf6a')+
+      path('M24-1 40 6 50-9 60 6 76-1 69 14Q50 9 31 14Z','g','#ffefb0',1.3)+
+      dot(50,4,4,'v')+pin(at,'a',50,93,1.06);
+    case 'vip':return base('a',6)+turn(15,blocks(12,'g'))+braces+
+      pin('M-8.3-4-6 4-3.7-4M-.5-4V4M3 4V-4H6.4A2.4 2.4 0 0 1 6.4 .8H3','a',50,93,1.06,1.9);
     default:return '';
   }
 }
 
+export function avatar(label,frame='',size=40,view) {
+  const n=pixels(size), name=String(label??'');
+  // Uppercasing a ligature or ß can produce several letters. Take one per word.
+  const initials=(name.normalize('NFKC').match(/[\p{L}\p{N}]+/gu)??[]).slice(0,2)
+    .map(word=>Array.from(word.toUpperCase())[0]);
+  let tone=207;
+  for(const char of name)tone=(tone*31+char.codePointAt(0))%360;
+  const url=personalPhoto(view);
+  const photo=url?`<img class="ug-photo" alt="" referrerpolicy="no-referrer" draggable="false" width="${n}" height="${n}" src="${url}">`:'';
+  if(frame&&!rims.has(frame)) {
+    const body=frameArt(frame);
+    if(body) {
+      const label=frames.find(f=>f.id===frame).label;
+      rims.set(frame,image(`<title>Рамка «${label}»</title>`+body,'-12 -12 124 124'));
+    }
+  }
+  const rim=rims.has(frame)?`<img class="ug-rim" alt="" draggable="false" src="${rims.get(frame)}">`:'';
+  return `<span class="ug-avatar${rim?' ug-framed':''}" aria-hidden="true" style="--avatar-size:${n}px;--avatar-tone:${tone}"><span class="ug-initial${initials.length===2?' pair':''}" dir="auto">${initials.join('')||'@'}</span>${photo}${rim}</span>`;
+}
 const gradients=[gold,amber,metal,silver,ruby,aqua,ice,violet,opal,flame,glint,sunlight];
 function image(body,viewBox) {
   const defs=gradients.filter(g=>body.includes(`url(#${g.split('"')[1]})`)).join('');
@@ -155,35 +180,20 @@ const icons=new Map(), rims=new Map();
 const pixels=n=>Number.isFinite(n)&&n>0?n:40;
 
 export function gameArt(id,size=40) {
-  const w=pixels(size), wide=id==='imperial';
+  const w=pixels(size);
   if(!icons.has(id)) {
     const body=shop(id);
     if(!body) return '';
-    icons.set(id,image(body,wide?'0 0 146 100':'0 0 100 100'));
+    icons.set(id,image(body,'0 0 100 100'));
   }
   const glow=id==='diamond'?'#ad96ff47':id==='clover'||id==='reroll'?'#64ffc22e':'#ffb34e16';
-  return `<img class="ug-art" alt="" draggable="false" width="${w}" height="${wide?w*100/146:w}" style="font-size:${w*.32}px;--ug-glow:${glow}" src="${icons.get(id)}">`;
+  return `<img class="ug-art" alt="" draggable="false" width="${w}" height="${w}" style="font-size:${w*.32}px;--ug-glow:${glow}" src="${icons.get(id)}">`;
 }
 
 // Один рисунок для остатка, цены, пополнения и отдельной крупной звезды.
 export const starMark=()=>`<span class="sh-star">★${gameArt('star',18)}</span>`;
 export const starPrice=amount=>`<span class="sh-amount">${amount} ${starMark()}</span>`;
-export function avatar(label,frame='',size=40,view) {
-  const n=pixels(size);
-  const name=String(label??'');
-  const initial=(name.match(/[\p{L}\p{N}]+/gu)??[]).slice(0,2)
-    .map(word=>Array.from(word)[0].toUpperCase()).join('')||'@';
-  let tone=207;
-  for(const char of name)tone=(tone*31+char.codePointAt(0))%360;
-  const url=personalPhoto(view);
-  const photo=url?`<img class="ug-photo" alt="" referrerpolicy="no-referrer" draggable="false" width="${n}" height="${n}" src="${url}">`:'';
-  if(frame&&!rims.has(frame)) {
-    const body=frameArt(frame);
-    if(body) rims.set(frame,image(body,'-10 -10 120 120'));
-  }
-  const rim=rims.has(frame)?`<img class="ug-rim" alt="" draggable="false" src="${rims.get(frame)}">`:'';
-  return `<span class="ug-avatar" aria-hidden="true" style="width:${n}px;height:${n}px;font-size:${n}px;--avatar-tone:${tone}"><span class="ug-initial${initial.length>1?' pair':''}">${initial}</span>${photo}${rim}</span>`;
-}
+
 function shop(id) {
   switch(id) {
     case 'imperial':return imperial();

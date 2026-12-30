@@ -3,7 +3,7 @@ import { extraSheet } from './extras-ui.js';
 import { prefs, gameNow, memoryOnly, onlineAvailable, serverConfigured, reducedMotion, systemMotion, deviceOffer } from './local.js';
 import { balance, price, rub, UNIT } from './currency.js';
 import { autoCost, spinCost } from './energy.js';
-import { bonusOf, designRates, finishCard, grades, gradeOf } from './editions.js';
+import { bonusOf, finishCard, grades, gradeOf } from './editions.js';
 import { profileSheet, tip } from './profile-ui.js';
 import { communitySheet } from './community-ui.js';
 import { passSheet } from './season-ui.js';
@@ -13,7 +13,7 @@ import { gameArt, starMark, starPrice } from './game-art.js';
 import { newsSheet } from './news-ui.js';
 import { PRIZES, priceFor } from './engine.js';
 import { canExpand, gameLink } from './telegram.js';
-import { handle, nameBadge, itemAttrs } from './pages.js';
+import { handle, nameBadge, itemAttrs, questLine } from './pages.js';
 import { rarity } from './motion.js';
 import { treeSheet } from './tree-ui.js';
 import { rankingsSheet } from './rankings-ui.js';
@@ -34,14 +34,13 @@ export const examples = [
   {name:'3smsp834', traits:[], probability:1/3},
   {name:'hrfp4', traits:[], probability:1/7},
   {name:'5oc5wbvs', traits:[], probability:1/3},
-  {name:'7', traits:[], probability:1e-6},
+  {name:'q', grade:9, traits:[], probability:1e-6},
   {name:'xo', traits:[], probability:2e-5},
   ...['noon','pixel','crypto','pizza','interstellar'].map(name=>({name,traits:['Слово'],word:wordInfo(name),probability:0})),
-  ...mutations.map(({id},i)=>sampleItem(['sonar7','orion','volt','level','byte01','prism','a7'][i],{mutation:id})),
-  ...['Aurora','Black','Kintsugi','Imperial'].map((design,i)=>
-    sampleItem(['polaris','eclipse','kintsugi','crown'][i],{design:`${design} Edition`})),
-  {name:'pizza',word:wordInfo('pizza'),design:'Aurora Edition',mutation:'constellation',traits:['Слово'],probability:0},
+  ...mutations.map(({id},i)=>sampleItem(['sonar7','orion','volt','level','byte01','prism','pond','comet','iris','heart','warp','a7'][i],{mutation:id})),
+  {name:'pizza',word:wordInfo('pizza'),mutation:'constellation',traits:['Слово'],probability:0},
   {name:'zzz8',traits:['Повтор zzz'],probability:0},
+  ...['p7p7','abcde','777','0'].map((name,i)=>({name,grade:10+i,traits:[],probability:0})),
 ];
 
 function sampleItem(name,attributes) {
@@ -52,8 +51,7 @@ function sampleItem(name,attributes) {
 function gallery(title,indices) {
   const tile=n=>{
     const item=examples[n],light=lightOf(item),mutation=mutationOf(item);
-    const label=mutation&&item.design ? `${mutation.label} · ${item.design}` :
-      mutation?.label || item.design || (item.word ? `${item.word.label} слово` :
+    const label=mutation?.label || (item.word ? `${item.word.label} слово` :
       n<6 ? `Пример ${n+1}` : grades[gradeOf(item)].label);
     return `<button type="button" class="uf-tile" data-action="sample" data-variant="${n}"
       style="--fx-main:${light?.main||'#a7bedb'};--fx-second:${light?.second||'#6b8ebd'}">
@@ -63,11 +61,55 @@ function gallery(title,indices) {
   return `<section class="uf-list"><h3>${title}</h3><div>${indices.map(tile).join('')}</div></section>`;
 }
 export const themes=[
-  {id:'ocean',label:'Полярное сияние',color:'#65f0cf'},
+  {id:'ocean',label:'Лайм',color:'#c4fa68'},
+  {id:'arctic',label:'Лёд',color:'#8ce0ff',set:'all',goal:6},
+  {id:'citrus',label:'Мандарин',color:'#ffad63',set:'all',goal:18},
+  {id:'porcelain',label:'Фарфор',color:'#f9f4e4',set:'all',goal:36},
+  {id:'ink',label:'Ирис',color:'#c7acff',set:'short',goal:12},
+  {id:'coral',label:'Коралл',color:'#ff9587',set:'short',goal:36},
+  {id:'jade',label:'Нефрит',color:'#64efba',set:'mutated',goal:6},
+  {id:'saffron',label:'Шафран',color:'#ffe35a',set:'mutated',goal:36},
   {id:'rose',label:'Закат',color:'#ffa9cd'},
   {id:'solar',label:'Сверхновая',color:'#ffd783'},
   {id:'violet',label:'Туманность',color:'#bdacff',special:true}
 ];
+export function themeAvailable(t,v) {
+  if(!t||t.special&&!v.wheel.tickets)return false;
+  return !t.set||Object.keys(v.journal?.keys?.[t.set]||{}).length>=t.goal;
+}
+function themeChoice(t,v) {
+  const active=prefs.theme===t.id, enabled=themeAvailable(t,v);
+  return `<button class="choice" data-action="theme" data-theme="${t.id}" aria-pressed="${active}" ${enabled?'':'disabled'}>
+    <i class="swatch" style="background:${t.color}"></i><span>${t.label}${t.special?'<small>Билет с колеса</small>':''}</span>
+    ${active?icon('check',16):!enabled?icon('lock',16):''}</button>`;
+}
+const boards={all:['Все','Первая буква или цифра ника открывает клавишу.'],
+  short:['Короткие','Здесь нужны ники длиной до 6 знаков включительно.'],
+  mutated:['Мутации','Здесь нужны ники с любой мутацией.']};
+function keySheet(v,data) {
+  const set=Object.hasOwn(boards,data.set)?data.set:'all';
+  const keys=v.journal?.keys?.[set]||{};
+  const letters='abcdefghijklmnopqrstuvwxyz0123456789';
+  const selected=data.letter?.length===1&&letters.includes(data.letter)?data.letter:'';
+  const hit=keys[selected],n=Object.keys(keys).length;
+  const caption=selected?hit?`Клавишу <b>${selected}</b> открыл ник <b dir="ltr">@${esc(hit.name)}</b>`:
+    `Нужен ник на <b>${selected}</b>`:n===36?'Набор собран. При продаже ника клавиша остаётся.':boards[set][1];
+  const row=letter=>`<button data-action="key-letter" data-letter="${letter}" class="${keys[letter]?'hit':''}"
+    aria-pressed="${selected===letter}" aria-label="${letter} · ${keys[letter]?'открыта':'не открыта'}">${letter}</button>`;
+  return ['Клавиши',`<section class="key-album">
+    <div class="segments" role="group" aria-label="Набор клавиш">${Object.entries(boards).map(([k,[title]])=>
+      `<button data-action="key-set" data-set="${k}" aria-pressed="${set===k}" class="${set===k?'chosen':''}">${title}</button>`).join('')}</div>
+    <div class="key-caption"><span aria-live="polite">${caption}</span><b>${n}/36</b></div>
+    <div class="key-grid">${[...letters].map(row).join('')}</div>
+    <h3>Темы за клавиши</h3>
+    ${themes.filter(t=>t.set===set).map(t=>`<button class="key-prize" data-action="theme" data-theme="${t.id}" aria-pressed="${prefs.theme===t.id}" ${n<t.goal?'disabled':''}>
+      <i style="background:${t.color}"></i><b>${t.label}</b>
+      <span>${n<t.goal?`${n} из ${t.goal} ${icon('lock',15)}`:prefs.theme===t.id?`Выбрана ${icon('check',16)}`:'Применить'}</span></button>`).join('')}
+    <p class="note">Засчитываются первые знаки ников из круток и перекруток. Продажа освобождает место в коллекции. Открытые клавиши сохраняются.</p>
+    ${data.fromThemes?'':`<button class="text-btn" data-action="themes">Все темы ${icon('right',14)}</button>`}
+  </section>`];
+}
+
 const btn = (a,text,style='secondary',params='')=>`<button data-action="${a}" class="${style} wide" ${params}>${text}</button>`;
 const link = (a,ic,t,detail='')=>`<button class="sheet-link" data-action="${a}">${icon(ic)}<span>${t}</span><small>${detail}</small>${icon('right',16)}</button>`;
 const note=t=>`<p class="note">${t}</p>`;
@@ -142,15 +184,15 @@ function reserves(v) {
     ${note(`Сначала расходуются гарантированные крутки, затем энергия, потом по ${price(100)} за ник. Энергия восстанавливается до ${max} зарядов.`)}
     ${v.events.energy>gameNow()?keyValue('Energy Time · заряд за 40 с',timer(v.events.energy)):''}`;
 }
-const saleTerms='Только повторные выпуски на 6–12 знаков без слов, свойств и особого дизайна, до редкого включительно. Оригиналы и мутации останутся у тебя.';
+const saleTerms='Только повторные выпуски на 6–12 знаков без слов, свойств и мутаций до уровня «Импульс» включительно. Оригиналы и мутации останутся у тебя.';
 const autoSale=(compact=false)=>toggle('autoSell','Автопродажа',compact?'Только обычные повторы':saleTerms);
 function rollOptions(v) {
   const {fastUntil,multi,multiUntil}=v.shop;
   const fast=fastUntil>gameNow();
   return `${multi>1?keyValue(`Мультикрутка до ×${multi}`,timer(multiUntil)):''}
     ${fast?toggle('fast','Быстрая крутка',timer(fastUntil),prefs.fast):''}
-    ${shop('energy',fast?'Энергия и режимы':'Купить ускорение или мультикрутку')}
-    ${toggle('classicRoll','Классическая анимация',reducedMotion()?'Сейчас все ники появляются сразу. Выбранный стиль включится после отключения «Меньше движения».':'Знаки останавливаются по очереди. Выключи для короткой прокрутки на карточках. Эффекты — только у особых находок.')}
+    ${fast?shop('energy','Энергия и режимы'):btn('shop-section','Купить ускорение','secondary','data-section="energy" data-offer="fast"')}
+    ${toggle('classicRoll','Подсветка крутки',reducedMotion()?'Сейчас включено «Меньше движения».':'Подсвечивать буквы при остановке.')}
     ${autoSale()}${link('examples','dice','Посмотреть анимации')}`;
 }
 function boosts(v) {
@@ -159,16 +201,16 @@ function boosts(v) {
     ${s.luckUntil>now?keyValue(`Усилитель ×${s.luck}`,timer(s.luckUntil)):''}
     ${s.weakUntil>s.luckUntil?keyValue('Затем ×2',countdown(s.weakUntil-s.luckUntil)):''}
     ${e.luck>now?keyValue('Luck Time · лучший из трёх',timer(e.luck)):''}
-    ${e.edition>now?keyValue('Шанс дизайна ×3',timer(e.edition)):''}
-    ${e.exclusive>now?keyValue('Kintsugi Edition',timer(e.exclusive)):''}
-    ${v.imperial?keyValue('Гарантия Imperial Edition',v.imperial):''}`;
+    ${e.edition>now?keyValue('Мутации · 6%',timer(e.edition)):''}
+    ${e.exclusive>now?keyValue('5 пылинок за мутацию',timer(e.exclusive)):''}
+    ${v.imperial?keyValue('Гарантии мутации',v.imperial):''}`;
 }
 function commonSale(v) {
   const common=v.owned.filter(ordinary);
   if(!common.length)return '';
   const total=common.reduce((sum,item)=>sum+item.price,0);
   return `<button class="choice" data-action="sell-common">${icon('tag',22)}
-    <span>Продать обычные (${common.length}) · ${coins(total)}<small>6–12 знаков без свойств и дизайна, до редкого включительно. Сначала покажем список и оригиналы.</small></span>${icon('right',16)}</button>`;
+    <span>Продать обычные (${common.length}) · ${coins(total)}<small>6–12 знаков без свойств и мутаций до уровня «Импульс» включительно. Сначала покажем список и оригиналы.</small></span>${icon('right',16)}</button>`;
 }
 function salesMenu(v,f){
   const visible=f.tab===0?visibleItems(v,false,f):[];
@@ -213,12 +255,41 @@ export function sheetContent(key,data,v,filter) {
     return [key==='rankings'?'Рейтинг':'Мои сделки','<p class="note" role="status">Обновляем данные…</p>'];
   }
   switch(key) {
+    case 'keyboard':return keySheet(v,data);
+    case 'roll-bonuses':{
+      const day=Math.floor(now/86400000), daily=bonusOf(day);
+      return ['Бонусы и улучшения',`
+        ${questLine(v)}
+        ${link('keyboard','keyboard','Клавиши',`${Object.keys(v.journal.keys?.[prefs.keySet]||{}).length} из 36`)}
+        ${data.compact?`<div class="ug-compact-links">
+          ${link('mutations','sparkle','Мутации',mutationProgress(v))}
+          ${link('luck','star','Удача',`×${luck(v.luck)}`)}
+          ${link('feed','signal','Лента находок')}
+        </div>`:''}
+        ${link('daily-bonus','gift','Бонус дня',`«${esc(daily.symbol)}» ×1,3`)}
+        ${link('events','bolt','События')}
+        ${link('tree-open','tree','Улучшения',`${icon('sparkle',16)} ${v.tree.dust.toLocaleString('ru-RU')}`)}
+        ${link('odds','chart','Шансы и цены')}
+        ${link('rarities','gem','Редкости ников')}
+        ${link('mode','settings','Режим крутки')}
+        ${link('storage','cards','Коллекция',`${v.owned.length} из ${v.capacity}`)}
+        ${boosts(v)}`];
+    }
     case 'owner':return ['Панель владельца',ownerAvailable(v,now)?ownerPanel(data):note('Открой игру заново из Telegram.')];
     case 'profile':case 'profile-progress':case 'detail':case 'lot':case 'profile-preview':case 'titles':return profileSheet(key,v,data);
     case 'feed':case 'contest':case 'weekly':case 'events':case 'contribute':return communitySheet(key,v,data);
     case 'pass':return passSheet(v);
     case 'purchase':return purchaseSheet(v,data.sku);
-    case 'collection-more':return ['Мои ники',`
+    case 'collection-views':return ['Коллекция',`
+      <div class="name-views">${[['Мои ники','stack'],['История','history'],['Избранное','star']].map(([title,glyph],index)=>
+        `<button data-action="tab" data-index="${index}" aria-pressed="${filter.tab===index}">
+          ${icon(glyph,20)}<span>${title}</span>${filter.tab===index?icon('check',19):''}</button>`).join('')}</div>`];
+    case 'collection-more':return ['Коллекция',`
+      <div class="name-totals">
+        <div>Стоимость ников <b>${price(v.owned.reduce((sum,item)=>sum+item.price,0))}</b></div>
+        <button data-action="shop-section" data-section="storage">Добавить места <span>Занято ${v.owned.length} из ${v.baseCapacity??v.capacity}</span>${icon('plus',18)}</button>
+      </div>
+      ${!filter.tab&&v.owned.length?link('sales-menu','tag','Продать несколько ников'):''}
       ${link('luck','sparkle','Удача и слоты',`×${luck(v.luck)}`)}
       ${link('mutations','gem','Мутации',mutationProgress(v))}
       ${link('orders','target','Заказы коллекционеров',v.orders.ready?`Подходят: ${v.orders.ready}`:'')}
@@ -239,7 +310,7 @@ export function sheetContent(key,data,v,filter) {
     case 'album-topic':return albumTopic(v,data.category);
     case 'mutations':{
       const [title,content]=mutationSheet(v,data.id);
-      return [title,(v.owned.some(mutationOf)?tip('mutation','Мутация меняет вид ника. Шанс любой мутации — 2% на ник и не зависит от удачи.'):'')+content];
+      return [title,(v.owned.some(mutationOf)?tip('mutation','Мутация меняет вид ника. Базовый шанс мутации — 2% на ник и не зависит от удачи.'):'')+content];
     }
     case 'news':return newsSheet();
     case 'move-names':return ['Твои ники с устройства',`
@@ -248,7 +319,7 @@ export function sheetContent(key,data,v,filter) {
       <div class="move-list" role="list" aria-label="Ники на устройстве">${data.cards.map(([name])=>`<span role="listitem">@${esc(name)}</span>`).join('')}</div>
       ${note('Все свободные ники появятся в «Моих никах» на всех устройствах этого аккаунта. Занятые останутся в местной игре.')}
       ${note('Перенос доступен один раз. '+movePeriod)}
-      ${note('Сохранятся оформление и мутации. Баланс и объявления останутся на устройстве. Игра пересчитает цены.')}
+      ${note('Сохранятся мутации. Баланс и объявления останутся на устройстве. Игра пересчитает цены.')}
       ${btn('move-confirm','Это мои ники · Перенести','primary')}
       ${btn('close','Позже')}
       ${note('Вернуться сюда можно через Профиль → Прогресс.')}`];
@@ -275,7 +346,7 @@ export function sheetContent(key,data,v,filter) {
     case 'odds': {
       const daily=bonusOf(Math.floor(now/86400000));
       const factor=v.events.edition>now?3:1;
-      // Пример без слов, свойств, издания и символа дня.
+      // Пример без слов, свойств и символа дня.
       const sample='2805137964p8q'.replaceAll(daily.symbol,'');
       const bonuses=wordBonuses(5);
       const pizza=priceFor('pizza'), premium=wordInfo('pizza').bonus;
@@ -293,11 +364,11 @@ export function sheetContent(key,data,v,filter) {
       <div class="odds-table${detailed?'':' ug-simple-odds'}"><div><small>Длина</small><small>Вероятность</small><small>Выкуп</small></div>
         ${v.odds.map(o=>`<div><span>${lengthText(o.length)}${detailed&&o.length<=2?`<small>Свободно ${o.free}/${o.length===1?36:1296}</small>`:''}</span><b>${detailed?percent(o.probability):simpleOdds(o.probability)}</b>${coins(plain(o))}</div>`).join('')}
       </div>
-      ${link('mutations','sparkle','Мутации · '+mutations.length+' видов',percent(mutationChance))}
+      ${link('mutations','sparkle','Мутации · '+mutations.length+' видов',percent(mutationChance*factor))}
       ${keyValue('Поиск слова · 5–12 знаков',percent(v.wordRate/100))}
       ${keyValue('Поиск узора · 5–12 знаков',percent(v.patternRate/100))}
       ${note('Выкуп указан без надбавок. Во время Luck Time игра делает три попытки и выдаёт самый дорогой ник. Если длина полностью занята, её шанс переходит к самой большой доступной длине.')}
-      ${!detailed?btn('odds-format','Проценты, бонусы и издания','secondary','data-format="detail"'):`${note('У ников из 6–12 знаков без слов выкуп зависит от редкости.')}
+      ${!detailed?btn('odds-format','Проценты, бонусы и мутации','secondary','data-format="detail"'):`${note('У ников из 6–12 знаков без слов выкуп зависит от редкости.')}
       ${note('Узор — это зеркало, три одинаковых знака подряд или лесенка вроде abc. При удаче выше ×1 игра специально ищет такие ники. Слова и узоры могут выпасть и при обычном наборе.')}
       <h3>Словарь · ${v.wordCount.toLocaleString('ru-RU')} слов</h3>
       ${keyValue('@pizza · 5 букв',coins(pizza-premium))}
@@ -308,18 +379,15 @@ export function sheetContent(key,data,v,filter) {
       ${note(`У слов из 3–4 букв надбавка выше: у @fox +${price(wordInfo('fox').bonus)}. Такие слова выпадают только при обычном наборе.`)}
       ${btn('open-album',icon('cards',18)+' Проверить слово в альбоме')}
       ${btn('tree-open',icon('tree',18)+' Улучшить поиск слов','secondary','data-id="words"')}
-      ${btn('rarities',icon('gem',18)+' Все 10 редкостей')}
+      ${btn('rarities',icon('gem',18)+' Все '+grades.length+' редкостей')}
       <h3>Бонусы дня</h3>
       ${keyValue(`Символ дня · «${esc(daily.symbol)}»`,'×1,3')}
       ${keyValue(`Свойство дня · ${esc(daily.label)}`,'×'+luck(daily.rate/10))}
       ${note('За символ дня в любой позиции — одна надбавка. Оба множителя действуют вместе. Цена фиксируется при выпуске. Бонусы меняются в 00:00 UTC.')}
       ${btn('daily-bonus','До смены бонусов · '+timer((Math.floor(now/86400000)+1)*86400000))}
-      <h3>Особые дизайны</h3>
-      ${Object.entries(designRates).map(([name,rate])=>{
-        const chance={'Aurora Edition':0.005,'Black Edition':0.015,'Kintsugi Edition':v.events.exclusive>now?0.01:0}[name];
-        return keyValue(`${esc(name)} · ×${rate}`,chance==null?'По гарантии':percent(chance*factor));
-      }).join('')}
-      ${note('Edition Time утраивает шансы особых изданий. Kintsugi доступен только в Exclusive Time. Гарантия Imperial заменяет случайное оформление. В Luck Time из трёх попыток остаётся ник с самым высоким выкупом.')}
+      <h3>Мутации</h3>
+      ${note('Ник может получить одну из 12 мутаций. Базовый шанс — 2%, во время «Всплеска мутаций» — 6%. С гарантией следующий ник получит случайную мутацию.')}
+      ${btn('mutations','Открыть альбом мутаций')}
       ${btn('events','События')}
       ${btn('rules',icon('medal',18)+' Как работают оригиналы?')}`}`];
     }
@@ -346,37 +414,47 @@ export function sheetContent(key,data,v,filter) {
     }
     case 'balance': {
       const count=countFor(v),single=spinCost(v,1,now);
-      return ['Баланс',`<div class="big-balance">${art('coin',46)}<b>${rub(balance(v))}</b></div>
-        ${note('Игровые ₽ нужны для круток, улучшений и рынка. Вывести их нельзя.'+(v.payments?'':' Реальные списания отключены.'))}
-        ${keyValue(`Следующая крутка ×${count}`,costText(spinCost(v,count,now)))}
-        ${reserves(v)}
+const amount=rub(balance(v)),{count:energy,max,nextAt}=v.energy;
+      return ['Баланс',`<div class="big-balance"><b style="--digits:${amount.length}">${amount}</b></div>
+        <div class="ug-reserves">
+          ${keyValue(`${icon('bolt',19)} Энергия`,energy>max?energy:`${energy} из ${max}`)}
+          ${energy>max?keyValue('Восстанавливается до',max):''}
+          ${nextAt?keyValue('Следующий заряд',timer(nextAt)):''}
+          ${v.events.energy>now?keyValue('Заряд за 40 с',timer(v.events.energy)):''}
+          ${v.shop.freeSpins.length?keyValue('Гарантированные крутки',v.shop.freeSpins.length):''}
+          ${keyValue(`Крутка ×${count}`,costText(spinCost(v,count,now)).replace('⚡',icon('bolt',16)))}
+        </div>
+        ${note(`Сначала тратятся билеты, затем энергия. Без них ник стоит <span class="ug-price">${price(100)}</span>. Игровые рубли нельзя вывести.`+(v.payments?'':' Реальные списания отключены.'))}
         ${single.rescue?btn('free-mode','1 ник бесплатно','primary'):single.units>v.coins?
           `<div class="info-bar">Бесплатная крутка ${timer(v.freeAt)}</div>${btn('free-mode','1 ник бесплатно','primary','hidden')}`:
           count>1?btn('count','1 ник · '+costText(single),'primary','data-count="1"'):''}
+${shop('energy','Энергия и режимы')}
         ${btn('stars',v.online?`Telegram Stars · ${starPrice(v.shop.stars)}`:`${starMark()} Telegram Stars`)}
-        ${shop('energy','Энергия и режимы')}
-        ${btn('quests','Задания','primary')}
-        <button class="secondary wide" data-page="wheel">Колесо и награды</button>
-        ${btn('journal',v.journal.ready?`Награды за достижения · ${v.journal.ready}`:'Достижения')}
-        ${btn('orders',v.orders.ready?`Заказы с премией · ${v.orders.ready}`:'Заказы коллекционеров')}
-        ${v.coins<500?commonSale(v):''}${btn('storage','Мои ники')}`];
+        <div class="ug-funds">
+          ${link('quests','flag','Задания')}
+          <button class="sheet-link" data-page="wheel">${icon('gift')}<span>Колесо и награды</span>${icon('right',16)}</button>
+          ${link('journal','medal','Достижения',v.journal.ready||'')}
+          ${link('orders','target','Заказы коллекционеров',v.orders.ready||'')}
+          ${link('storage','cards','Мои ники')}
+        </div>${v.coins<500?commonSale(v):''}`];
     }
+    case 'preview-frame':return framePreview(v,data.id);
     case 'imperial':{
       const count=countFor(v),n=Math.min(v.imperial,count);
-      return ['Imperial Edition',`
-        <div class="ug-gift">${gameArt('imperial',72)}<span>${n>1?`Ников Imperial: ${n}`:'Следующий ник'}<small>Imperial Edition · выкуп ×10</small></span></div>
-        ${note('Гарантия даёт нику имперское оформление. Длина и символы выпадают как обычно. Стоимость крутки не меняется.')}
+      return ['Гарантия мутации',`
+        <div class="ug-gift">${gameArt('imperial',72)}<span>${n>1?`Ников с мутацией: ${n}`:'Следующий ник'}<small>Случайная мутация</small></span></div>
+        ${note('На каждый такой ник уйдёт одна гарантия. Длина, символы и стоимость крутки определяются как обычно.')}
         ${keyValue(`Крутка ×${count}`,costText(spinCost(v,count,now)))}
         ${data.runs?keyValue(`До ${data.runs} запусков`,seriesCost(v,count,data.runs,data.budget,now)):''}
-        ${btn('imperial-spin',data.runs?'Начать серию':'Крутить · Imperial Edition','primary')}
+        ${btn('imperial-spin',data.runs?'Начать серию':'Крутить с мутацией','primary')}
         ${btn('close','Отложить крутку')}`];
     }
     case 'mode':return ['Режим крутки',`${spinTabs(key)}
-      ${note('Выбери количество ников за одно нажатие.')}
+      ${link('odds','chart','Шансы и цены')}
       <div class="modes">${[1,2,3,4].map(n=>n>v.shop.multi?
-        `<button data-action="shop-section" data-section="energy"><b>×${n}</b>${icon('lock',15)} Купить</button>`:
+        `<button data-action="shop-section" data-section="energy" data-offer="${n}"><b>×${n}</b>${icon('lock',15)} Купить</button>`:
         `<button data-action="count" data-count="${n}" aria-pressed="${n===countFor(v)}" class="${n===countFor(v)?'active':''}"><b>${n} ${n===1?'ник':'ника'}</b><small>${costText(spinCost(v,n,now))}</small></button>`).join('')}</div>
-      ${v.imperial?keyValue('Гарантия Imperial · выкуп ×10',v.imperial):''}
+      ${v.imperial?keyValue('Гарантии мутации',v.imperial):''}
       ${v.shop.freeSpins.length?keyValue('Ближайшая бесплатная крутка',esc(grades[v.shop.freeSpins[0]].label)+'+'):''}
       ${toggle('sound','Звук')}${rollOptions(v)}${reserves(v)}
       ${btn('close','Готово','primary')}`];
@@ -394,7 +472,7 @@ export function sheetContent(key,data,v,filter) {
       ${full?btn('storage','Освободить места'):''}${poor?btn('balance','Не хватает игровых ₽'):''}
       <details class="ug-help"><summary>Что продаётся автоматически ${icon('down',16)}</summary>${note(saleTerms)}</details>
       <details class="ug-help"><summary>Условия остановки ${icon('down',16)}</summary>
-      ${note('«Стоп» завершит текущую крутку и отменит остальные. Серия остановится на редком нике и выше, при мутации, любом свойстве, особом дизайне или длине до 5 знаков. Также при нехватке мест, денег или сворачивании игры. Списание происходит перед каждой круткой.')}</details>`,
+      ${note('«Стоп» завершит текущую крутку и отменит остальные. Серия остановится на уровне «Импульс» и выше, при мутации, любом свойстве или длине до 5 знаков. Также при нехватке мест, денег или сворачивании игры. Списание происходит перед каждой круткой.')}</details>`,
       `<div class="ug-auto-start">
         <div id="series-cost" aria-live="polite">${keyValue('На всю серию',seriesCost(v,count,runs,budget,now))}</div>
         ${btn('start-auto',`Начать ${runs} ${runs===3?'крутки':'круток'}`,'primary',`data-count="${runs}" data-width="${count}" data-budget="${budget}" aria-describedby="series-cost" ${full||poor?'disabled':''}`)}
@@ -433,9 +511,37 @@ export function sheetContent(key,data,v,filter) {
       const risky=items.filter(valuable);
       const confirmRisk=(data.bulk||items.length>1)&&risky.length>0;
       const total=items.reduce((sum,a)=>sum+a.price,0);
+      if(key==='cashout' && items.length>=2){
+        const rows=items.map(item=>{
+          const grade=grades[gradeOf(item)], mutation=mutationOf(item);
+          const original=item.edition===1?`<span role="img" aria-label="Оригинал">${icon('medal',15)}</span>`:'';
+          return `<div role="listitem" ${itemAttrs(item)} style="--rarity:${grade.color};--aura:${mutation?.color||grade.color}">
+            <span class="co-name">${handle(item)}${original}</span>
+            ${coins(item.price)}
+            <small><span>${esc(grade.label)}</span>${mutation?' · '+esc(mutation.label):''}${valuable(item)?' · Ценный':''}</small>
+          </div>`;
+        }).join('');
+        const warning=originals
+          ? (originals===1?'Оригинал исчезнет навсегда. Первое открытие останется в истории.':
+            `Оригиналы (${originals}) исчезнут навсегда. Первые открытия останутся в истории.`)
+          : 'Ники вернутся в генератор.';
+        const noun=({one:'ник',few:'ника',many:'ников'})[new Intl.PluralRules('ru').select(items.length)];
+        return [`Продать игре ${items.length} ${noun}?`,`
+          <div class="sell-list co-items" role="list">${rows}</div>
+          ${data.skipped?`<small>Защищено: ${data.skipped}. Эти ники останутся в коллекции.</small>`:''}
+          ${orderOffer(v,items)}
+          ${beforeSale(v,items)}
+          <p class="co-warning">${warning} Отменить продажу нельзя.</p>
+          ${confirmRisk?`<label class="checkbox risk"><input type="checkbox" id="sell-valuable" ${data.confirmValuable?'checked':''}>Подтверждаю продажу ценных ников&nbsp;(${risky.length})</label>`:''}
+          ${data.common>0&&data.common<items.length?btn('cashout-common',`Выбрать только обычные (${data.common})`,'text-btn'):''}`,
+          `<div class="co-footer">
+            ${keyValue('Баланс сейчас',rub(balance(v)))}
+            <div class="sale-options">${btn('close','Отмена')}${btn('confirm-sale',`Продать за ${coins(total)}`,confirmRisk?'danger':'primary',confirmRisk&&!data.confirmValuable?'disabled':'')}</div>
+          </div>`];
+      }
       const list=`<div class="sell-list">${[...items].sort((a,b)=>b.price-a.price).map(a=>{
         const costly=valuable(a),mutation=mutationOf(a);
-        const title=costly?`<small>${esc(a.design||grades[gradeOf(a)].label)}${mutation?' · '+mutation.label:''}</small>`:'';
+        const title=costly?`<small>${esc(grades[gradeOf(a)].label)}${mutation?' · '+mutation.label:''}</small>`:'';
         return `<div class="${costly?'costly':''}"><span>${handle(a)}${title}</span>${a.edition===1?icon('medal',17):''}${coins(a.price)}</div>`;
       }).join('')}</div>`;
       const warning=originals?`<div class="warning">${icon('shield',22)}<p>${originals===1?'Оригинал исчезнет навсегда.':`Оригиналы (${originals}) исчезнут навсегда.`} Первое открытие останется в истории.</p></div>`:'';
@@ -480,15 +586,17 @@ export function sheetContent(key,data,v,filter) {
     case 'filters': {
       const traits=allTraits;
       const options=(pairs,key)=>pairs.map(([value,t])=>`<option value="${esc(value)}" ${String(filter[key])===String(value)?'selected':''}>${esc(t)}</option>`).join('');
+      const grouped=!data.market&&filter.tab!==1;
       return ['Фильтры',`
+        ${grouped?`<label>Показать<select id="f-quick">${options([['','Все ники'],['rare','Редкие и выше'],['repeat','Повторные выпуски']],'quick')}</select></label>`:''}
         <label>Длина<select id="f-length">${options([[0,'Любая'],...v.odds.map(a=>[a.length,lengthText(a.length)])],'length')}</select></label>
         <label>Порядок<select id="f-sort">${options([['new','Сначала новые'],['short','Сначала короткие'],['high','Сначала дорогие'],['low','Сначала дешёвые'],['luck','По удаче']],'sort')}</select></label>
         <label>Свойство<select id="f-trait">${options([['','Все свойства'],...traits.map(a=>[a,a])],'trait')}</select></label>
         <label>Мутация<select id="f-mutation">${options([['','Все ники'],['any','С любой мутацией'],...mutations.map(m=>[m.id,m.label])],'mutation')}</select></label>
         ${data.market?`<div class="pair range"><label>Цена от, ₽${priceField('f-min',filter.minimum)}</label>
         <label>Цена до, ₽${priceField('f-max',filter.maximum,'Любая')}</label></div>${priceHint()}`:''}
-        <label class="checkbox"><input type="checkbox" id="f-original" ${filter.original?'checked':''}>Только оригиналы</label>
-        ${btn('apply-filters','Применить','primary')}${btn('clear-filters','Сбросить')}`];
+        <label class="checkbox"><input type="checkbox" id="f-original" ${grouped&&filter.quick==='repeat'?'disabled':''} ${filter.original?'checked':''}>Только оригиналы</label>`,
+        `<div class="filter-actions">${btn('clear-filters','Сбросить')}${btn('apply-filters','Применить','primary')}</div>`];
     }
     case 'wheel-info':return ['Призы колеса',`
       ${note('Одна бесплатная попытка в день. Обновление в 00:00 UTC. Каждая седьмая крутка колеса даёт билет на оформление. Пропущенные дни не сбрасывают счётчик.')}
@@ -506,7 +614,8 @@ export function sheetContent(key,data,v,filter) {
         <i class="sample-dial">${icon('star',17)}</i>
       </div>
       <h3>Тема</h3>
-      <div class="theme-grid">${themes.map(t=>`<button class="choice" data-action="theme" data-theme="${t.id}" aria-pressed="${prefs.theme===t.id}" ${t.special&&!w.tickets?'disabled':''}><i class="swatch" style="background:${t.color}"></i><span>${t.label}${t.special?'<small>Билет с колеса</small>':''}</span>${prefs.theme===t.id?icon('check',16):t.special&&!w.tickets?icon('lock',16):''}</button>`).join('')}</div>
+<div class="theme-grid">${themes.filter(t=>!t.set||themeAvailable(t,v)).map(t=>themeChoice(t,v)).join('')}</div>
+      ${link('keyboard','keyboard','Темы за клавиши')}
       <h3>Шрифт ников</h3>
       ${styleOptions('typeface',[['jet','JetBrains Mono'],['space','Space Mono']])}
       <h3>Частицы</h3>
@@ -527,11 +636,25 @@ export function sheetContent(key,data,v,filter) {
       ${btn('close','Готово','primary')}`];
     case 'examples':return ['Анимации круток',`${note('Энергия и игровые ₽ не тратятся. Примеры не попадают в коллекцию. Шансы в примерах условные.')}
       ${reducedMotion()?note('Сейчас включено «Меньше движения». Примеры откроются без прокрутки.'):''}
-      ${gallery('Семь мутаций',[13,14,15,16,17,18,19])}
-      ${gallery('Особые издания',[20,21,22,23])}
-      ${gallery('Издание со словом и мутацией',[24])}
-      ${gallery('Слова и редкие сочетания',[6,7,8,9,10,11,12,25])}
+      ${gallery('Мутации · '+mutations.length,mutations.map((_,i)=>13+i))}
+      ${gallery('Слова и редкие сочетания',[6,7,8,9,10,11,12,13+mutations.length,14+mutations.length])}
+      ${gallery('Новые редкости',examples.map((_,i)=>i).slice(-4))}
       ${gallery('Обычная прокрутка',[0,1,2,3,4,5])}`];
     default:return extraSheet(key,v,data);
   }
+}
+
+import { frames as frameList } from './shop.js';
+import { avatar as frameAvatar } from './game-art.js';
+function framePreview(v,id){
+  const frame=frameList.find(f=>f.id===id);
+  const owned=v.shop.frames.includes(id), selected=v.shop.frame===id;
+  const unlock=frame.grade?`Уровень «${grades[frame.grade].label}» · ${v.shop.counts[frame.grade]} из ${frame.goal}`:
+    frame.contribution?`Вклад в события · ${frame.contribution/1e6} млн ₽`:
+    frame.rub?frame.rub.toLocaleString('ru-RU')+' ₽':frame.stars?frame.stars+' ★':'Доступна с VIP';
+  return [frame.label,`<div class="ug-fit">${frameAvatar(v.label,id,144,v)}
+    <h2>${esc(v.label)}</h2><p>${selected?'На аватарке':owned?'В твоей коллекции':frame.rub||frame.stars?'После покупки рамка останется навсегда.':unlock}</p></div>
+    ${owned?btn('frame',selected?'Снять':'Надеть','primary',`data-frame="${selected?'':id}"`):frame.rub||frame.stars?
+      btn('shop-buy',`К покупке · ${unlock}`,'primary',`data-sku="frame-${id}"`)+btn('close','К рамкам'):
+      btn('close','К рамкам')}`];
 }

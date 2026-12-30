@@ -1,10 +1,23 @@
 const symbols = 'abcdefghijklmnopqrstuvwxyz0123456789_';
 
 export const grades = [
-  ['Обычный','#dcd5c7'],['Редкий','#6ee6be'],['Эпический','#b3c9f3'],
-  ['Легендарный','#f3c477'],['Уникальный','#cf99f6'],['Мифический','#ffa99e'],
-  ['Божественный','#9be2fc'],['Космический','#8ef4ec'],['Звёздный','#96c8ff'],['Абсолютный','#ffda86'],
+  ['Бит','#c2cede'],['Импульс','#69f2c5'],['Волна','#7dbaff'],
+  ['Частота','#ffbd75'],['Резонанс','#c5a1ff'],['Вспышка','#ff8eb2'],
+  ['Спектр','#6aeaff'],['Пульсар','#84ffeb'],['Квазар','#aaaaff'],['Первоисточник','#ffe397'],
+  ['Цикл','#acff84'],['Каскад','#ff9471'],['Монолит','#e4caff'],['Ядро','#fff7a1'],
 ].map(([label,color])=>({label,color}));
+
+const ladders=['abcdefghijklmnopqrstuvwxyz','0123456789'].flatMap(s=>[s,[...s].reverse().join('')]);
+function signature(name){
+  if(/^\d$/.test(name))return 13;
+  if(/^(.)\1+$/.test(name))return 12;
+  for(let i=0;i+4<=name.length;i++){
+    const part=name.slice(i,i+4);
+    if(ladders.some(s=>s.includes(part)))return 11;
+  }
+  if(/^(.{2,6})\1$/.test(name))return 10;
+  return 0;
+}
 export function gradeOf(item) {
   if (Number.isInteger(item?.grade) && grades[item.grade]) return item.grade;
   if (!item?.name) return 0;
@@ -53,11 +66,12 @@ export function finishCard(item,now,design='',minimum=0) {
   const daily=bonusOf(Math.floor(now/86400000));
   const symbolRate=item.name.includes(daily.symbol) ? 13 : 10;
   const traitRate=daily.test(item) ? daily.rate : 10;
-  const grade=Math.max(gradeOf(item),minimum);
+  const extra=Number.isInteger(item.grade)?0:signature(item.name);
+  const grade=Math.max(gradeOf(item),minimum,extra);
   // У выпусков 2.0 надбавки фиксируются при выдаче. Рынок, следующая
   // полночь и смена владельца не меняют обещанную цену.
   const base=item.word || item.name.length<=5 ? item.price
-    : Math.ceil(item.price * [0.56,0.68,1,1.3,1.6,2,2.4,3,4,5][grade]);
+    : Math.ceil(item.price * [0.56,0.68,1,1.3,1.6,2,2.4,3,4,5,5.5,6,6.5,7][grade]);
   const value=Math.round(base * (designRates[design]??1) * symbolRate * traitRate / 100);
-  return {design,grade,value,symbolRate,traitRate};
+  return {grade,value,symbolRate,traitRate,...(design && {design})};
 }

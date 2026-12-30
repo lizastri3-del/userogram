@@ -2,7 +2,7 @@ import { icon, escape as esc, luck, countdown } from './icons.js';
 import { avatar, gameArt, starMark, starPrice } from './game-art.js';
 import { gameNow } from './local.js';
 import { card } from './cards.js';
-import { grades, bonusOf, designRates } from './editions.js';
+import { grades, bonusOf } from './editions.js';
 import { itemAttrs, closedLabel } from './pages.js';
 import { price } from './currency.js';
 import { builderQuote } from './builder.js';
@@ -13,17 +13,18 @@ const button=(action,text,attr='',cls='secondary')=>`<button class="${cls} wide"
 const note=text=>`<p class="note">${text}</p>`;
 const shop=(section,text)=>button('shop-section',text,`data-section="${section}"`);
 const key=(title,value)=>`<div class="kv"><span>${title}</span><b>${value}</b></div>`;
-const example=(name,grade,design='')=>({name,grade,design});
+const example=(name,grade)=>({name,grade});
 
 function rarities(v) {
-  const examples=['h9mxp72w','day05x','arc9n','ax777m','no77on','w4tt','xo7','wind','hi','q'];
+  const examples=['h9mxp72w','day05x','arc9n','ax777m','no77on','w4tt','xo7','wind','hi','q','p7p7','abcde','777','0'];
+  const rules=['Две одинаковые части по 2–6 знаков','От 4 букв или цифр по порядку вперёд или назад',
+    'Весь ник состоит из одинаковых знаков','Одна цифра'];
   return ['Редкости ников',`<div class="ug-rarities">
     ${grades.map(({label,color},grade)=>`<div>${card(example(examples[grade],grade),{size:'mini'})}
-      <span style="color:${color}">${label}<small>Найдено: ${v.shop.counts[grade]}</small></span></div>`).join('')}</div>
-    ${note('На редкость влияют длина, повторы, последовательности, зеркала и слова. Календарь может гарантировать ник определённой редкости или выше.')}
-    <h3>Особые издания</h3><div class="ug-rarities">${Object.entries(designRates).map(([design,m])=>`<div>
-      ${card(example('sun_24',1,design),{size:'mini'})}<span>${design}<small>К выкупу ×${m}</small></span></div>`).join('')}</div>
-    ${button('mutations',icon('sparkle',18)+' Альбом мутаций')}${button('odds','Шансы и цены')}${button('pass','Imperial Edition · батлпасс')}`];
+      <span style="color:${color}">${grade+1} · ${label}${grade>=10?`<small>${rules[grade-10]}</small>`:''}<small>Найдено: ${v.shop.counts[grade]}</small></span></div>`).join('')}</div>
+    ${note('На редкость влияют длина, повторы, последовательности, зеркала и слова. Из подходящих уровней выпадет самый высокий. Календарь задаёт минимальный уровень, перекрутка сохраняет текущий.')}
+    ${button('examples',icon('auto',18)+' Посмотреть примеры бесплатно')}
+    ${button('mutations',icon('sparkle',18)+' Альбом мутаций')}${button('odds','Шансы и цены')}${button('pass','Сезон мутаций')}`];
 }
 
 function daily() {

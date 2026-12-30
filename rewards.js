@@ -52,7 +52,7 @@ export function collectIncome(p,income) {
   return {amount,message:`Доход · +${rub(amount)}`};
 }
 
-export const meltDust=(grade,double=false)=>([1,2,3,5,8,12,16,24,36,50][grade]??1)*(double?2:1);
+export const meltDust=(grade,double=false)=>([1,2,3,5,8,12,16,24,36,50,55,60,65,70][grade]??1)*(double?2:1);
 
 const standard=['Новичок','Искатель','Следопыт','Коллекционер','Хранитель имён','Легенда Юзерограма'];
 const album=[[1,'Словолов'],[3,'Книжная душа'],[5,'Лексикограф'],[10,'Мастер слов']];

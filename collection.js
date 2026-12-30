@@ -1,72 +1,35 @@
 import { card } from './cards.js';
 import { showHint } from './local.js';
 import { price, rub } from './currency.js';
-import { gradeOf, grades, traitText } from './editions.js';
-import { escape as esc, icon, luck, lengthText } from './icons.js';
+import { gradeOf, grades } from './editions.js';
+import { escape as esc, icon, lengthText } from './icons.js';
 import { filtered, PAGE_SIZE, quickSale, salesByIssue } from './catalog.js';
-import { bulkEligible, listItems, multiFooter, ordinary, valuable, visibleItems } from './inventory.js';
+import { bulkEligible, catalogRow, listItems, multiFooter, ordinary, valuable, visibleItems } from './inventory.js';
 import { avatar, gameArt } from './game-art.js';
 import { meltDust } from './rewards.js';
-import { handle, itemAttrs, saleShortcut, protectionLabel } from './pages.js';
+import { itemAttrs } from './pages.js';
 import { mutationOf } from './mutations.js';
-import { mutationBadge } from './mutation-art.js';
 
 const value = items => price(items.reduce((sum,item) => sum + item.price, 0));
 
 function summary(v) {
-  const { amount=0, perHour=0, limit=0 } = v.passive ?? {};
-  const used = v.owned.length;
-  const fill = Math.min(100, 100 * used / Math.max(1,v.capacity));
+  const {amount=0,perHour=0,limit=0}=v.passive??{};
+  if(!amount&&!perHour&&!limit)return '';
   const left=Math.max(0,limit-amount);
-  const minutes=perHour>0?Math.ceil(left*60/perHour):0;
+  const minutes=perHour?Math.ceil(left*60/perHour):0;
   const duration=[minutes>=60&&`${Math.floor(minutes/60)} ч`,minutes%60&&`${minutes%60} мин`].filter(Boolean).join(' ');
-  const estimate=minutes?` · около ${duration} при текущей ставке`:'';
-  return `<div class="collection-summary${amount>0?'':' no-income'}${amount>=10000?' large-income':''}">
-    <div class="collection-worth">Стоимость<span> коллекции</span><strong>${value(v.owned)}</strong></div>
-    <button class="collection-storage" data-action="shop-section" data-section="storage">
-      Места<span><b>${used}</b> / ${esc(v.capacity)}</span><i style="--fill:${fill}%"></i>
-    </button>
-    <div class="collection-income">
-      <details>
-        <summary><span>Доход</span><b>${rub(amount)}</b>${icon('down',18)}</summary>
-        ${limit>0?`<progress aria-label="Накоплено до лимита" value="${Math.min(amount,limit)}" max="${limit}"></progress>`:''}
-        <p>Доход: ${rub(perHour)}/ч · Лимит: ${rub(limit)}${limit>0?`<br>${left?`До заполнения: ${rub(left)}${estimate}`:'Лимит достигнут'}`:''}</p>
-        ${amount>0&&showHint('income')?`<button class="ug-inline-tip" data-action="dismiss-tip" data-tip="income" aria-description="Скрыть эту подсказку"><span>Доход копится до лимита. Забери его, чтобы освободить место для новых ₽.</span>${icon('close',16)}</button>`:''}
-      </details>
-      ${amount>0?`<button data-action="income">Забрать <span>${rub(amount)}</span></button>`:''}
-    </div>
+  return `<div class="collection-income">
+    <details>
+      <summary>Доход <b>${rub(amount)}</b>${icon('down',16)}</summary>
+      <div class="income-breakdown">
+        <p>${perHour?`Ники приносят ${rub(perHour)} в час. Лимит накопления — ${rub(limit)}.`:'Доход от проданных ников можно забрать. Для новых начислений оставь ники в коллекции.'}</p>
+        ${limit?`<progress value="${Math.min(amount,limit)}" max="${limit}" aria-label="Накоплено до лимита"></progress>`:''}
+        ${minutes?`<p>До лимита: ${rub(left)} · около ${duration}</p>`:perHour?'<p>Лимит достигнут. Забери доход, чтобы он снова начал копиться.</p>':''}
+      </div>
+    </details>
+    ${amount>0?`<button data-action="income" aria-label="Забрать доход ${rub(amount)}">Забрать</button>`:''}
   </div>`;
 }
-
-function row(item,selected,proceeds,v) {
-  const grade = grades[gradeOf(item)];
-  const reason = protectionLabel(item);
-  const locked = !!reason;
-  const active = !locked && selected?.has(item.name);
-  const sold = !item.closed && !item.mine;
-  const amount = sold ? proceeds(item) :
-    item.closed&&!item.paidToMe ? null : item.price;
-  const status = item.closed && item.paidToMe ? 'Получено' :
-    sold && amount ? 'Продано · после комиссии' : reason;
-  const properties = [item.design, item.word?.label, traitText(item)].filter(Boolean);
-  const control = selected&&!locked ? `aria-pressed="${!!active}"` : '';
-  const mark = locked ? icon('lock',17) : `<i class="square">${active?icon('check',16):''}</i>`;
-  const shortcut = v && bulkEligible(item) ? saleShortcut(item,v) : '';
-  const detail = `<button class="collection-row${active?' selected':''}" data-action="${selected&&!locked?'select-item':'detail'}" ${itemAttrs(item)} ${control} style="--rarity:${esc(grade.color)}">
-    <span class="collection-main">
-      <span class="collection-title">${handle(item)}${item.favorite?icon('star',14):''}</span>
-      ${mutationBadge(item)}
-      <small><b>${esc(grade.label)}</b> · ${esc(properties.join(' · '))}${item.luck&&!item.equipped?` · +${luck(item.luck)}`:''}</small>
-    </span>
-    <span class="collection-meta">
-      <strong>${amount==null?'':price(amount)}${status?`<small>${esc(status)}</small>`:''}</strong>
-      ${item.edition===1&&!item.closed?`<small>${icon('medal',14)}Оригинал</small>`:''}
-    </span>
-    ${selected?mark:shortcut?'':icon('right',16)}
-  </button>`;
-  return shortcut?`<div class="collection-offer">${detail}${shortcut}</div>`:detail;
-}
-
 export function collectionItems(v,f,selected,remote) {
   const chips=filterChips(f);
   const conditions=chips?`<div class="active-filters">${chips}</div>`:'';
@@ -76,50 +39,44 @@ export function collectionItems(v,f,selected,remote) {
   const more = !remote && items.length>limit;
   const proceeds=salesByIssue(v.trades);
   const saleView = f.tab===0 && !selected && !remote ? v : null;
-  return conditions+items.slice(0,limit).map(item=>row(item,selected,proceeds,saleView)).join('') +
+  return conditions+items.slice(0,limit).map(item=>catalogRow(item,{selected,proceeds,saleView})).join('') +
     (more?'<button class="secondary wide" data-action="more">Показать ещё</button>':'');
 }
 
 function filterChips(f) {
   const sorting={short:'Сначала короткие',high:'Цена ↓',low:'Цена ↑',luck:'Удача ↓'};
   const labels={
-    query:f.query.trim()&&`Поиск: ${f.query.trim()}`,
+    quick:({rare:'Редкие и выше',repeat:'Повторные выпуски'})[f.quick],
     length:f.length&&lengthText(f.length),original:f.original&&'Оригиналы',
     trait:f.trait,mutation:f.mutation&&(mutationOf(f)?.label||'С мутацией'),
-    sort:f.tab!==1&&f.quick==='price'?'':sorting[f.sort]
+    sort:sorting[f.sort]
   };
   return Object.entries(labels).filter(([,label])=>label).map(([key,label])=>
     `<button data-action="remove-filter" data-key="${key}" aria-label="Убрать фильтр: ${esc(label)}"><span>${esc(label)}</span> ${icon('close',14)}</button>`).join('');
 }
 
 export function collectionPage(v,f,selected) {
-  const emptyOwned=!v.owned.length && !f.tab && !filtered(f) && !f.query && !selected;
-  const tabs = ['Мои ники','История','Избранное'];
-  const quick=v.owned.length&&f.tab!==1;
+  const emptyOwned=!v.owned.length&&!f.tab&&!filtered(f)&&!f.quick&&!f.query&&!selected;
+  const title=['Мои ники','История','Избранное'][f.tab];
+  const active=!!(filtered(f)||f.quick||f.sort!=='new');
   return `${selected?'<div class="selection-layout">':''}<section class="collection scroll-box${emptyOwned?' empty-owned':''}">
     <div class="collection-head">
-      <h1>Ники</h1>
-      ${f.tab===0&&v.owned.length?`<button class="quiet" data-action="select" aria-pressed="${!!selected}">${selected?'Отмена':'Выбрать'}</button>
-        ${selected?'':`<button class="quiet" data-action="sales-menu" aria-label="Продать несколько ников" aria-haspopup="dialog">Продать ${icon('down',14)}</button>`}`:''}
-      <button class="quiet" data-action="collection-more" aria-haspopup="dialog">Ещё ${icon('down',14)}</button>
+      <h1>${selected?'Выбор ников':`<button data-action="collection-views" aria-haspopup="dialog" aria-description="Перейти в другой раздел коллекции">${title}${icon('down',19)}</button>`}</h1>
+      ${!f.tab&&v.owned.length?`<button class="quiet" data-action="select" aria-pressed="${!!selected}">${selected?'Отмена':'Выбрать'}</button>`:''}
+      ${selected?'':`<button class="quiet" data-action="collection-more" aria-label="Ещё" aria-haspopup="dialog" title="Ещё">
+        <svg width="22" height="22" viewBox="0 0 22 22" fill="currentColor" aria-hidden="true">
+          <circle cx="4" cy="11" r="1.8"/><circle cx="11" cy="11" r="1.8"/><circle cx="18" cy="11" r="1.8"/>
+        </svg></button>`}
     </div>
-    ${summary(v)}
-    <div class="collection-tabs segments">
-      ${tabs.map((tab,i)=>`<button class="${i===f.tab?'chosen':''}" data-action="tab" data-index="${i}" aria-pressed="${i===f.tab}">${tab}</button>`).join('')}
-    </div>
-    <div class="collection-tools">
+    ${selected||f.tab?'':summary(v)}
+    ${emptyOwned?'':`<div class="collection-tools">
       <label class="search">${icon('search',18)}<input id="search" type="search" placeholder="Поиск ника" aria-label="Поиск ника" autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="24" value="${esc(f.query)}"></label>
-      <button data-action="filters" class="filter-toggle ${filtered(f)||f.sort!=='new'?'on':''}" aria-label="Фильтры и сортировка" title="Фильтры и сортировка" aria-haspopup="dialog">${icon('settings',19)}</button>
-      ${quick?`<div class="quick-filters" role="group" aria-label="Быстрые фильтры">
-        ${[['all','Все'],['price','Дорогие'],['rare','Редкие'],['repeat','Повторы']].map(([key,label])=>
-          `<button data-action="quick-filter" data-quick="${key}" aria-pressed="${(f.quick||'all')===key}" ${key==='price'?'aria-description="Сначала самые дорогие"':key==='rare'?'aria-description="От редкого и выше, самые редкие в начале"':''}>${label}${key==='price'&&f.quick==='price'?' ↓':''}</button>`).join('')}
-      </div>`:''}
-    </div>
+      <button data-action="filters" class="filter-toggle ${active?'on':''}" aria-label="Фильтры и сортировка" aria-haspopup="dialog">${icon('settings',18)}Фильтры</button>
+    </div>`}
     <div id="items">${collectionItems(v,f,selected)}</div>
     <div class="catalog-pages" aria-live="polite"></div>
   </section>${selected?`<div class="multi-footer">${multiFooter(v,f,selected)}</div></div>`:''}`;
 }
-
 const furnaceId = i => `${i.name}:${i.edition}`;
 const furnaceRisk = i => i.edition===1 || valuable(i);
 

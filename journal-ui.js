@@ -24,7 +24,7 @@ function meter(value, goal) {
 }
 
 function badgeCard(b) {
-  return `<article class="jr-card${b.ready ? ' jr-ready' : ''}">
+  return `<article data-task="${esc(b.id)}" class="jr-card${b.ready ? ' jr-ready' : ''}">
     <div class="jr-line"><h3>${esc(b.title)}</h3>
       ${b.claimed ? `<span class="jr-done">${icon('check', 16)} Получено</span>` : coins(b.reward)}
     </div>
@@ -87,7 +87,7 @@ export function wordLookup(v, input) {
   const issue = {...info,...mine?.word};
   return `<article class="jr-card jr-match" data-tier="${issue.tier}">
     <div class="jr-line"><b lang="en">@${esc(name)}</b>${Number.isFinite(price) ? `<span>Выкуп ${coins(price)}</span>` : ''}</div>
-    <p>${esc(issue.label)} слово · Надбавка +${coins(issue.bonus)}${mine?'':' · Цена нового выпуска без бонусов дня и дизайна'}</p>
+    <p>${esc(issue.label)} слово · Надбавка +${coins(issue.bonus)}${mine?'':' · Цена нового выпуска без бонусов дня'}</p>
     <p>${found ? found.first ? 'Твоё первооткрытие' : 'Есть в альбоме' : 'В крутках не найдено'}${mine ? ' · В коллекции' : ''}</p>
     ${topicLink(info.category,group?.words.length??0,v.journal.album.goal)}
   </article>`;

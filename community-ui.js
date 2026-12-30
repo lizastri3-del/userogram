@@ -1,41 +1,145 @@
 import {escape as esc,countdown,icon} from './icons.js';
 import {balance,price,rub} from './currency.js';
-import {avatar,gameArt} from './game-art.js';
-import {card} from './cards.js';
+import {avatar} from './game-art.js';
 import {grades} from './editions.js';
 import {mutationOf} from './mutations.js';
 
 const art = {luck:'sparkle',edition:'gem',energy:'bolt',fusion:'star',exclusive:'crown'};
-const live = v => v.online ? 'LIVE' : 'Лента';
+const live = v => v.online ? 'Находки игроков' : 'Находки на устройстве';
 const empty = text => `<p class="cm-empty">${text}</p>`;
 const deadline = c => `До ${new Date(c.endsAt).toLocaleString('ru-RU',{
   day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'UTC',
 })} UTC`;
 
+// Shared by the community page and the contest sheet. The cutout is the game's @.
+const cup = `<svg class="cm-cup" aria-hidden="true" viewBox="0 0 116 112" fill="none">
+  <g transform="rotate(9 58 56)" stroke-linejoin="round">
+    <path d="M37 22H12Q12 56 43 57M79 22H104Q104 56 73 57" stroke="#90b54f" stroke-width="7"/>
+    <path d="M37 20H12Q12 42 27 50M79 20H104Q104 42 89 50" stroke="currentColor" stroke-width="3"/>
+    <path fill="#90b54f" d="M52 62H64V80L79 87V93H37V87L52 80Z"/>
+    <path fill="currentColor" d="M52 70H58V83H65L77 88H39L52 80Z"/>
+    <path fill="currentColor" d="M26 13H90L86 43A28 28 0 0 1 30 43Z"/>
+    <path fill="#95bd52" d="M80 13H90L86 43A28 28 0 0 1 55 68Q78 61 78 39Z"/>
+    <path d="M26 13H90M34 22L36 39" stroke="#ecffbc" stroke-width="4" stroke-linecap="round"/>
+    <path d="M64 34V44C64 50 72 49 72 40A14 14 0 1 0 64 53M64 40A6 6 0 1 1 52 40A6 6 0 0 1 64 40Z"
+      stroke="#1b1d21" stroke-width="3.6" stroke-linecap="round"/>
+    <path fill="currentColor" d="M34 93H82V100H34Z"/>
+  </g>
+  <path fill="#faf8ef" d="M21 57Q22 67 31 68Q22 69 21 79Q20 69 11 68Q20 67 21 57M99 70Q100 76 106 77Q100 78 99 84Q98 78 92 77Q98 76 99 70"/>
+</svg>`;
+
+const nick = item => `<bdi dir="ltr" class="cm-nick">@${esc(item.name)}</bdi>`;
+const reward = c => `гарантия мутации и <span class="ug-price">${rub(c.prize)}</span> в игре`;
+const closes = c => `<span class="cm-closes">${icon('clock',15)}${deadline(c)}</span>`;
+const toRoll = kind => `<button class="${kind}" data-action="home">К круткам</button>`;
+const placeOf = c => c.top.findIndex(item => item.mine) + 1;
+
+function prizeWeek(c) {
+  const day = 86400000;
+  const end = c.endsAt - (c.week - c.claims[0]) * 7 * day;
+  const date = t => new Date(t).toLocaleDateString('ru-RU',{day:'2-digit', month:'2-digit',timeZone:'UTC'});
+  return `${date(end-7*day)}–${date(end-day)}`;
+}
+
+function podium(c) {
+  const first = c.top[0], place = placeOf(c);
+  return `<button class="cm-podium" data-action="weekly">
+    <span class="cm-line"><strong>Рейтинг недели</strong>
+      ${place ? `<span class="cm-rank">Ты на ${place}-м</span>` :
+        c.best ? '<span class="cm-rank">Вне топ-30</span>' : ''}${icon('right',17)}</span>
+    ${first ? `<span class="cm-lead">
+      <span>${first.mine ? 'Ты лидируешь' : 'Лидер'} ${nick(first)}</span>
+      <b>${price(first.price)}</b>
+    </span>` : '<small>Первое место пока свободно</small>'}
+  </button>`;
+}
+
+function latest(item,v) {
+  const tone = mutationOf(item) || grades[item.grade];
+  return `<span class="cm-recent" style="--tone:${tone.color}">
+    ${portrait(item,38,v)}
+    <span class="cm-preview">
+      <span>${nick(item)}<b>${price(item.price)}</b></span>
+      <span><bdi>${item.mine ? 'Ты' : esc(item.label)}</bdi><time>${ago(v.community.now-item.issuedAt)}</time></span>
+    </span>
+  </span>`;
+}
+
+function eventStatus(c) {
+  const running = c.events.filter(event => event.until > c.now);
+  if (running.length) return running.map(event => esc(event.title)).join(' · ');
+  const next = c.events.filter(e => e.amount && !e.until)
+    .sort((a,b) => b.amount/b.goal - a.amount/a.goal)[0];
+  if (next) return `${esc(next.title)} · собрано ${rub(next.amount)}`;
+  return c.contribution ? `Твой вклад · ${rub(c.contribution)}` : 'Сбор на бонусы для всех игроков';
+}
+
 export function communityPage(v) {
-  const c = v.community;
-  const first = c.feed[0];
-  const running = c.events.filter(e => e.until);
-  const link = (action,picture,title,caption) => `<button class="cm-link sheet-link" data-action="${action}">
-    ${picture}<span><strong>${title}</strong><small>${caption}</small></span>${icon('right',17)}</button>`;
-  const feed=link('feed',first ? portrait(first,32,v) : icon('gem',24),
-    `Лента находок${v.online?' <i class="live-badge">LIVE</i>':''}`,
-    first ? `@${esc(first.name)} · ${price(first.price)}` : 'Пока нет находок');
+  const c = v.community, players = v.rankings?.players;
+  const link = (action,shape,title,caption) =>
+    `<button class="cm-route" data-action="${action}">${icon(shape,22)}
+      <span>${title}<small>${caption}</small></span>${icon('right',17)}</button>`;
+  const standing = players?.place ? `Твоё место: ${players.place} из ${players.total}` : 'Игроки, ники и слова';
   return `<section class="cm-page scroll-box">
-    <h1>Сообщество</h1>
-    ${v.online?feed:''}
-    <button class="cm-feature" data-action="contest">${gameArt('imperial',150)}
-      <span class="cm-kicker">Конкурс</span><strong>Ник недели</strong>
-      <span>Imperial Edition + ${rub(c.prize)}</span>
-      <b>${c.claims.length ? 'Забрать приз' : deadline(c)} →</b></button>
-    ${link('weekly',icon('medal',24),'Рейтинг недели',c.best ? `Твой лучший ник · @${esc(c.best.name)}` : 'ТОП-30 находок')}
-    ${link('rankings',icon('chart',24),'Рейтинг игроков','Игроки, ники и слова')}
-    ${link('events',icon('sparkle',24),'Глобальные события',running.length ? running.map(e=>esc(e.title)).join(' · ') : `Твой вклад · ${rub(c.contribution)}`)}
-    ${!v.online?feed:''}
-    ${link('network',icon('people',24),'Друзья','Приглашения и бонусы')}
+    <header class="cm-heading"><h1>Игроки</h1>
+      <button data-action="network">${icon('people',18)}Друзья${v.network.ready ?
+        `<span aria-label="Наград: ${v.network.ready}">${v.network.ready}</span>` : ''}</button>
+    </header>
+    <section class="cm-feature" aria-label="Конкурс недели">
+      <div class="cm-intro">
+        <h2>Ник недели</h2>${closes(c)}${cup}
+        <p>За самый дорогой ник из круток —<br>${reward(c)}</p>
+      </div>
+      <div class="cm-buttons">${c.claims.length ?
+        `<button class="primary" data-action="contest">${icon('gift',18)}Забрать приз</button>${toRoll('secondary')}` :
+        `${toRoll('primary')}<button class="secondary" data-action="contest">О конкурсе</button>`}
+      </div>
+      ${podium(c)}
+    </section>
+    <button class="cm-stream" data-action="feed" aria-haspopup="dialog">
+      <span class="cm-line"><strong>Лента находок</strong><span>${c.feed.length ? 'Все' : ''}${icon('right',16)}</span></span>
+      ${!v.online ? '<small>На этом устройстве</small>' : ''}
+      ${c.feed.slice(0,3).map(item => latest(item,v)).join('') ||
+        '<small>Здесь появятся ники из круток.</small>'}
+    </button>
+    ${link('rankings','chart','Рейтинг игроков',standing)}
+    ${link('events','sparkle','Глобальные события',eventStatus(c))}
   </section>`;
 }
 
+function contestBody(c) {
+  return `<div class="cm-award">${cup}<div><small>За 1-е место</small>
+      <strong>Гарантия мутации</strong>
+      <span class="ug-price">+${rub(c.prize)}</span> на игровой баланс
+    </div></div>
+    ${claim(c)}
+    <div class="cm-rules">
+      ${closes(c)}
+      <p>Крути ники. В зачёт идёт самый дорогой за неделю. Мы запоминаем цену в момент находки, так что ник можно продать.</p>
+      <p>При равной цене побеждает тот, кто нашёл ник раньше.</p>
+      <p>Гарантия даёт случайную мутацию без множителя цены.</p>
+    </div>
+    <div class="cm-buttons">${toRoll(c.claims.length ? 'secondary' : 'primary')}
+      <button class="secondary" data-action="weekly">Рейтинг недели</button>
+    </div>`;
+}
+
+function weekly(v) {
+  const c = v.community, place = placeOf(c);
+  return `<div class="cm-week">
+    <button class="cm-summary" data-action="contest">${icon('crown',24)}
+      <span>Ник недели<small>${deadline(c)}</small></span>Приз и условия ${icon('right',16)}
+    </button>
+    ${claim(c)}
+    ${c.best ? `<div class="cm-personal">
+      <span>Твой лучший ник · ${place ? `${place}-е место` : 'вне топ-30'}</span>
+      <div class="cm-line">${nick(c.best)}<b>${price(c.best.price)}</b></div>
+    </div>` : ''}
+    <h3>Топ-30 за неделю</h3>
+    <p>По одному нику от игрока. Сравниваем цены в момент находки, даже если ник продан. При равной цене выше тот, кто нашёл ник раньше.</p>
+    ${c.top.map((item,i) => findRow(item,v,i+1)).join('') || empty('На этой неделе ещё нет находок.')}
+  </div>`;
+}
 function portrait(item,size,view) {
   return item.hidden ? `<span class="cm-hidden" aria-label="Скрыто">?</span>` : avatar(item.label,item.frame,size,item.mine?view:undefined);
 }
@@ -47,66 +151,47 @@ function ago(ms) {
 }
 
 function findRow(item,view,rank) {
-  const grade = grades[item.grade];
-  return `<div class="cm-find${item.mine?' cm-mine':''}">
-    <div class="cm-person">${portrait(item,38,view)}${rank ? `<b>#${rank}</b>`:''}</div>
-    <div class="cm-info">
-      <small><bdi>${esc(item.label)}</bdi>${item.mine?' · Ты':''} · ${ago(view.community.now-item.issuedAt)}</small>
-      <small style="color:${mutationOf(item)?.color??grade.color}">${esc(mutationOf(item)?.label || item.design || grade.label)}</small>
-      <strong>@${esc(item.name)}</strong>
+  const mutation=mutationOf(item), tone=mutation||grades[item.grade];
+  const age=ago(view.community.now-item.issuedAt);
+  return `<div class="cm-find${item.mine?' cm-mine':''}" style="--tone:${tone.color}">
+    <div class="cm-person">${portrait(item,38,view)}${rank?`<b>#${rank}</b>`:''}</div>
+    <div class="cm-entry">
+      <div class="cm-quote">
+        <strong dir="ltr"><span>@</span>${esc(item.name)}</strong>
+        <b>${price(item.price)}</b>
+      </div>
+      <div class="cm-when">
+        <span>${mutation?icon('sparkle',15):''}${esc(tone.label)}</span>
+        <time>${age}</time>
+      </div>
+      <div class="cm-author">${item.mine?'<em>Ты · </em>':''}<bdi>${esc(item.label)}</bdi></div>
     </div>
-    <span class="cm-mini">${card(item,{size:'tiny'})}</span>
-    <b>${price(item.price)}</b>
   </div>`;
 }
-
 function feed(v,tab) {
   const c = v.community;
-  const tabs = {all:'Все',rare:'Редкие',collections:'Издания',mutations:'Мутации'};
+  const tabs = {all:'Все',rare:'Редкие',mutations:'Мутации'};
   if (!Object.hasOwn(tabs,tab)) tab = 'all';
-  const items = c.feed.filter(x => tab==='rare' ? x.grade>=1 : tab==='collections' ? x.design :
+  const items = c.feed.filter(x => tab==='rare' ? x.grade>=1 : 
     tab==='mutations'?mutationOf(x):true);
   return `<div class="cm-feed${v.online?' cm-live':''}" role="region" aria-label="${live(v)}">
-    <div class="cm-tabs segments">${Object.entries(tabs).map(([key,title]) =>
+    <div class="cm-tabs segments" role="group" aria-label="Фильтр находок">${Object.entries(tabs).map(([key,title]) =>
       `<button class="${key===tab?'chosen':''}" data-action="feed-tab" data-tab="${key}" aria-pressed="${key===tab}">${title}</button>`).join('')}</div>
-    ${items.map(x=>findRow(x,v)).join('') || empty(c.feed.length ? 'В этой категории пока нет находок.' : 'Здесь появятся ники после крутки.')}
+    ${items.map(x=>findRow(x,v)).join('') || empty(c.feed.length ? 'В этой категории пока нет находок.' : 'Пока нет находок. Сюда попадают ники из круток.')}
   </div>`;
 }
 
 function claim(c) {
-  return c.claims.length ? `<button class="primary wide" data-action="contest-claim" data-week="${c.claims[0]}">Забрать приз · неделя ${c.claims[0]}</button>` : '';
+  return c.claims.length ? `<button class="primary wide" data-action="contest-claim" data-week="${c.claims[0]}">Забрать приз за ${prizeWeek(c)}</button>` : '';
 }
 
 function contest(c,localSave,restore) {
   return `<div class="cm-contest">
     ${localSave?'<p>Ты в общем мире. Прежняя коллекция осталась на устройстве.</p><button class="secondary wide" data-action="world">Где мои ники?</button>':''}
     ${restore&&!localSave?'<p>Собирал ники до переезда? Отправь /restore боту на прежнем устройстве.</p>':''}
-    <div class="cm-prize"><span>✦ Игровая награда</span>
-      ${icon('crown',60)}<strong>1 × <em>Imperial Edition</em></strong>
-      <div><b>+${rub(c.prize)}</b> на игровой баланс</div>
-    </div>
-    <h2>Ник недели</h2>
-    <p>Выбей самый дорогой ник. Цена фиксируется при выпадении, продавать можно.</p>
-    <strong>${deadline(c)}</strong>
-    ${claim(c)}
-    <button class="primary wide" data-action="weekly">Открыть рейтинг →</button>
-    <button class="cm-dismiss secondary wide" data-action="home">Перейти к игре</button>
+${contestBody(c)}
   </div>`;
 }
-
-function weekly(v) {
-  const c=v.community;
-  const place = c.top.findIndex(x=>x.mine)+1;
-  return `<div class="cm-week">
-    <button class="cm-summary" data-action="contest">${icon('crown',26)}
-      <span>Ник недели · ${deadline(c)}<small>Imperial Edition и ${rub(c.prize)} в игре</small></span>${icon('right',16)}</button>
-    ${claim(c)}
-    <p>У каждого игрока учитывается самый дорогой ник при выпадении, даже после продажи. При равной цене побеждает тот, кто нашёл ник раньше.</p>
-    ${c.best ? `<div class="cm-summary"><span>Твой лучший · ${place?'#'+place:'вне ТОП-30'}<small>@${esc(c.best.name)}</small></span>${price(c.best.price)}</div>` : ''}
-    <h3>ТОП-30</h3>${c.top.map((x,i)=>findRow(x,v,i+1)).join('') || empty('На этой неделе ещё нет находок.')}
-  </div>`;
-}
-
 function eventCard(e,now,button=true) {
   const percent = 100*e.amount/e.goal;
   return `<div class="cm-event cm-${esc(e.key)}">${icon(art[e.key],24)}
@@ -114,7 +199,7 @@ function eventCard(e,now,button=true) {
     <p>${esc(e.effect)}</p>
     <div class="cm-track"><div style="width:${percent}%;min-width:${percent?6:0}px"></div></div>
     <div class="cm-line"><span>${rub(e.amount)} / ${e.goal/1e6} млн ₽</span>
-    ${e.until ? '<b>Активно</b>' : button ? `<button data-action="contribute" data-id="${esc(e.key)}">Внести вклад ›</button>` : ''}</div>
+    ${e.until ? '<b>Активно</b>' : button ? `<button data-action="contribute" data-id="${esc(e.key)}">Внести вклад ${icon('right',15)}</button>` : ''}</div>
     </div></div>`;
 }
 
@@ -145,7 +230,7 @@ function contribute(v,id) {
 export function communitySheet(key,v,data={}) {
   switch (key) {
     case 'feed': return ['Лента находок',feed(v,data.tab)];
-    case 'contest': return ['Конкурс · приз за 1-е место',contest(v.community,data.localSave,v.online&&v.deviceMove===null)];
+    case 'contest': return ['Конкурс «Ник недели»',contest(v.community,data.localSave,v.online&&v.deviceMove===null)];
     case 'weekly': return ['Рейтинг недели',weekly(v)];
     case 'events': return ['Глобальные события',events(v.community)];
     case 'contribute': return ['Внести вклад',contribute(v,data.id)];

@@ -40,7 +40,7 @@ function identity(v,preview) {
 
 function showcase(v,preview) {
   const best=v.owned.reduce((a,b)=>!a || b.price>a.price ? b : a,null);
-  const grade=best && grades[gradeOf(best)];
+
   const pins=pinned(v);
   const originals=v.owned.filter(i=>i.edition===1).length;
   const total=v.owned.reduce((sum,i)=>sum+i.price,0);
@@ -54,14 +54,14 @@ function showcase(v,preview) {
       </div>
       ${link('news','sparkle','Что нового',`${newsUnread()?'<b class="pf-new">Новое</b> · ':''}${esc(releases[0].version)}`)}`}
     ${best?`<div class="pf-best"><strong>${icon('star',13)} Лучший ник</strong>
-      <span style="color:${grade.color}">${icon('gem',17)}${esc(grade.label)}${best.design?' · '+esc(best.design):''}</span></div>
+    </div>
       ${cardButton(best,'full')}`:preview?note('В коллекции пока нет ников.'):
       `<button class="pf-empty secondary" data-page="roll">${icon('sparkle',22)}Выпусти первый ник ${icon('right',17)}</button>`}
     ${pins.length?`<div class="pf-pins${pins.some(i=>i.name.length>8)?' present-long':''}"><h3>Витрина</h3><div>${pins.map(i=>cardButton(i,'mini')).join('')}</div></div>`:''}
     ${preview?'':`<div class="pf-shortcuts">
       <button data-page="names">${icon('archive',19)}Коллекция</button>
       ${button('rankings',icon('chart',19)+'Рейтинг','pf-shortcut')}${button('network',icon('people',19)+'Друзья','pf-shortcut')}</div>`}
-    <div class="pf-metrics">${row('Оригиналы',originals)}${row('Коллекция',price(total))}
+    <div class="pf-metrics">${row('Оригиналы',originals)}${row('Коллекция',`<span class="pf-sum" style="--digits:${price(total).length}">${price(total)}</span>`)}
       ${row('Место',place?'#'+esc(place):'—')}${row('Ников',v.owned.length)}</div>`;
 }
 
@@ -140,10 +140,11 @@ function controls(v,i) {
   if(i.closed) return note('Выпуск закрыт. Следующие выпуски идут без метки «Оригинал».');
   if(i.listed && !i.mine && !v.online) return note('Торговля с игроками доступна в общем мире Telegram.');
   if(i.listed) {
-    if(i.mine)return `${row('Твой лот',price(i.ask))}${note('Сними ник с рынка, чтобы использовать его или продать игре.')}${act('cancel-lot','Снять с рынка')}`;
+    if(i.mine)return `${row('Выкуп игрой',price(i.price))}${row('Твоя цена',price(i.ask))}${note('Сними ник с рынка, чтобы использовать его или продать игре.')}${act('cancel-lot','Снять с рынка')}`;
     const short=i.ask>v.coins,full=v.owned.length>=v.capacity;
-    return `${row('Продавец',esc(i.owner))}${row('Твой баланс',rub(balance(v)))}
-      ${act('buy',`Купить за ${price(i.ask)}`,'pf-btn primary',short||full?'disabled':'')}
+    return `${row('Продавец',esc(i.owner))}${row('Выкуп игрой',price(i.price))}
+      ${row('Цена продавца',price(i.ask))}${row('Твой баланс',rub(balance(v)))}
+      ${act('buy','Купить ник','pf-btn primary',short||full?'disabled':'')}
       ${short?button('balance',`Не хватает ${rub(i.ask*UNIT-balance(v))} · Где заработать?`):''}
       ${full?button('storage','Нет мест · Освободить'):''}`;
   }
@@ -183,20 +184,19 @@ function details(v,i) {
   const traits=`
     ${row('Ник','@'+esc(i.name))}
     ${row('Редкость',esc(grade.label))}
-    ${i.design?row('Издание',esc(i.design)):''}
+    ${i.guaranteed?row('Бонус прежней награды','Учтён в цене'):''}
     ${row('Длина ника',lengthText(i.name.length))}
     ${row('Свойства',esc(i.traits?.join(' · ') || traitText(i)))}
     ${i.source==='device'?row('Способ получения','С устройства'):i.source==='builder'?row('Способ получения','Конструктор'):i.source==='reroll'?row('Способ получения','Перекрутка'):row('Шанс длины',percent(i.probability))}
     ${i.symbolRate>10?row('Символ дня','×'+luck(i.symbolRate/10)):''}
     ${i.traitRate>10?row('Свойство дня','×'+luck(i.traitRate/10)):''}
     ${row('Удача','+'+luck(i.luck))}
-    ${showPrice?row(i.closed?'Получено при продаже':'Выкуп игрой',price(i.price)):''}
-    ${i.listed?row('На рынке',price(i.ask)):''}
+    ${i.listed&&!i.mine&&!v.online?row('Цена продавца',price(i.ask)):''}
     ${i.word?`${row('Английское слово',`${esc(i.word.label)} · ${esc(i.word.category)}`)}
       ${row('Надбавка к цене','+'+price(i.word.bonus))}
       ${button('open-album','Открыть в альбоме слов',secondary,itemAttrs(i))}`:''}`;
-  return [grade.label,`<div class="pf-root pf-detail">
-    <div class="pf-face${showPrice?'':' pf-no-price'}">${card(i)}</div>
+  return [i.listed?'Лот на рынке':'О нике',`<div class="pf-root pf-detail">
+    <div class="pf-face${showPrice&&!i.listed&&(!i.mine||i.closed)?'':' pf-no-price'}">${card(i)}</div>
     ${mutation?button('mutations',`${icon('sparkle',18)}<span>Мутация · ${mutation.label}</span><small>${percent(mutation.chance)}</small>${icon('right',15)}`,
       'pf-link sheet-link mu-profile',`data-id="${mutation.id}"`):''}
     ${mutation&&i.mine?tip('mutation','Мутация меняет вид ника. Она останется в истории, даже если ты его продашь.'):''}
