@@ -14,7 +14,7 @@ function check(ok, message) {
 
 export function treeView(p) {
   const { stage = 1, spent = 0, bonus = 0, levels = {} } = p.tree ?? {};
-  const earned = p.history.length + bonus;
+  const earned = p.history.length - (p.deviceMove?.count??0) + bonus;
   check(Number.isSafeInteger(stage) && stage >= 1 &&
     Number.isSafeInteger(bonus) && bonus >= 0 && Number.isSafeInteger(earned) &&
     Number.isSafeInteger(spent) && spent >= 0 && spent <= earned, 'Ошибка сохранения дерева навыков.');

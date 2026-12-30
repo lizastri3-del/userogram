@@ -622,7 +622,7 @@ function countsFor(state,p) {
   for (const {name,edition} of p.history) {
     const rec=state.names[name];
     const item=rec.issues[edition-1];
-    if(item.source==='builder')continue;
+    if(item.source==='builder'||item.source==='device')continue;
     counts[item.grade??gradeOf({name,word:wordInfo(name,item),traits:rec.traits})]++;
   }
   return counts;
@@ -641,6 +641,8 @@ export function getView(state, id, now = Date.now(), {historyLimit=Infinity,mark
   const shop=shopView(p,now,countsFor(state,p));
   const events=activeEvents(state,now);
   const capacity=capacityOf(p,shop);
+  // Перенос не должен ни вытеснить ники, ни выдать постоянные улучшения.
+  const overflow=p.deviceMove && owned.length>capacity;
   return {
     label: p.label, hidden: p.hidden, coins: p.coins, luck: luck / 100,
     change:p.change??0, energy:energyView(p,now,events), shop, imperial:p.shop?.imperial??0,
@@ -652,7 +654,8 @@ export function getView(state, id, now = Date.now(), {historyLimit=Infinity,mark
     journal,
     mutationCounts:mutationCountsOf(p),
     orders: ordersView(p,owned,now),
-    capacity, slots: p.slots, rolls:journal.rolls, historyTotal:p.history.length, discoveries: p.discoveries,
+    capacity:overflow?owned.length:capacity, ...(overflow && {baseCapacity:capacity}),
+    slots: p.slots, rolls:journal.rolls, historyTotal:p.history.length, discoveries: p.discoveries,
     owned,
     history: p.history.slice(Math.max(0,p.history.length-historyLimit)).reverse().map(fromRef),
     marketTotal:lots.length,
@@ -801,6 +804,87 @@ function spin(state,id,action,now,random,mutationRandom) {
     p.mutationCounts[mutation]=(p.mutationCounts[mutation]??0)+1;
   }
   return {...result,cost};
+}
+
+// Старые выпуски были автономными, без подписи сервера. Принимаем только
+// ограниченную выборку карточек. Счета, цены и история клиента не импортируются.
+export const deviceCutoff=Date.UTC(2026,11,30);
+// Стабильные коды протокола: 140 самых длинных имён помещаются вместе
+// с 8 КиБ подписанного запуска в лимит HTTP 16 КиБ. Порядок не менять.
+const deviceDesigns=['','Aurora Edition','Black Edition','Kintsugi Edition','Imperial Edition'];
+const deviceMutations=['','echo','constellation','discharge','mirror','code','split','singularity'];
+export function deviceCard(name,issuedAt,item) {
+  const flags=Number(!!item.favorite)+2*Number(!!item.pinned)+4*Number(!!item.equipped);
+  return [name,issuedAt,deviceDesigns.indexOf(item.design??''),deviceMutations.indexOf(item.mutation??''),flags];
+}
+export function validDeviceCards(cards) {
+  if(!Array.isArray(cards)||!cards.length||cards.length>140)return false;
+  const seen=new Set();
+  for(const entry of cards){
+    if(!Array.isArray(entry)||entry.length!==5)return false;
+    const [name,at,design,mutation,flags]=entry;
+    if(typeof name!=='string'||name.length>12||!/^[a-z0-9]+(?:_[a-z0-9]+)?$/.test(name)||
+       seen.has(name)||!Number.isSafeInteger(at)||at<1||at>=deviceCutoff||
+       !Number.isInteger(design)||design<0||design>=deviceDesigns.length||
+       !Number.isInteger(mutation)||mutation<0||mutation>=deviceMutations.length||
+       !Number.isInteger(flags)||flags<0||flags>7)return false;
+    seen.add(name);
+  }
+  return true;
+}
+
+// Этот путь вызывает только авторизованная транзакция общего мира.
+// Занимаем те же позиции, что у обычного выпуска. При переиздании короткого
+// ника его ранг уже удалён из used, у длинного он остаётся в returned.
+export function moveDeviceCards(state,id,action,now) {
+  const p=playerFor(state,id);
+  check(!p.deviceMove,'В этот профиль уже переносили коллекцию.');
+  check(action.confirm===true && validDeviceCards(action.cards),'Проверь сохранение на устройстве.');
+  const report={count:0,already:0,blocked:[]}, ready=[];
+  let pins=0, equipped=0;
+  for(const name of p.owned) {
+    const item=current(state,name);
+    if(item.pinned)pins++;
+    if(item.equipped)equipped++;
+  }
+  for(const [name,at,designId,mutationId,flags] of action.cards) {
+    const design=deviceDesigns[designId],mutation=deviceMutations[mutationId];
+    check(at<=now+300000,'Проверь время создания карточек.');
+    const record=Object.hasOwn(state.names,name)?state.names[name]:null;
+    const previous=record?.issues.at(-1);
+    if(previous?.owner===id){report.already++;continue;}
+    if(previous && (previous.owner!==null || record.issues.some(i=>i.source==='device'))) {
+      report.blocked.push(name);
+      continue;
+    }
+    const pool=state.pools[name.length-1], value=rank(name);
+    const returned=!!record && name.length>3;
+    check(returned ? pool.returned.includes(value) : pool.used[position(pool.used,value)]!==value,
+      'Не удалось проверить доступность ников.');
+    const card={...priced(name,now,design),source:'device',favorite:!!(flags&1),
+      pinned:!!(flags&2)&&pins<3,equipped:!!(flags&4)&&equipped<p.slots};
+    if(card.pinned)pins++;
+    if(card.equipped)equipped++;
+    if(mutation)card.mutation=mutation;
+    ready.push({name,card,pool,value,returned});
+  }
+  if(ready.length) {
+    const oldIncome=earnings(state,p,now).saved;
+    for(const {name,card,pool,value,returned} of ready.reverse()){
+      if(returned)pool.returned.splice(pool.returned.indexOf(value),1);
+      else pool.used.splice(position(pool.used,value),0,value);
+      issue(state,id,name,0,now,card);
+      if(card.mutation) {
+        p.mutationCounts??={};
+        p.mutationCounts[card.mutation]=(p.mutationCounts[card.mutation]??0)+1;
+      }
+    }
+    p.income=oldIncome;
+    p.lastCount=0;
+    report.count=ready.length;
+  }
+  p.deviceMove=report;
+  return {deviceMove:report};
 }
 
 function buildName(state,id,action,now) {

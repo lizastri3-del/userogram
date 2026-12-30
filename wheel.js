@@ -52,13 +52,10 @@ const definitions = `
     <path id="W-spark" d="M0-10Q1-1 8 0Q1 1 0 10Q-1 1-8 0Q-1-1 0-10" fill="white"/>
     <path id="W-star" d="M-3-31Q0-37 3-31L12-15 30-12Q37-11 32-6L19 7 22 26Q23 32 17 29L0 20-17 29Q-23 32-22 26L-19 7-32-6Q-37-11-30-12L-12-15Z"/>
     <g id="W-coins">
-      <circle cy="2" r="22.5" fill="#70320f" stroke="#542345" stroke-width="2"/>
-      <circle r="22" fill="url(#W-gold)" stroke="#fff4b1" stroke-width="2"/>
-      <circle r="16.5" fill="#ffb01c" stroke="#c36b0d" stroke-width="2.5"/>
-      <path d="M-15 5A16 16 0 0 0 15 5" fill="none" stroke="#ffed87" stroke-width="2"/>
-      <path d="M0-13 10 0 0 13-10 0Z" fill="#d8790c"/>
-      <path d="M0-13 10 0 0 10-10 0Z" fill="#fff49a"/>
-      <path d="M0-13 10 0 0 4Z" fill="#fffde1"/>
+      <circle cy="2" r="22.5" fill="#105e71" stroke="#0a2546" stroke-width="2"/>
+      <circle r="22" fill="url(#W-jade)" stroke="#cdfff2" stroke-width="2"/>
+      <circle r="18" fill="none" stroke="#107587" stroke-width="1.5"/>
+      <path d="M-5 12V-11H3C13-11 13 2 3 2H-9M-9 7H6" fill="none" stroke="#0b3149" stroke-width="4.3"/>
       <use href="#W-spark" transform="translate(-15 -15) scale(.8)"/>
     </g>
     <g id="W-leaf">

@@ -33,7 +33,7 @@ function findings(state, p, wordInfo) {
     const record = state.names[name];
     const issue = record?.issues?.[edition-1];
     const source = issue?.source;
-    if (source === 'builder') continue;
+    if (source === 'builder' || source === 'device') continue;
     if (isSpin(source)) rolls++;
     else rerolls++;
     const properties = record?.traits ?? [];

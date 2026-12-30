@@ -77,7 +77,7 @@ function overview(d) {
 
 function nickname(d) {
   const reason={melt:'Переплавлен',reroll:'Перекручен',closed:'Выпуск закрыт'}[d.reason];
-  const source={builder:'Конструктор',reroll:'Перекрутка',spin:'Крутка'}[d.source];
+  const source={builder:'Конструктор',reroll:'Перекрутка',spin:'Крутка',device:'С устройства'}[d.source];
   return `<div class="ow-hero"><strong>@${esc(d.name)}</strong><small>Выпуск ${number(d.edition)} из ${number(d.total)}</small></div>
     ${row('Статус',d.closed?reason:d.lot?'На рынке':'В коллекции')}
     ${d.closed?'':row('Владелец',d.owner)}

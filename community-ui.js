@@ -27,14 +27,14 @@ export function communityPage(v) {
     ${link('weekly',icon('medal',24),'Рейтинг недели',c.best ? `Твой лучший ник · @${esc(c.best.name)}` : 'ТОП-30 находок')}
     ${link('rankings',icon('chart',24),'Рейтинг игроков','Игроки, ники и слова')}
     ${link('events',icon('sparkle',24),'Глобальные события',running.length ? running.map(e=>esc(e.title)).join(' · ') : `Твой вклад · ${rub(c.contribution)}`)}
-    ${link('feed',first ? portrait(first,32) : icon('gem',24),`Лента находок${v.online?' <i>LIVE</i>':''}`,
+    ${link('feed',first ? portrait(first,32,v) : icon('gem',24),`Лента находок${v.online?' <i>LIVE</i>':''}`,
       first ? `@${esc(first.name)} · ${price(first.price)}` : 'Пока нет находок')}
     ${link('network',icon('people',24),'Друзья','Приглашения и бонусы')}
   </section>`;
 }
 
-function portrait(item,size) {
-  return item.hidden ? `<span class="cm-hidden" aria-label="Скрыто">?</span>` : avatar(item.label,item.frame,size);
+function portrait(item,size,view) {
+  return item.hidden ? `<span class="cm-hidden" aria-label="Скрыто">?</span>` : avatar(item.label,item.frame,size,item.mine?view:undefined);
 }
 
 function ago(ms) {
@@ -43,12 +43,12 @@ function ago(ms) {
   return `${min < 60 ? min+' мин' : min < 1440 ? Math.floor(min/60)+' ч' : Math.floor(min/1440)+' дн'} назад`;
 }
 
-function findRow(item,now,rank) {
+function findRow(item,view,rank) {
   const grade = grades[item.grade];
   return `<div class="cm-find${item.mine?' cm-mine':''}">
-    <div class="cm-person">${portrait(item,38)}${rank ? `<b>#${rank}</b>`:''}</div>
+    <div class="cm-person">${portrait(item,38,view)}${rank ? `<b>#${rank}</b>`:''}</div>
     <div class="cm-info">
-      <small><bdi>${esc(item.label)}</bdi>${item.mine?' · Ты':''} · ${ago(now-item.issuedAt)}</small>
+      <small><bdi>${esc(item.label)}</bdi>${item.mine?' · Ты':''} · ${ago(view.community.now-item.issuedAt)}</small>
       <small style="color:${mutationOf(item)?.color??grade.color}">${esc(mutationOf(item)?.label || item.design || grade.label)}</small>
       <strong>@${esc(item.name)}</strong>
     </div>
@@ -66,7 +66,7 @@ function feed(v,tab) {
   return `<div class="cm-feed${v.online?' cm-live':''}" role="region" aria-label="${live(v)}">
     <div class="cm-tabs segments">${Object.entries(tabs).map(([key,title]) =>
       `<button class="${key===tab?'chosen':''}" data-action="feed-tab" data-tab="${key}" aria-pressed="${key===tab}">${title}</button>`).join('')}</div>
-    ${items.map(x=>findRow(x,c.now)).join('') || empty(c.feed.length ? 'В этой категории пока нет находок.' : 'Здесь появятся ники после крутки.')}
+    ${items.map(x=>findRow(x,v)).join('') || empty(c.feed.length ? 'В этой категории пока нет находок.' : 'Здесь появятся ники после крутки.')}
   </div>`;
 }
 
@@ -74,9 +74,10 @@ function claim(c) {
   return c.claims.length ? `<button class="primary wide" data-action="contest-claim" data-week="${c.claims[0]}">Забрать приз · неделя ${c.claims[0]}</button>` : '';
 }
 
-function contest(c,localSave) {
+function contest(c,localSave,restore) {
   return `<div class="cm-contest">
     ${localSave?'<p>Ты в общем мире. Прежняя коллекция осталась на устройстве.</p><button class="secondary wide" data-action="world">Где мои ники?</button>':''}
+    ${restore&&!localSave?'<p>Собирал ники до переезда? Отправь /restore боту на прежнем устройстве.</p>':''}
     <div class="cm-prize"><span>✦ Игровая награда</span>
       ${icon('crown',60)}<strong>1 × <em>Imperial Edition</em></strong>
       <div><b>+${rub(c.prize)}</b> на игровой баланс</div>
@@ -90,7 +91,8 @@ function contest(c,localSave) {
   </div>`;
 }
 
-function weekly(c) {
+function weekly(v) {
+  const c=v.community;
   const place = c.top.findIndex(x=>x.mine)+1;
   return `<div class="cm-week">
     <button class="cm-summary" data-action="contest">${icon('crown',26)}
@@ -98,7 +100,7 @@ function weekly(c) {
     ${claim(c)}
     <p>У каждого игрока учитывается самый дорогой ник при выпадении, даже после продажи. При равной цене побеждает тот, кто нашёл ник раньше.</p>
     ${c.best ? `<div class="cm-summary"><span>Твой лучший · ${place?'#'+place:'вне ТОП-30'}<small>@${esc(c.best.name)}</small></span>${price(c.best.price)}</div>` : ''}
-    <h3>ТОП-30</h3>${c.top.map((x,i)=>findRow(x,c.now,i+1)).join('') || empty('На этой неделе ещё нет находок.')}
+    <h3>ТОП-30</h3>${c.top.map((x,i)=>findRow(x,v,i+1)).join('') || empty('На этой неделе ещё нет находок.')}
   </div>`;
 }
 
@@ -140,8 +142,8 @@ function contribute(v,id) {
 export function communitySheet(key,v,data={}) {
   switch (key) {
     case 'feed': return ['Лента находок',feed(v,data.tab)];
-    case 'contest': return ['Конкурс · приз за 1-е место',contest(v.community,data.localSave)];
-    case 'weekly': return ['Рейтинг недели',weekly(v.community)];
+    case 'contest': return ['Конкурс · приз за 1-е место',contest(v.community,data.localSave,v.online&&v.deviceMove===null)];
+    case 'weekly': return ['Рейтинг недели',weekly(v)];
     case 'events': return ['Глобальные события',events(v.community)];
     case 'contribute': return ['Внести вклад',contribute(v,data.id)];
     default: throw Error('Раздел сообщества не найден.');

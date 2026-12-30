@@ -27,7 +27,7 @@ export function header(v) {
   const now=gameNow();
   const timer=t=>`<time data-until="${t}">${countdown(t-now)}</time>`;
   return `<button class="avatar ug-profile${v.online?' online':''}" data-action="profile" aria-label="${esc(v.label)} Профиль и настройки" ${newsUnread()?'aria-description="Есть новости игры"':''}>
-      <span class="hud-portrait">${v.shop.frame?avatar(v.label,v.shop.frame,36):art('avatar',36)}<i>${icon('settings',10)}</i></span>
+      <span class="hud-portrait">${avatar(v.label,v.shop.frame,36,v)}<i>${icon('settings',10)}</i></span>
       <span class="hud-player"><b dir="auto">${esc(v.label)}</b> <small>Профиль</small></span>
     </button>
     <div class="counters">
@@ -37,7 +37,7 @@ export function header(v) {
       </button>
       <button class="stat balance ug-wallet${short.length>9?' large':''}" data-action="balance" aria-label="Баланс ${cost}, энергия ${count} из ${max}" aria-labelledby="hud-wallet-title hud-wallet-amount hud-energy" ${short!==cost?`aria-description="Точный баланс: ${cost}" title="${cost}"`:''}>
         <span hidden id="hud-wallet-title">Баланс и энергия${nextAt?', время до пополнения':''}</span>
-        <span><b id="hud-wallet-amount">${short}</b> <small id="hud-energy">${icon('bolt',13)}${count}/${max} ${nextAt?timer(nextAt):''}</small></span>
+        <span><b id="hud-wallet-amount">${short.slice(0,-1)}<span class="rub-chip">₽</span></b> <small id="hud-energy">${icon('bolt',13)}${count}/${max} ${nextAt?timer(nextAt):''}</small></span>
       </button>
     </div>`;
 }
@@ -83,7 +83,7 @@ function initial(v) {
       <div class="beam"></div>
       <div class="orbit"><i></i><i></i><i></i></div>
       <i class="key k1">a</i><i class="key k2">7</i><i class="key k3">x</i>
-      <img class="emblem" width="280" height="280" alt="" draggable="false" src="assets/orbit.webp?v=2.4.1">
+      <img class="emblem" width="280" height="280" alt="" draggable="false" src="assets/orbit.webp?v=2.4.2">
       <i class="glint" style="--gx:27%;--gy:16%;--delay:-1s"></i>
       <i class="glint" style="--gx:71%;--gy:69%;--delay:-3s"></i>
     </div>
@@ -117,7 +117,7 @@ function singleResult(item,v) {
   const change=Math.round(next*100)-Math.round(v.luck*100);
   const equip=item.equipped?'Снять с удачи':replacement?'Заменить ник':change>0?'Повысить удачу':'Для удачи';
   const forecast=change===0?`Без изменений · ×${luck(next)}`:`${change>0?'↑':'↓'} ×${luck(v.luck)} → ×${luck(next)}`;
-  const source=item.source==='builder'?'Свой ник':item.source==='reroll'?'Перекрутка':'';
+  const source=item.source==='device'?'С устройства':item.source==='builder'?'Свой ник':item.source==='reroll'?'Перекрутка':'';
   const chance=source||(item.probability>0
     ?item.probability<=.05?`1 из ${Math.round(1/item.probability).toLocaleString('ru-RU')}`:percent(item.probability)
     :'Шансы');
@@ -200,7 +200,7 @@ export function rollControls(v,remaining,busy=false) {
   const active=busy||remaining>0;
   const complex=parts.length>1||units||!parts.length;
   const quantity=`${count} ${count===1?'ник':'ника'}`;
-  return `<button data-action="mode" class="control mode" ${busy?'disabled':''} aria-label="${quantity}" aria-description="Настроить крутку" aria-haspopup="dialog"><b>${quantity}</b>${icon('down',15)}</button>
+  return `<button data-action="mode" class="control mode" ${busy?'disabled':''} aria-label="${quantity}" aria-description="Настроить крутку" aria-haspopup="dialog"><b>${count}х</b>${icon('down',15)}</button>
     <button data-action="${remaining>0?'stop':'roll'}" class="roll-main primary${busy&&!remaining?' waiting':''}${complex&&!active&&!full&&!low?' long-cost':''}" ${remaining>0?`aria-label="Стоп ${remaining}" aria-description="Остановить автокрутку. Число показывает, сколько круток осталось."`:!active&&!full&&!low?`aria-description="Крутить: ${quantity}, ${spoken}"`:''} ${busy&&remaining<=0?'disabled':''}>
       ${active?(remaining>0?icon('stop',20):''):icon(full?'cards':low?'gift':v.imperial?'crown':'dice',25)}
       <strong>${active?busyText:label}</strong>

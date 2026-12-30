@@ -4,7 +4,7 @@ import { listPage, listItems, visibleItems, bulkEligible, ordinary, multiFooter,
 import { PAGE_SIZE, filtered, query, quickSale, valuable } from './catalog.js';
 import { treePage } from './tree-ui.js';
 import { wordLookup } from './journal-ui.js';
-import { connect, commit, refresh, pendingPrize, seenPrize, memoryOnly, storageWarning, subscribe, prefs, update, learn, needsDatabaseSync, sync, gameNow, loadCatalog, markNewsRead, newContest, seenContest, invoice, inspect, reducedMotion, systemMotion, hasLocalSave, newsUnread } from './local.js';
+import { connect, commit, refresh, pendingPrize, seenPrize, memoryOnly, storageWarning, subscribe, prefs, update, learn, needsDatabaseSync, sync, gameNow, loadCatalog, markNewsRead, newContest, seenContest, invoice, inspect, reducedMotion, systemMotion, hasLocalSave, newsUnread, deviceOffer, inspectDevice } from './local.js';
 import { sheetContent, proceeds, examples, themes, wheelPrizes } from './sheets.js';
 import { setupTelegram, backButton, haptic, fullscreen, share, showInvoice, canPay } from './telegram.js';
 import { createWheel } from './wheel.js';
@@ -25,6 +25,7 @@ import { builderQuote } from './builder.js';
 import { builderPreview } from './extras-ui.js';
 import { UNIT, rub } from './currency.js';
 import { ownerAvailable, ownerQuery } from './owner-ui.js';
+import { rejectPhoto } from './network.js';
 
 const $ = (selector,root=document)=>root.querySelector(selector);
 const app=$('#app'), main=$('#content'), hud=$('#hud'), navbar=$('#nav'), sheet=$('#sheet');
@@ -35,6 +36,15 @@ const tick=event=>sound.play(event);
 const emptyFilter=()=>({query:'',sort:'new',quick:'',trait:'',mutation:'',original:false,length:0,minimum:0,maximum:0,tab:0,limit:PAGE_SIZE,offset:0});
 let filters={market:emptyFilter(),names:emptyFilter()};
 let view,page='roll',wheel=null,selection=null,modals=[],noticeTimer,autoTimer;
+// Инициалы видны до загрузки фото, включая медленное соединение и ошибку CDN.
+document.addEventListener('load',({target})=>{
+  if(target.matches?.('img.ug-photo'))target.classList.add('loaded');
+},true);
+document.addEventListener('error',({target})=>{
+  if(!target.matches?.('img.ug-photo'))return;
+  rejectPhoto(view,target.src);
+  target.remove();
+},true);
 let writing=false,autoLeft=0,controller=null,needsRefresh=false;
 let autoBudget=0,autoWidth=1,inactive=false;
 let demoIndex=-1;
@@ -267,11 +277,12 @@ function renderMulti() {
 }
 function selectMatching(predicate) {
   const matches=visibleItems(view,false,filters.names).filter(predicate);
-  selection=new Set(matches.map(item=>item.name));
+  selection=new Set(matches.slice(0,140).map(item=>item.name));
+  if(matches.length>140)toast('За один раз можно выбрать до 140 ников.');
   renderMulti();
 }
 function offerSale(list,replace=false) {
-  const items=list.filter(bulkEligible);
+  const items=list.filter(bulkEligible).slice(0,140);
   if(!items.length)return toast('Нет доступных ников. Проверь фильтры, избранное и слоты.');
   const data={items,bulk:true,skipped:list.length-items.length,common:items.filter(ordinary).length};
   if(replace)modals.pop();
@@ -699,6 +710,7 @@ function announcePrize(result) {
 function announceEntry(contest=true) {
   const prize=pendingPrize();
   if(prize)announcePrize(prize);
+  else if(view.online && deviceOffer()?.cards)openSheet('move-names',deviceOffer());
   else if(contest && (view.online||!memoryOnly()&&!storageWarning()) && newContest(view.community.week))
     openSheet('contest',{localSave:view.online&&newsUnread()&&hasLocalSave()});
 }
@@ -960,6 +972,21 @@ async function handleClick(button) {
   }
   if(['close','auto','mode','profile','odds','balance','luck','filters','detail','lot','sell','settings','themes','rules'].includes(a))tick('tap');
   switch(a) {
+    case 'move-preview':{
+      const target=current();
+      const offer=await inspectDevice();
+      if(target!==current())return;
+      if(!offer?.cards)throw Error(offer?.claimed?'Эту коллекцию уже перенесли.':'Здесь нет старых ников. Для прежнего адреса отправь /restore боту.');
+      return openSheet('move-names',offer);
+    }
+    case 'move-confirm':{
+      if(current()?.key!=='move-names'||!view.online||!data.cards)return;
+      const result=await mutate({type:'import-local',confirm:true,cards:data.cards},'','reward');
+      if(result?.deviceMove)openSheet('move-result',result.deviceMove);
+      return;
+    }
+    case 'move-result':if(view.deviceMove)return openSheet('move-result',view.deviceMove);return;
+    case 'move-collection':closeSheet();go('names');return;
     case 'roll':return spin();
     case 'imperial-spin':
       if(current()?.key!=='imperial')return;
@@ -1245,7 +1272,9 @@ async function handleClick(button) {
     case 'select-item': {
       const item=findItem(d);
       if(!selection||!bulkEligible(item))return;
-      if(selection.has(d.name))selection.delete(d.name);else selection.add(d.name);
+      if(selection.has(d.name))selection.delete(d.name);
+      else if(selection.size>=140)return toast('За один раз можно выбрать до 140 ников.');
+      else selection.add(d.name);
       renderMulti();return;
     }
     case 'select-all':return selectMatching(bulkEligible);
@@ -1377,7 +1406,7 @@ async function enter(device=false) {
   filters={market:emptyFilter(),names:emptyFilter()};
   backButton(false);
   hud.replaceChildren();navbar.replaceChildren();
-  main.innerHTML=`<section class="login-panel" role="status"><img src="assets/mark.webp?v=2.4.1" alt=""><h2>Юзерограм</h2><p>Загружаем твою коллекцию…</p></section>`;
+  main.innerHTML=`<section class="login-panel" role="status"><img src="assets/mark.webp?v=2.4.2" alt=""><h2>Юзерограм</h2><p>Загружаем твою коллекцию…</p></section>`;
   try {
     view=await connect(device);
     // У миров разные часы. Остаток ожидания LIVE прежней сессии не переносим.
@@ -1389,7 +1418,7 @@ async function enter(device=false) {
     if(!view.online&&storageWarning())toast(storageWarning(),true);
   }catch(e){
     view=null;
-    main.innerHTML=`<section class="login-panel"><img src="assets/mark.webp?v=2.4.1" alt=""><h2>Не удалось открыть игру</h2><p>${esc(e.message)}</p>
+    main.innerHTML=`<section class="login-panel"><img src="assets/mark.webp?v=2.4.2" alt=""><h2>Не удалось открыть игру</h2><p>${esc(e.message)}</p>
       <button class="primary" data-action="${device?'play-offline':'play-online'}">Повторить</button>
       ${!device&&e.reconnect?'<button class="secondary" data-action="play-offline">Играть на устройстве</button><small>У местной игры отдельное сохранение.</small>':''}</section>`;
   }finally{connecting=false;}

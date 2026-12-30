@@ -44,7 +44,8 @@ const shapes = {
   palette:`<path d="M12 3a9 9 0 0 0 0 18h1a2 2 0 0 0 1.6-3.2 2 2 0 0 1 1.6-3.2H18c5 0 4-11.6-6-11.6Z"/><path d="M7.8 10h.2m3-3h.2m4.2 1.5h.2" stroke-width="2.8"/>`
 };
 export const icon = (id, size=20) => `<svg class="ic ic-${id}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shapes[id]}</svg>`;
-export const art = (name,size=22) => `<img class="art art-${name}" src="assets/${name}.svg" alt="" width="${size}" height="${size}" draggable="false">`;
+const assetVersion=/^\?v=\d+\.\d+\.\d+$/.exec(new URL(import.meta.url).search)?.[0]??'';
+export const art = (name,size=22) => `<img class="art art-${name}" src="assets/${name}.svg${name==='coin'?assetVersion:''}" alt="" width="${size}" height="${size}" draggable="false">`;
 export const escape = value => String(value??'').replace(/[<>"'&]/g,s=>({'<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','&':'&amp;'}[s]));
 export const money = price;
 export const coins = n => `<span class="coins">${money(n)}</span>`;

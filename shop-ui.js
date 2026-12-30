@@ -1,5 +1,5 @@
 import { frames, offers, quote } from './shop.js';
-import { gameArt, avatar } from './game-art.js';
+import { gameArt, avatar, starMark, starPrice as stars } from './game-art.js';
 import { balance, rub } from './currency.js';
 import { countdown, escape, icon } from './icons.js';
 import { grades } from './editions.js';
@@ -7,7 +7,6 @@ import { grades } from './editions.js';
 const titles={catalog:'Магазин',energy:'Крутки',luck:'Удача',storage:'Место',frames:'Оформление',
   vip:'Привилегии',names:'Свои ники',market:'Рынок'};
 const section = id => `data-action="shop-section" data-section="${id}"`;
-const stars = n => `${n} <span class="sh-star">★</span>`;
 const amount = (cost,currency) => currency==='rub' ? rub(cost) : stars(cost);
 const points = items => `<div class="sh-points">${items.map(t=>`<span>${t}</span>`).join('')}</div>`;
 const panel = (body,css='') => `<div class="sh-panel ${css}">${body}</div>`;
@@ -18,7 +17,7 @@ function timer(s,until,label='Действует') {
   return `<div class="sh-time">${label} · ${remaining(s,until)}</div>`;
 }
 function buy(v,sku,caption=p=>p,css='primary') {
-  const {cost,offer,reason,until} = quote(v.shop,v.capacity,sku);
+  const {cost,offer,reason,until} = quote(v.shop,capacity(v),sku);
   const duration = offer.permanent?'Навсегда':until && until===v.shop.multiUntil && offer.multi?'До конца срока':'30 дней';
   const price=amount(cost,offer.currency);
   const unavailable=reason&&offer.kind?`<small>${offer.permanent?'Навсегда':'30 дней'}</small>${reason}`:reason;
@@ -31,7 +30,10 @@ function pair(v,kind) {
 const starterItems=['+40 зарядов','Удача ×2 на 30 мин','+2 места навсегда','+1 перекрутка'];
 const packTime=o=>o.minutes===30?'30 мин':'3 ч';
 const vipName=s=>s.vip===2?'VIP+':s.vip?'VIP':'Без VIP';
-const space=v=>`Занято ${v.owned.length} из ${v.capacity}`;
+const capacity=v=>v.baseCapacity??v.capacity;
+const space=v=>v.baseCapacity?`Ников: ${v.owned.length} · мест: ${v.baseCapacity}`:`Занято ${v.owned.length} из ${v.capacity}`;
+const overflowNote=(v,add=0)=>v.baseCapacity && v.owned.length>=capacity(v)+add
+  ? ` Все ники сохранены. Для новой крутки освободи мест: ${v.owned.length-capacity(v)-add+1}.`:'';
 const stock=v=>`Зарядов: ${v.energy.count}`;
 function remaining(s,until) {
   return until===forever?'навсегда':`<time data-shop-until="${until}">${countdown(until-s.now)}</time>`;
@@ -41,7 +43,7 @@ function catalog(v) {
   const item=(id,art,hint,summary)=>`<button class="sh-item" ${id==='market'?'data-page="market"':section(id)}>
     ${gameArt(art,34)}<span><b>${titles[id]}</b><small>${hint}</small></span>
     <span class="sh-preview">${summary}</span>${icon('right',14)}</button>`;
-  const storage=quote(s,v.capacity,'storage');
+  const storage=quote(s,capacity(v),'storage');
   const vipUntil=s.vip===2?Math.min(s.vipUntil,s.plusUntil):s.vipUntil;
   const starter=s.starter?'':panel(`${gameArt('gift',36)}<div><h2>Набор новичка</h2><small>Один раз</small></div>
     ${buy(v,'starter',p=>p,'sh-price')}
@@ -50,7 +52,7 @@ function catalog(v) {
     ${item('energy','bolt',`${stock(v)} · ${s.multi>1?`до ×${s.multi}`:'режимы'}`,`+60 за ${stars(offers.energy60.cost)}`)}
     ${item('luck','clover',s.luckUntil?`×${s.luck} · ${remaining(s,s.luckUntil)}`:'Без усилителя',`×2 на 30 мин<small>${stars(offers['luck2-30'].cost)}</small>`)}
     ${item('storage','storage',space(v),storage.reason?'Лимит':`+5 навсегда<small>${stars(storage.cost)}</small>`)}
-    ${item('frames','frames',`Рамки · ${s.frames.length} из ${frames.length}`,'Награды, ₽ и ★')}
+    ${item('frames','frames',`Рамки · ${s.frames.length} из ${frames.length}`,`Награды, ₽ и ${starMark()}`)}
     ${item('vip','crown',vipUntil?`${vipName(s)} · ${remaining(s,vipUntil)}`:s.pausedPlus?'VIP+ на паузе':'VIP и VIP+',s.vip?'Сравнить':`VIP на 30 дней<small>${stars(offers['vip-30'].cost)}</small>`)}
   </div><h2 class="sh-other">Ники и торговля</h2><div class="sh-categories">
     ${item('names','names','Конструктор и замена',`Перекрутки: ${s.rerolls}`)}
@@ -78,7 +80,7 @@ function packs(v,luck=false) {
   const list = Object.values(offers).filter(o=>luck?o.times:o.energy);
   return `<div class="sh-packs">${list.map(o=>`<div class="sh-pack">
     <b>${luck?`×${o.times}`:`+${o.energy}`}</b>
-    <small>${luck?packTime(o):`${+(o.cost/o.energy).toFixed(2)} ★ за заряд`.replace('.',',')}</small>
+    <small>${luck?packTime(o):`${stars((+(o.cost/o.energy).toFixed(2)).toLocaleString('ru-RU'))} за заряд`}</small>
     ${buy(v,o.sku,undefined,'sh-price')}</div>`).join('')}</div>`;
 }
 function energy(v) {
@@ -119,15 +121,15 @@ function names(v) {
     ${[1,5,15].map(n=>{
       const o=offers[`reroll${n}`];
       return `<div class="sh-reroll"><div><b>${o.label}</b>
-        <small>${(+(o.cost/n).toFixed(2)).toLocaleString('ru-RU')} ★ за одну ${n===1?'':`<em>-${n===5?18:31}%</em>`}</small></div>
+        <small>${stars((+(o.cost/n).toFixed(2)).toLocaleString('ru-RU'))} за одну ${n===1?'':`<em>-${n===5?18:31}%</em>`}</small></div>
         ${buy(v,o.sku,undefined,'sh-price')}</div>`;
     }).join('')}`,'sh-rerolls');
 }
 function storage(v) {
-  const q=quote(v.shop,v.capacity,'storage');
-  return panel(`<h3>${space(v)} мест</h3><p>В каждом месте хранится один ник.</p>
-    ${progress(v.owned.length,v.capacity,'Занято мест')}<div class="sh-note">Расширений куплено · ${v.shop.boughtStorage} из 10</div>
-    ${q.reason?'':`<div class="sh-current">После покупки: ${v.capacity+q.added} мест · +5 навсегда</div>`}
+  const q=quote(v.shop,capacity(v),'storage');
+  return panel(`<h3>${space(v)}${v.baseCapacity?'':' мест'}</h3><p>В каждом месте хранится один ник.${overflowNote(v)}</p>
+    ${progress(v.owned.length,capacity(v),'Занято мест')}<div class="sh-note">Расширений куплено · ${v.shop.boughtStorage} из 10</div>
+    ${q.reason?'':`<div class="sh-current">После покупки: ${capacity(v)+q.added} мест · +5 навсегда</div>`}
     ${buy(v,'storage',p=>`Добавить 5 мест · ${p}`)}`);
 }
 function frameCell(v,f) {
@@ -144,7 +146,7 @@ function frameCell(v,f) {
   const status=f.contribution?`<small>${earned?'Получена':'Цель'} · ${f.contribution/1e6} млн ₽</small>
     <progress aria-label="Вклад для рамки «${f.label}»" aria-valuetext="${rub(Math.min(s.contribution,f.contribution))} из ${rub(f.contribution)}"
       value="${Math.min(s.contribution,f.contribution)}" max="${f.contribution}"></progress>`:'';
-  return `<div class="sh-frame">${avatar(v.label,f.id,52)}<b>${f.label}</b>${status}${control}</div>`;
+  return `<div class="sh-frame">${avatar(v.label,f.id,52,v)}<b>${f.label}</b>${status}${control}</div>`;
 }
 function framePage(v) {
   const row = list=>`<div class="sh-frames">${list.map(f=>frameCell(v,f)).join('')}</div>`;
@@ -166,15 +168,15 @@ export function shopPage(v,id='catalog') {
   const title=titles[id];
   return `<section class="sh-page scroll-box sh-${id}-page"><div class="sh-top">
     ${id==='catalog'?'':`<button class="secondary" ${section('catalog')}>‹ Каталог</button>`}
-    <h1>${title}</h1><button class="sh-stars" data-action="stars">★ ${v.online?`${v.shop.stars} Stars`:'Telegram Stars'}</button></div>
+    <h1>${title}</h1><button class="sh-stars" data-action="stars">${starMark()} ${v.online?`${v.shop.stars} Stars`:'Telegram Stars'}</button></div>
     ${pages[id](v)}</section>`;
 }
 
 function outcome(v,{offer:o,until,added}) {
   const s=v.shop;
   const term=o.permanent?'Навсегда':o.multi&&s.multiUntil===until?'До конца текущего срока':'30 дней';
-  if(o.sku==='starter')return `Набор можно купить один раз. Мест в коллекции: ${v.capacity} → ${v.capacity+added}.`;
-  if(o.sku==='storage')return `Мест в коллекции: ${v.capacity} → ${v.capacity+added}. Новые места останутся навсегда.`;
+  if(o.sku==='starter')return `Набор можно купить один раз. Мест в коллекции: ${capacity(v)} → ${capacity(v)+added}.${overflowNote(v,added)}`;
+  if(o.sku==='storage')return `Мест в коллекции: ${capacity(v)} → ${capacity(v)+added}. Новые места останутся навсегда.${overflowNote(v,added)}`;
   if(o.energy)return `Зарядов: ${v.energy.count} → ${v.energy.count+o.energy}. Один заряд даёт одну крутку. Без срока действия.`;
   if(o.rerolls)return `Перекруток: ${s.rerolls} → ${s.rerolls+o.rerolls}. Можно заменить ник с сохранением редкости. Без срока действия.`;
   if(o.frame)return 'Рамка сразу появится на аватарке и останется в коллекции навсегда.';
@@ -189,12 +191,12 @@ function outcome(v,{offer:o,until,added}) {
   if(o.kind==='fast')return `${s.fastUntil?'Временный доступ станет бессрочным.':term+'.'} Ускорение можно включить в «Режиме крутки». Заряды в цену не входят.`;
   const plus=o.kind==='plus';
   const resume=!plus&&s.pausedPlus?'VIP+ возобновится вместе с VIP. ':'';
-  return `Сейчас: ${vipName(s)}. ${plus?'VIP+':'VIP'} · ${term.toLowerCase()}. ${resume}${added?`Мест на срок подписки: +${added}.`:'Вместимость не изменится.'} В хранилище будет ${v.capacity+added} мест из 140 возможных.${plus||s.pausedPlus?' VIP+ действует только при активном VIP.':''}`;
+  return `Сейчас: ${vipName(s)}. ${plus?'VIP+':'VIP'} · ${term.toLowerCase()}. ${resume}${added?`Мест на срок подписки: +${added}.`:'Вместимость не изменится.'} В хранилище будет ${capacity(v)+added} мест из 140 возможных.${overflowNote(v,added)}${plus||s.pausedPlus?' VIP+ действует только при активном VIP.':''}`;
 }
 
 export function purchaseSheet(v,sku) {
   if (typeof sku!=='string' || !offers[sku]) return ['Магазин','Товар не найден.'];
-  const q=quote(v.shop,v.capacity,sku);
+  const q=quote(v.shop,capacity(v),sku);
   const {offer,cost,reason,until} = q;
   const currency=offer.currency;
   const funds=currency==='rub'?balance(v):v.shop.stars;
@@ -204,7 +206,7 @@ export function purchaseSheet(v,sku) {
   const upgrade=offer.multi && !offer.permanent && until===v.shop.multiUntil && !reason;
   if (offer.multi && !offer.from && !reason && cost!==offer.cost) sku+=`-from${v.shop.multi}`;
   return [upgrade?`Мультикрутки ×${offer.multi}`:offer.label,`<div class="sh-sheet">
-    ${offer.frame?avatar(v.label,offer.frame,90):''}
+    ${offer.frame?avatar(v.label,offer.frame,90,v):''}
     ${reason?'':`<div class="sh-outcome"><b>После покупки</b><p>${outcome(v,q)}</p></div>`}
     ${sku==='starter'?points(starterItems):''}
     ${offer.times||sku==='starter'?luckInfo(offer.times??2):''}
@@ -214,5 +216,5 @@ export function purchaseSheet(v,sku) {
     <div class="sh-between">Стоимость <b>${amount(cost,currency)}</b></div>
     ${warning?`<p class="sh-warning">${warning}</p>`:`<div class="sh-between">Останется <b>${amount(funds-cost,currency)}</b></div>
       <button class="primary wide" data-action="confirm-purchase" data-sku="${sku}">Купить · ${amount(cost,currency)}</button>`}
-    ${currency==='stars'?`<button class="sh-stars" data-action="stars" data-amount="${Math.max(0,cost-funds)}">★ ${v.online&&v.payments&&!enough?'Пополнить баланс':'О Telegram Stars'}</button>`:''}</div>`];
+    ${currency==='stars'?`<button class="sh-stars" data-action="stars" data-amount="${Math.max(0,cost-funds)}">${starMark()} ${v.online&&v.payments&&!enough?'Пополнить баланс':'О Telegram Stars'}</button>`:''}</div>`];
 }

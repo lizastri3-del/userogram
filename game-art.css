@@ -13,13 +13,33 @@
   object-fit:contain;
   filter:drop-shadow(0 .06em .1em #0007) drop-shadow(0 0 .11em var(--ug-glow,#ffc26220));
 }
+.sh-star {
+  display:inline-block;
+  position:relative;
+  width:1.16em;height:1.16em;
+  vertical-align:-.2em;
+  flex:none;
+  line-height:1;
+  color:transparent;
+  text-shadow:none;
+}
+.sh-star>.ug-art {
+  position:absolute;inset:0;
+  width:100%;height:100%;
+  filter:drop-shadow(0 1px 1px #81360050);
+  pointer-events:none;
+}
+@media (forced-colors:active) {
+  .sh-star>.ug-art {display:none}
+  .sh-star {color:ButtonText}
+}
 .ug-avatar {
   position:relative;
   isolation:isolate;
   border-radius:50%;
-  background:radial-gradient(ellipse at 30% 0%,color-mix(in srgb,var(--blue),var(--card) 55%),var(--card) 55%,var(--sub));
+  background:linear-gradient(145deg,hsl(var(--avatar-tone,204) 72% 45%),hsl(calc(var(--avatar-tone,204) + 35) 68% 28%));
   box-shadow:inset 0 0 0 1px #ffffff18;
-  color:var(--text);
+  color:#fff;
   line-height:1;
 }
 .ug-avatar>.ug-initial {
@@ -31,6 +51,18 @@
   letter-spacing:0;
   text-shadow:0 1px 3px #1117;
 }
+.ug-avatar>.ug-initial.pair {font-size:.36em}
+.ug-avatar>.ug-photo {
+  position:absolute;
+  inset:0;
+  width:100%;height:100%;
+  object-fit:cover;
+  border-radius:50%;
+  background:inherit;
+  pointer-events:none;
+  opacity:0;
+}
+.ug-avatar>.ug-photo.loaded {opacity:1}
 .ug-avatar>.ug-rim {
   position:absolute;
   inset:-25%;
@@ -44,7 +76,7 @@
 /* Выбираем нужную грань из одного листа. Поворот и разлёт задаёт крутка. */
 body[data-trail=prism] :is(.sample-sign i,.ug-roll-spark,.uc-spark),
 body[data-trail=classic] :is(.ug-roll-spark,.uc-spark):nth-last-child(4n) {
-  background:url('assets/shards.webp?v=2.4.1') var(--cut,0 0) / 200% 200% no-repeat;
+  background:url('assets/shards.webp?v=2.4.2') var(--cut,0 0) / 200% 200% no-repeat;
   clip-path:none;box-shadow:none;border-radius:0;
 }
 body[data-trail=prism] :is(.sample-sign i,.ug-roll-spark) {width:.38em;height:.38em}
@@ -58,13 +90,13 @@ body[data-trail=prism] :is(.sample-sign i,.ug-roll-spark,.uc-spark):nth-last-chi
 .prize::before {
   content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
   background:linear-gradient(180deg,#0b14252b,#101929fa 84%),
-    url('assets/nebula.webp?v=2.4.1') center 40% / cover no-repeat;
+    url('assets/nebula.webp?v=2.4.2') center 40% / cover no-repeat;
 }
 .prize p {padding-inline:10px}
 @media(prefers-reduced-motion:no-preference) {
   body:not(.reduced) .prize::after {
     content:"";position:absolute;top:-57px;z-index:-1;width:245px;height:245px;
-    background:url('assets/nova.webp?v=2.4.1') 0 0 / 400% 300% no-repeat;
+    background:url('assets/nova.webp?v=2.4.2') 0 0 / 400% 300% no-repeat;
     filter:brightness(1.16);
     mix-blend-mode:screen;pointer-events:none;
     animation:ug-nova .71s steps(1,end) both;

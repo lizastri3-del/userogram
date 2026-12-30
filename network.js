@@ -9,6 +9,21 @@ export function apiAddress() {
   return document.querySelector('meta[name="userogram-api"]')?.content || '';
 }
 
+// Фотография принадлежит только текущему запуску. Привязка по объекту ответа,
+// не по имени: однофамильцам, чужим карточкам и сохранениям URL не достанется.
+const portraits = new WeakMap();
+export const personalPhoto = view => portraits.get(view)?.url || '';
+export function rejectPhoto(view,src) {
+  const photo=portraits.get(view);
+  if(photo && photo.url===src)photo.url='';
+}
+function launchPhoto(initData) {
+  try {
+    const url=JSON.parse(new URLSearchParams(initData).get('user'))?.photo_url;
+    return typeof url==='string' && /^https:\/\/t\.me\/i\/userpic\/[1-9]\d{0,3}\/[A-Za-z0-9_-]{1,512}\.(?:svg|jpe?g)$/.test(url) ? url : '';
+  } catch {return '';}
+}
+
 // Домен разделён с другим Mini App. Отклоняем неверный путь до
 // нормализации URL и до отправки параметров запуска Telegram.
 const gameEndpoint = /^https:\/\/(?:telegramapps\.rest\/userogram|userogram-game\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.workers\.dev)\/api\/game$/;
@@ -39,6 +54,7 @@ export function onlineSession(endpoint, initData) {
     typeof endpoint==='string' && /^https:\/\/localhost:\d{1,5}\/api\/game$/.test(endpoint);
   if(!loopback && !isGameEndpoint(endpoint))throw failure('invalid');
   const url = new URL(endpoint);
+  const portrait={url:launchPhoto(initData)};
   let latest=null, offset=0, queue=Promise.resolve();
   async function send(action, revision, catalog) {
     // Повтор после обрыва содержит тот же requestId, revision и действие.
@@ -67,6 +83,7 @@ export function onlineSession(endpoint, initData) {
         if(data.view?.online!==true || !Number.isSafeInteger(data.view.revision) ||
            !Number.isSafeInteger(data.view.serverNow) || !data.view.tree)throw failure('invalid');
         latest=data.view;
+        if(portrait.url)portraits.set(latest,portrait);
         offset=latest.serverNow-Date.now();
         return data;
       }catch(e){

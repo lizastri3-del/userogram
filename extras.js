@@ -7,7 +7,7 @@ export function inviteCode(p) {
 }
 
 // Выпуски из сохранений до 2.0 не содержат source и считаются крутками.
-export const isSpin = source => source!=='builder' && source!=='reroll';
+export const isSpin = source => source!=='builder' && source!=='reroll' && source!=='device';
 
 export function spinTotal(state,p,limit=Infinity) {
   let rolls=0;

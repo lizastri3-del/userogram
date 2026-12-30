@@ -1,6 +1,6 @@
 import { icon, art, coins, escape as esc, lengthText, money, luck, percent, countdown, date } from './icons.js';
 import { extraSheet } from './extras-ui.js';
-import { prefs, gameNow, memoryOnly, onlineAvailable, serverConfigured, reducedMotion, systemMotion } from './local.js';
+import { prefs, gameNow, memoryOnly, onlineAvailable, serverConfigured, reducedMotion, systemMotion, deviceOffer } from './local.js';
 import { balance, price, rub, UNIT } from './currency.js';
 import { autoCost, spinCost } from './energy.js';
 import { bonusOf, designRates, finishCard, grades, gradeOf } from './editions.js';
@@ -9,7 +9,7 @@ import { communitySheet } from './community-ui.js';
 import { passSheet } from './season-ui.js';
 import { purchaseSheet } from './shop-ui.js';
 import { gradeSheet, furnaceSheet } from './collection.js';
-import { gameArt } from './game-art.js';
+import { gameArt, starMark, starPrice } from './game-art.js';
 import { newsSheet } from './news-ui.js';
 import { PRIZES, priceFor } from './engine.js';
 import { canExpand } from './telegram.js';
@@ -71,6 +71,7 @@ export const themes=[
 const btn = (a,text,style='secondary',params='')=>`<button data-action="${a}" class="${style} wide" ${params}>${text}</button>`;
 const link = (a,ic,t,detail='')=>`<button class="sheet-link" data-action="${a}">${icon(ic)}<span>${t}</span><small>${detail}</small>${icon('right',16)}</button>`;
 const note=t=>`<p class="note">${t}</p>`;
+const movePeriod='Можно перенести до 140 ников, полученных до 30 декабря 2026 года, 00:00 UTC.';
 const keyValue=(label,value)=>`<div class="kv"><span>${label}</span><b>${value}</b></div>`;
 const toggle=(field,t,d='',on=prefs[field])=>`<button role="switch" aria-checked="${!!on}" class="toggle" data-action="toggle" data-key="${field}"><span>${t}${d?`<small>${d}</small>`:''}</span><i></i></button>`;
 const focus=item=>`<div class="detail-hero" style="--rarity:${rarity(item).color}">${handle(item)}${nameBadge(item)}</div>`;
@@ -241,10 +242,32 @@ export function sheetContent(key,data,v,filter) {
       return [title,(v.owned.some(mutationOf)?tip('mutation','Мутация меняет вид ника. Шанс любой мутации — 2% на ник и не зависит от удачи.'):'')+content];
     }
     case 'news':return newsSheet();
+    case 'move-names':return ['Твои ники с устройства',`
+      <div class="info-bar">${icon('tree')}Общий профиль: <strong>${esc(v.label)}</strong></div>
+      <p>Проверь, что это твоя коллекция. Ников для переноса: <b>${data.cards.length}</b>.</p>
+      <div class="move-list" role="list" aria-label="Ники на устройстве">${data.cards.map(([name])=>`<span role="listitem">@${esc(name)}</span>`).join('')}</div>
+      ${note('Все свободные ники появятся в «Моих никах» на всех устройствах этого аккаунта. Занятые останутся в местной игре.')}
+      ${note('Перенос доступен один раз. '+movePeriod)}
+      ${note('Сохранятся оформление и мутации. Баланс и объявления останутся на устройстве. Игра пересчитает цены.')}
+      ${btn('move-confirm','Это мои ники · Перенести','primary')}
+      ${btn('close','Позже')}
+      ${note('Вернуться сюда можно через Профиль → Прогресс.')}`];
+    case 'move-result':return ['Перенос ников',`
+      <div class="info-bar">${icon('tree')}Добавлено в общий мир: <strong>${data.count}</strong></div>
+      ${data.already?note(`Уже было в этом профиле: ${data.already}.`):''}
+      ${data.blocked.length?`<p>Заняты или уже перенесены. Остались на устройстве:</p><div class="move-list">${data.blocked.map(name=>`<span>@${esc(name)}</span>`).join('')}</div>`:''}
+      ${v.baseCapacity?note(`Постоянных мест: ${v.baseCapacity}. Все ники сохранены. Для новых находок освободи места или расширь коллекцию.`):''}
+      ${note('Прежняя коллекция сохранена на устройстве. Перенос в этот профиль завершён.')}
+      ${btn('move-collection','Открыть мои ники','primary')}`];
     case 'world':return ['Режим игры',`
       <div class="info-bar">${icon('tree')}Сейчас <strong>${v.online?'Общий мир':memoryOnly()?'До закрытия':'На устройстве'}</strong></div>
       ${note(worldNote(v))}
-      ${note('У каждого режима своя коллекция. Общий мир привязан к аккаунту Telegram, местная игра — к этому браузеру. При переключении баланс и ники между мирами не переносятся.')}
+      ${note('Общий мир привязан к аккаунту Telegram, местная игра — к этому браузеру. У каждого режима свой баланс. Переключение сохраняет обе коллекции.')}
+      ${v.online && v.deviceMove ? btn('move-result','Итоги переноса') :
+        v.online && v.deviceMove===null ? (deviceOffer()?.claimed?note('С этого устройства уже переносили коллекцию.') :
+          `${note(deviceOffer()?.failed?'Не получилось прочитать местную коллекцию. Проверь доступ к хранилищу и повтори.':movePeriod+' Открой игру на том же устройстве и в том же браузере.')}
+          ${btn('move-preview','Перенести ники с устройства','primary')}
+          ${!deviceOffer()?.cards?note('Играл по прежнему адресу? Отправь /restore в личном чате с ботом и нажми «Найти прежние ники» на том же устройстве.'):''}`):''}
       ${v.online?btn('play-offline','Открыть местную коллекцию','secondary'):
         onlineAvailable()?btn('play-online','Войти в общий мир','primary'):
         serverConfigured()?'<a class="primary wide bot-link" target="_blank" rel="noopener noreferrer" href="https://t.me/UserogramGameBot?startapp">Играть в Telegram</a>':''}
@@ -311,6 +334,7 @@ export function sheetContent(key,data,v,filter) {
       const upgrade=v.upgrades.find(u=>u.id==='capacity'&&!u.maxed);
       return ['Места для крутки',`
         <div class="info-bar">${art('case',24)}В коллекции <strong>${v.owned.length} / ${v.capacity}</strong></div>
+        ${v.baseCapacity?note(`Постоянных мест: ${v.baseCapacity}. Сверх лимита после переноса: ${v.owned.length-v.baseCapacity}. Все ники сохранены.`):''}
         ${note(`Свободно мест: ${available}. Для крутки нужно ${count} до автопродажи.`)}
         ${available&&count>1?btn('count','1 ник · '+costText(spinCost(v,1,now)),'primary','data-count="1"'):''}
         ${v.orders.ready?btn('orders',icon('target',18)+' Заказы с премией · '+v.orders.ready):''}
@@ -322,14 +346,14 @@ export function sheetContent(key,data,v,filter) {
     }
     case 'balance': {
       const count=countFor(v),single=spinCost(v,1,now);
-      return ['Баланс',`<div class="big-balance">${rub(balance(v))}</div>
+      return ['Баланс',`<div class="big-balance">${art('coin',46)}<b>${rub(balance(v))}</b></div>
         ${note('Игровые ₽ нужны для круток, улучшений и рынка. Вывести их нельзя.'+(v.payments?'':' Реальные списания отключены.'))}
         ${keyValue(`Следующая крутка ×${count}`,costText(spinCost(v,count,now)))}
         ${reserves(v)}
         ${single.rescue?btn('free-mode','1 ник бесплатно','primary'):single.units>v.coins?
           `<div class="info-bar">Бесплатная крутка ${timer(v.freeAt)}</div>${btn('free-mode','1 ник бесплатно','primary','hidden')}`:
           count>1?btn('count','1 ник · '+costText(single),'primary','data-count="1"'):''}
-        ${btn('stars',v.online?`Telegram Stars · ${v.shop.stars} ★`:'Telegram Stars')}
+        ${btn('stars',v.online?`Telegram Stars · ${starPrice(v.shop.stars)}`:`${starMark()} Telegram Stars`)}
         ${shop('energy','Энергия и режимы')}
         ${btn('quests','Задания','primary')}
         <button class="secondary wide" data-page="wheel">Колесо и награды</button>

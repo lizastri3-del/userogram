@@ -11,7 +11,7 @@
 .avatar .ug-avatar {width:100%!important;height:100%!important}
 .play-controls .control:is(.mode,.auto) {flex-direction:column;gap:2px;font-size:12px;line-height:1.15}
 .play-controls span.auto.enabled {display:flex;align-items:center;justify-content:center;color:var(--accent);box-shadow:none;background:none}
-.play-controls .mode b {white-space:nowrap;letter-spacing:-.02em}
+.play-controls .mode b {white-space:nowrap;letter-spacing:-.025em;font-size:16px;line-height:1;font-weight:800;font-variant-numeric:tabular-nums}
 .console .top-tools {gap:4px}
 .console .top-tools .quiet {padding-inline:clamp(6px,2cqw,14px);gap:5px;font-size:clamp(12px,3.5cqw,14px);outline-offset:-3px}
 .console .top-tools .luck {color:#99edcb;font-variant-numeric:tabular-nums}
@@ -29,7 +29,7 @@
 :is(.name-focus,.series-results button,.collection-row,.item-row)[data-design] .nickname>span {color:var(--ug-metal,var(--blue))}
 :is(.series-results button,.collection-row,.item-row)[data-design]:not([aria-pressed]) {
   background:linear-gradient(90deg,#0913266b,#081329ce 25% 80%,#09132675),
-    url('assets/finishes.webp?v=2.4.1') var(--ug-finish) / 200% 200% no-repeat,var(--panel);
+    url('assets/finishes.webp?v=2.4.2') var(--ug-finish) / 200% 200% no-repeat,var(--panel);
   text-shadow:0 1px 3px #03061d;
   box-shadow:inset 0 1px 0 color-mix(in srgb,var(--ug-metal) 16%,transparent);
 }
@@ -112,7 +112,14 @@
 .ug-builder-preview {display:grid;gap:12px;min-width:0}
 .ug-builder-face .uc-price {display:none}
 .sheet-body .odds-table .coins {font-size:clamp(12px,3.3vw,14px)}
-.sheet-body .big-balance {font-size:clamp(23px,6.6vw,32px)}
+.sheet-body .big-balance {
+  display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;
+  padding:15px 10px;border-radius:20px;
+  background:radial-gradient(ellipse at 20% 140%,#1bd5b424,transparent 70%),var(--sub);
+  font-size:clamp(23px,6.6vw,32px);color:var(--text)
+}
+.big-balance b {min-width:0;letter-spacing:-.03em}
+.big-balance .art-coin,.prize .art-coin {filter:drop-shadow(0 2px 8px #2ce3bb38)}
 .sheet-body .choice .coins {white-space:normal;text-align:right}
 .inventory .list-price {font-size:clamp(12px,3.4vw,15px)}
 @media(max-width:740px) {

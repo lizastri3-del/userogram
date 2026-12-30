@@ -1,5 +1,5 @@
 import { icon, escape as esc, luck, countdown } from './icons.js';
-import { avatar, gameArt } from './game-art.js';
+import { avatar, gameArt, starMark, starPrice } from './game-art.js';
 import { gameNow } from './local.js';
 import { card } from './cards.js';
 import { grades, bonusOf, designRates } from './editions.js';
@@ -47,9 +47,9 @@ export function builderPreview(input,v) {
   }
   const afford=v.online && stars<=v.shop.stars;
   return `<div class="ug-builder-face">${card({name})}</div>
-    ${key('Цена',`${stars} ★`)}${key('На балансе',`${v.shop.stars} ★`)}
+    ${key('Цена',starPrice(stars))}${key('На балансе',starPrice(v.shop.stars))}
     ${afford?button('review-build','Проверить и выпустить','','primary'):
-      button('stars',v.online?`Не хватает ${stars-v.shop.stars} ★ · О звёздах`:'Оплата через Telegram Stars',`data-amount="${stars-v.shop.stars}"`)}`;
+      button('stars',v.online?`Не хватает ${starPrice(stars-v.shop.stars)} · О звёздах`:'Оплата через Telegram Stars',`data-amount="${stars-v.shop.stars}"`)}`;
 }
 
 function network(v) {
@@ -69,12 +69,12 @@ function network(v) {
 function stars(v,data) {
   const debt=v.shop.debt||0;
   const amount=Math.min(1499,Math.max(1,(data.amount||79)+debt));
-  return ['Telegram Stars',`<div class="ug-gift">${gameArt('star',65)}<span>${v.online?`${v.shop.stars} ★<small>Оплачено в игре</small>`:'Telegram Stars<small>Для покупок в игре</small>'}</span></div>
+  return ['Telegram Stars',`<div class="ug-gift ug-stars-wallet">${gameArt('star',65)}<span>${v.online?`${v.shop.stars} ★<small>Оплачено в игре</small>`:'Telegram Stars<small>Для покупок в игре</small>'}</span></div>
     ${note('★ можно получить только за оплату через Telegram Stars. Крутки, задания и сезон не дают звёзд.')}
     ${note('Оплаченный остаток действует только в Юзерограме. Его можно потратить в магазине и конструкторе. Вывод и перевод другим игрокам недоступны.')}
     ${debt?note(`После возврата осталось погасить ${debt} ★. Следующее пополнение сначала покроет этот остаток.`):''}
     ${v.online&&v.payments?`
-      <label>Сумма в Telegram Stars (от 1 до 1 499)<input id="stars-amount" type="text" value="${amount}" inputmode="numeric" autocomplete="off"></label>
+      <label>Сумма в Telegram Stars (от 1 до 1 499)<span class="sh-stars-input"><span aria-hidden="true">${starMark()}</span><input id="stars-amount" type="text" value="${amount}" inputmode="numeric" autocomplete="off"></span></label>
       <div id="stars-conditions">
         <b>Условия пополнения</b>
         ${note('1 Telegram Star = 1 ★. Оплата разовая. После подтверждения Telegram сумма зачисляется в общий мир этого аккаунта. Покупка товара оформляется отдельно.')}
@@ -99,9 +99,9 @@ export function extraSheet(keyName,v,data) {
       ${note('8–12 знаков — 79 ★, 7 — 119 ★, 6 — 179 ★. За зеркало или три одинаковых знака подряд — ещё 100 ★. Словарные слова доступны в крутках и на рынке.')}
       ${note('Игра проверит имя при выпуске. За занятое имя звёзды не спишутся. Конструктор учитывается в заданиях на оригиналы, а крутки и случайные находки считаются отдельно.')}`];
     case 'review-build':return ['Выпустить ник?',`
-      <h2 class="nickname">@${esc(data.name)}</h2>${key('Стоимость выпуска',`${data.stars} ★`)}
+      <h2 class="nickname">@${esc(data.name)}</h2>${key('Стоимость выпуска',starPrice(data.stars))}
       ${note('Проверь написание. Если ник свободен, он появится в коллекции. Конструктор не гарантирует метку «Оригинал».')}
-      ${button('confirm-build',`Выпустить · ${data.stars} ★`,'','primary')}${button('back','Изменить')}`];
+      ${button('confirm-build',`Выпустить · ${starPrice(data.stars)}`,'','primary')}${button('back','Изменить')}`];
     case 'melt':case 'reroll': {
       const {item:i}=data, melt=keyName==='melt';
       const benefit=melt?`+${data.expectedDust??meltDust(i.grade,!!v.events.fusion)} пыли`:'−1 перекрутка';

@@ -25,13 +25,13 @@ export const tip=(topic,text)=>showHint(topic)?
   button('dismiss-tip',`<span>${text}</span>${icon('close',16)}`,'ug-inline-tip',
     `data-tip="${topic}" aria-description="Скрыть эту подсказку"`):'';
 
-function identity(v) {
+function identity(v,preview) {
   const rolls=v.rolls;
   const step=12, level=1+Math.floor(rolls/step);
   const title=chosen(v)?.label || v.title || v.journal?.title;
   const ending=rolls%100>=11 && rolls%100<=14 ? 'круток' :
     ['круток','крутка','крутки','крутки','крутки'][rolls%10] || 'круток';
-  return `<div class="pf-identity">${avatar(v.label,v.shop?.frame,62)}
+  return `<div class="pf-identity">${avatar(v.label,v.shop?.frame,62,preview?undefined:v)}
     <div><h3 dir="auto"${v.label.length>20?' class="pf-long-label"':''}>${esc(v.label)}</h3>
       <small>уровень ${level} · ${rolls} ${ending}${title?` · <b>${esc(title)}</b>`:''}</small>
       <progress aria-label="До следующего уровня" value="${rolls%step}" max="${step}"></progress>
@@ -45,7 +45,7 @@ function showcase(v,preview) {
   const originals=v.owned.filter(i=>i.edition===1).length;
   const total=v.owned.reduce((sum,i)=>sum+i.price,0);
   const place=v.rankings?.players?.place;
-  return `${identity(v)}
+  return `${identity(v,preview)}
     ${preview?'':`<button class="pf-storage" data-action="world">${icon('info',17)}
       <span>Прогресс</span><b>${v.online?'На сервере':memoryOnly()?'До закрытия':'На устройстве'}</b>${icon('right',15)}</button>
       <div class="pf-groups">
@@ -94,7 +94,7 @@ function profile(v,preview) {
       <button class="pf-link sheet-link" data-page="market">${icon('market',19)}<span>Рынок</span>${icon('right',16)}</button>
       ${link('trades','history','Мои сделки',v.trades?.length||'')}
       ${link('orders','target','Заказы коллекционеров',v.orders?.ready||'')}
-    </div>${note((v.online?'В общем мире видно имя из Telegram. Скрыть его можно в настройках.':
+    </div>${note((v.online?'Фото из Telegram видишь только ты. Другие игроки видят имя и инициалы, если профиль открыт.':
       memoryOnly()?'При перезагрузке временный прогресс исчезнет.':'Коллекция и рейтинг хранятся в этом браузере.')+' Рубли и ники действуют только в игре.')}`;
 }
 
@@ -188,7 +188,7 @@ function details(v,i) {
     ${i.design?row('Издание',esc(i.design)):''}
     ${row('Длина ника',lengthText(i.name.length))}
     ${row('Свойства',esc(i.traits?.join(' · ') || traitText(i)))}
-    ${i.source==='builder'?row('Способ получения','Конструктор'):i.source==='reroll'?row('Способ получения','Перекрутка'):row('Шанс длины',percent(i.probability))}
+    ${i.source==='device'?row('Способ получения','С устройства'):i.source==='builder'?row('Способ получения','Конструктор'):i.source==='reroll'?row('Способ получения','Перекрутка'):row('Шанс длины',percent(i.probability))}
     ${i.symbolRate>10?row('Символ дня','×'+luck(i.symbolRate/10)):''}
     ${i.traitRate>10?row('Свойство дня','×'+luck(i.traitRate/10)):''}
     ${row('Удача','+'+luck(i.luck))}

@@ -95,7 +95,18 @@
 #hud .ug-capacity.nearly-full {background:color-mix(in srgb,var(--gold) 9%,transparent);font-size:12px}
 #hud .ug-wallet {justify-content:flex-end;padding-right:0;min-width:clamp(104px,22cqw,162px)}
 #hud .ug-wallet>span:not([hidden]) {justify-items:end}
-#hud .ug-wallet b {font-size:17px;letter-spacing:-.02em}
+#hud .ug-wallet b {font-size:17px;letter-spacing:-.02em;color:var(--text);font-variant-numeric:tabular-nums}
+#hud .rub-chip {
+  display:inline-grid;
+  vertical-align:.05em;
+  place-items:center;
+  width:1.34em;height:1.34em;
+  border-radius:50%;
+  font:900 .82em/1 Manrope,system-ui,sans-serif;
+  background:linear-gradient(145deg,#caffeb,#52f1c6 52%,#55c4f1);
+  color:#092c3f;
+  box-shadow:inset 0 1px 0 #f0fff9,0 1px 0 #1b7c8e;
+}
 #hud .ug-wallet small {color:var(--accent);font-weight:800}
 #hud time {color:var(--light);font-weight:600}
 #hud .ug-wallet time {margin-left:3px}

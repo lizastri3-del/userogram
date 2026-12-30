@@ -1,12 +1,13 @@
-import { act, createGame, ensurePlayer, getView, getCatalog, rank, telegramLabel } from './engine.js';
+import { act, createGame, ensurePlayer, getView, getCatalog, rank, telegramLabel, deviceCutoff, deviceCard, validDeviceCards } from './engine.js';
 import { PAGE_SIZE } from './catalog.js';
 import { launchData, apiAddress, onlineSession } from './network.js';
 import { releases } from './releases.js';
 import { offers } from './shop.js';
 
-// Коллекция устройства не передаётся на сервер и не участвует в оплате.
+// Только выбранные владельцем ники передаются отдельно от местного мира.
 const ROOT = 'userogram:playtest:1:';
 const KEY = ROOT + 'world';
+const MOVED = ROOT + 'moved-names-v1';
 // До первой большой записи формат остаётся совместимым с 1.x. Затем
 // полный снимок и ревизия живут в одной транзакции IndexedDB.
 const LARGE = 1_000_000;
@@ -98,12 +99,16 @@ function indexedExclusive(fn,initial) {
     try {request=indexedDB.open(KEY+':lock',1);}
     catch {return fail();}
     request.onerror=request.onblocked=fail;
-    request.onupgradeneeded=()=>request.result.createObjectStore('writes');
+    request.onupgradeneeded=()=>{
+      // Простой просмотр не создаёт базу рядом со старым JSON.
+      if(initial==='preview')request.transaction.abort();
+      else request.result.createObjectStore('writes');
+    };
     request.onsuccess=()=>{
       const db=request.result;
       try {
         if(done)return;
-        const tx=db.transaction('writes','readwrite');
+        const tx=db.transaction('writes',initial==='preview'?'readonly':'readwrite');
         const store=tx.objectStore('writes');
         const get=store.get(0);
         let result, failure, undo, snapshot, signal, wroteSnapshot=false;
@@ -147,6 +152,16 @@ function indexedExclusive(fn,initial) {
           clearTimeout(timer);
           try {
             const last=get.result;
+            if(initial==='preview'){
+              // Читаем последнюю подтверждённую запись без смены активного
+              // профиля, восстановления поверх сохранения или записи таймеров.
+              const data=read(last?.raw??load(KEY));
+              if(last && (!data || last.revision!==data.revision || last.prizes!==stamp(data).prizes) &&
+                 (last.raw||!interruptedWrite(last,data)))
+                throw stale();
+              result=fn(data);
+              return;
+            }
             // Даже если fn отклонит действие как stale и транзакция прервётся,
             // старый JSON уже нельзя считать источником данных.
             if(last?.raw){
@@ -370,8 +385,66 @@ function localView(data) {
   view.revision=data.revision;
   return view;
 }
+let pendingMove;
+export const deviceOffer=()=>session && session.current()?.deviceMove===null ? pendingMove : null;
+function ownCards(data) {
+  const state=data?.state, me=state?.players?.me;
+  if(!me)return [];
+  if(!Array.isArray(me.owned)||me.owned.length>140)throw Error(DATABASE_ERROR);
+  const cards=[];
+  for(const name of me.owned){
+    if(typeof name!=='string'||!Object.hasOwn(state.names,name))throw Error(DATABASE_ERROR);
+    const item=state.names[name]?.issues?.at(-1);
+    if(item?.owner!=='me')throw Error(DATABASE_ERROR);
+    const time=item.issuedAt??me.createdAt;
+    if(time>=deviceCutoff)continue;
+    cards.push(deviceCard(name,time,item));
+  }
+  if(cards.length&&!validDeviceCards(cards))throw Error(DATABASE_ERROR);
+  return cards;
+}
+async function previewMove(){
+  if(!session||!onlineCode||session.current()?.deviceMove!==null)return null;
+  if(load(MOVED))return {claimed:true};
+  // Между фиксацией большой коллекции и публикацией указателя во втором
+  // хранилище вкладка могла закрыться. Проверяем базу и без указателя.
+  let cards;
+  try {cards=await indexedExclusive(ownCards,'preview');}
+  catch(error) {
+    // У старых версий вся коллекция могла лежать в одном JSON даже в
+    // браузере без IndexedDB. Указатель или разрыв ревизий не игнорируем.
+    const raw=load(KEY);
+    if(!error?.storage||raw?.startsWith(POINTER)||databaseRaw||databaseDirty)throw error;
+    if(raw==null)return null;
+    cards=ownCards(read(raw));
+  }
+  return cards.length?{cards}:null;
+}
+export async function inspectDevice(){
+  const active=session;
+  const offer=await previewMove();
+  if(!active||active!==session)throw stale();
+  pendingMove=offer;
+  return offer;
+}
+async function submitMove(action,expectedRevision){
+  const active=session, code=onlineCode;
+  const submit=async()=>{
+    if(!active || session!==active || !code || !action.confirm || !deviceOffer()?.cards)throw stale();
+    const preview=await previewMove();
+    if(active!==session || code!==onlineCode || !preview?.cards || JSON.stringify(preview.cards)!==JSON.stringify(action.cards))
+      throw Error('Коллекция изменилась. Открой «Прогресс» и проверь ники ещё раз.');
+    const answer=await active.request(action,expectedRevision);
+    if(!answer.view.deviceMove || !answer.result?.deviceMove)throw stale();
+    pendingMove=null;
+    try {save(MOVED,'1');} catch { /* Источник всё равно помечен на сервере. */ }
+    return answer;
+  };
+  return navigator.locks?.request ? navigator.locks.request(MOVED,submit) : submit();
+}
 export async function connect(device=deviceMode) {
   deviceMode=device;
+  pendingMove=null;
   if (!deviceMode && onlineAvailable()) {
     const next=onlineSession(apiAddress(),launchData());
     const answer=await next.request();
@@ -385,6 +458,8 @@ export async function connect(device=deviceMode) {
       contestsSeen.delete(prefsKey()+':contest');
     }
     loadPrefs();
+    try {pendingMove=await previewMove();}
+    catch {pendingMove={failed:true};}
     return answer.view;
   }
   session=null;
@@ -447,6 +522,7 @@ export function inspect(owner,signal) {
 }
 export function commit(action, expectedRevision) {
   if(action.type==='device-bonus')throw Error('Эта награда больше недоступна.');
+  if(action.type==='import-local')return submitMove(action,expectedRevision);
   if(session)return session.request(action,expectedRevision);
   if(action.type==='build' || (action.type==='purchase' && offers[action.sku]?.currency==='stars'))
     throw Error('Покупки за Telegram Stars доступны только в общем мире.');

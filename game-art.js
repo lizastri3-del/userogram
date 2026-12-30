@@ -1,3 +1,5 @@
+import { personalPhoto } from './network.js';
+
 // Each image owns its paint servers, even when several dialogs show the same reward.
 const paint = color => color.startsWith('#') || color === 'none' ? color : `url(#${color})`;
 const edge = (color,w) => color ? ` stroke="${paint(color)}" stroke-width="${w}"` : '';
@@ -31,7 +33,18 @@ const violet=grad('v','7851df f1ccff 8b69fe 3930a3',38);
 const opal=grad('o','89c8ff ffb8ed fff1ff 77edff 9d77ff ffcfc5 8edcff',35);
 const flame=grad('f','fffde0 ffd530 ff7a25 e22a31',90);
 const glint=grad('h','ffffff ffffeea0 fff8ed00','round');
-const star='M50 4 64 34 97 38 73 61 79 94 50 78 21 94 27 61 3 38 36 34Z';
+const star='M44 9Q50-2 56 9L67 30 90 33Q102 35 94 44L77 60 81 83Q83 96 71 90L50 79 29 90Q17 96 19 83L23 60 6 44Q-2 35 10 33L33 30Z';
+const sunlight=grad('y','fffa9c ffe34b ffc31d ff9a03',76);
+function telegramStar() {
+  return group('translate(0 3)',path(star,'#d57000','#b95708',2.4))+
+    path(star,'y','#fff097',1.8)+
+    path('M7 39Q8 37 15 36L35 33 46 11Q50 4 53 10L45 40 14 46Z','#fff8b6')+
+    path('M50 49 67 30 90 33Q102 35 94 44L77 60 81 83Q82 90 77 91L65 56 90 39Z','#ffae05')+
+    path('M21 88 38 59 20 47 50 49 65 56 77 91 50 77 29 88Q23 92 21 88Z','#ff9904')+
+    path('M21 88 38 59 50 49 50 77 29 88Q23 92 21 88Z','#ffc518')+
+    path('M10 39 34 36 46 14 39 39Z','#fff')+
+    path('M55 15 64 33 85 36 63 36Z','#fff9aa')+shine(34,34,8,'#fff');
+}
 const spark=shine(18,21,9);
 
 function royal() {
@@ -49,7 +62,9 @@ function orbitArt(crowned=false) {
   const ink=crowned?'a':'i';
   return turn(-18,line('M2 50C2 30 98 30 98 50','v',2)+
     dot(50,50,33,'#18234a','v',2)+
-    line('M61 39 58 55C57 65 73 59 73 46A23 23 0 1 0 62 70M60 48C62 34 44 36 41 48S54 66 59 52',ink,5)+
+    group('rotate(7 50 50)',
+      line('M61 67A20.5 20.5 0 1 1 70.5 50Q70.5 59 61.5 59H58',ink,5.6)+
+      dot(50,43,6.6,ink)+path('M39 59C39 55 44 52 50 52S61 55 61 59C61 64 39 65 39 59Z',ink))+
     line('M2 50C2 72 98 72 98 50','i',2)+dot(19,63,4,'i'))+
     shine(12,30,7)+shine(91,65,5)+dot(83,18,3,'v')+
     (crowned?group('translate(27 -1) scale(.46 .36)',royal()):shine(72,10,6));
@@ -59,12 +74,12 @@ function imperial() {
     '<text x="118" y="87" text-anchor="middle" fill="#ffdf91" stroke="#382243" stroke-width="4" paint-order="stroke" font-family="monospace" font-size="26" font-weight="bold">×10</text>';
 }
 function money(isGold) {
-  const face=isGold?'g':'s', dark=isGold?'#773807':'#4a4b52', light=isGold?'#ffeb99':'#fff';
+  const face=isGold?'g':'q', dark=isGold?'#773807':'#0b3149', light=isGold?'#ffeb99':'#cefff0';
   const pile=n=>times(n,i=>group(`translate(0 ${-5*i})`,
     path('M0 0V5C0 14 43 14 43 5V0',face,dark,.8)+
     `<ellipse cx="21.5" rx="21.5" ry="6" fill="${paint(face)}" stroke="${light}"/>`));
   return group('translate(6 76)',pile(5))+group('translate(51 70)',pile(10))+
-    turn(-19,dot(47,60,30,face,dark,2)+dot(45,58,28,face,light,2)+dot(45,58,22,'none',dark,2)+
+    turn(-12,dot(47,60,30,face,dark,2)+dot(45,58,28,face,light,2)+dot(45,58,23,isGold?'a':'#5eeacc',dark,1.3)+
     line('M40 73V44H48C61 44 61 59 48 59H35M35 65H51',dark,5))+spark;
 }
 
@@ -130,7 +145,7 @@ function frameArt(id) {
   }
 }
 
-const gradients=[gold,amber,metal,silver,ruby,aqua,ice,violet,opal,flame,glint];
+const gradients=[gold,amber,metal,silver,ruby,aqua,ice,violet,opal,flame,glint,sunlight];
 function image(body,viewBox) {
   const defs=gradients.filter(g=>body.includes(`url(#${g.split('"')[1]})`)).join('');
   const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" stroke-linejoin="round"><defs>${defs}</defs>${body}</svg>`;
@@ -150,15 +165,24 @@ export function gameArt(id,size=40) {
   return `<img class="ug-art" alt="" draggable="false" width="${w}" height="${wide?w*100/146:w}" style="font-size:${w*.32}px;--ug-glow:${glow}" src="${icons.get(id)}">`;
 }
 
-export function avatar(label,frame='',size=40) {
+// Один рисунок для остатка, цены, пополнения и отдельной крупной звезды.
+export const starMark=()=>`<span class="sh-star">★${gameArt('star',18)}</span>`;
+export const starPrice=amount=>`${amount} ${starMark()}`;
+export function avatar(label,frame='',size=40,view) {
   const n=pixels(size);
-  const initial=String(label??'').match(/[\p{L}\p{N}]/u)?.[0].toUpperCase()||'@';
+  const name=String(label??'');
+  const initial=(name.match(/[\p{L}\p{N}]+/gu)??[]).slice(0,2)
+    .map(word=>Array.from(word)[0].toUpperCase()).join('')||'@';
+  let tone=207;
+  for(const char of name)tone=(tone*31+char.codePointAt(0))%360;
+  const url=personalPhoto(view);
+  const photo=url?`<img class="ug-photo" alt="" referrerpolicy="no-referrer" draggable="false" width="${n}" height="${n}" src="${url}">`:'';
   if(frame&&!rims.has(frame)) {
     const body=frameArt(frame);
     if(body) rims.set(frame,image(body,'-10 -10 120 120'));
   }
   const rim=rims.has(frame)?`<img class="ug-rim" alt="" draggable="false" src="${rims.get(frame)}">`:'';
-  return `<span class="ug-avatar" style="width:${n}px;height:${n}px;font-size:${n}px"><span class="ug-initial">${initial}</span>${rim}</span>`;
+  return `<span class="ug-avatar" aria-hidden="true" style="width:${n}px;height:${n}px;font-size:${n}px;--avatar-tone:${tone}"><span class="ug-initial${initial.length>1?' pair':''}">${initial}</span>${photo}${rim}</span>`;
 }
 function shop(id) {
   switch(id) {
@@ -192,8 +216,7 @@ function shop(id) {
       path('M50 21V50L43 43ZM50 79V50L57 57Z','#fff9'));
     case 'market':return turn(-10,box(16,39,68,46,1,'a','#ffeda9')+box(25,50,23,22,1,'#14303e')+box(57,50,17,35,1,'#153445')+
       times(5,i=>path(`M${19+i*12.4} 14h12.4L${7+(i+1)*17.2} 38q-8.6 16-17.2 0Z`,i%2?'#fff0c1':'a','#fff5d5')));
-    case 'star':return path(star,'g','#ffed9e',2)+path('M50 4V51L3 38 36 34Z','#fff3b3')+
-      path('M50 51 97 38 73 61 79 94Z','#ffe17b')+path('M21 94 50 51 50 78Z','#d17920')+spark;
+    case 'star':return telegramStar();
     case 'reroll':return radial(2,path('M10 44Q16-5 72 15L84 6 83 40 54 39 61 31Q35 18 10 44Z','q','#bcffed',2))+spark;
     case 'fire':return path('M52 5Q64 15 69 44L73 28C143 114-32 119 27 27Q25 37 32 44 54 28 52 5Z','#f8853322','#ff9957',4)+
       line('M50 51C9 102 90 102 50 51Z','#ffad73',4)+shine(80,19,10);
