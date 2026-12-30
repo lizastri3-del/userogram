@@ -62,13 +62,14 @@ export function builderPreview(input,v) {
 
 function network(v) {
   const {people,ready,active,code}=v.network;
-  return ['Друзья',`<div class="ug-gift">${gameArt('gift',68)}<span>+5 зарядов<small>За каждого активного друга</small></span></div>
+  return ['Друзья',`${v.online===true&&typeof code==='string'&&/^[a-f0-9]{20}$/.test(code)?
+      `<div class="ow-code">Код игрока для поддержки<code>${esc(code)}</code>${button('copy-support','Скопировать код','','secondary')}</div>`:''}
+    <div class="ug-gift">${gameArt('gift',68)}<span>+5 зарядов<small>За каждого активного друга</small></span></div>
     ${note('Пригласи нового игрока своей ссылкой. Когда он сделает 10 круток, забери награду здесь.')}
     ${v.online&&code?button('invite',`${icon('share',18)} Пригласить друга`,'','primary'):
       `${note('Приглашения с наградой доступны в общем мире Telegram. Сейчас можно поделиться ссылкой на игру.')}
       ${button('share-game',`${icon('share',18)} Поделиться игрой`)}`}
     ${key('Приглашено',people.length)}${key('Активны',active)}
-    ${v.online&&/^[a-f0-9]{20}$/.test(code)?`<div class="ow-code">Код игрока для поддержки<code>${esc(code)}</code></div>`:''}
     ${ready?button('friends',`Забрать ${ready*5} зарядов`,'','primary'):''}
     ${people.map(p=>`<div class="ug-friend">${avatar(p.label,'',36)}<span>${esc(p.label)}</span>
       <b>${p.ready?icon('check',20):`${p.rolls} / 10`}</b></div>`).join('')}`];

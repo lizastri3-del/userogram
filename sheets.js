@@ -310,7 +310,7 @@ export function sheetContent(key,data,v,filter) {
         ${link('storage','cards','Коллекция',`${v.owned.length} из ${v.capacity}`)}
         ${boosts(v)}`];
     }
-    case 'owner':return ['Панель владельца',ownerAvailable(v,now)?ownerPanel(data):note('Открой игру заново из Telegram.')];
+    case 'owner':return ['Панель владельца',ownerAvailable(v,now)?ownerPanel(data,v.ownerRecovery===true):note('Открой игру заново из Telegram.')];
     case 'privacy':case 'profile':case 'profile-progress':case 'detail':case 'lot':case 'profile-preview':case 'titles':return profileSheet(key,v,data);
     case 'feed':case 'contest':case 'weekly':case 'events':case 'contribute':return communitySheet(key,v,data);
     case 'pass':return passSheet(v);

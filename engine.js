@@ -446,6 +446,7 @@ function itemFor(state, id, name, edition = state.names[name].issues.length) {
     grade:item.grade??gradeOf({name,traits:traitsFor(state,name),word}),
     pinned:mine && !!item.pinned, symbolRate:item.symbolRate??10, traitRate:item.traitRate??10,
     source:item.source??'roll', closedBy:item.closedBy??'',
+    ...(item.restored===true && {restored:true}),
     probability: item.probability, word,
     luck: itemLuck(state,name) / 100, traits: traitsFor(state,name).slice(),
     favorite: mine && item.favorite, equipped: mine && item.equipped, mine,
@@ -842,6 +843,25 @@ export function moveDeviceCards(state,id,action,now) {
   const p=playerFor(state,id);
   check(!p.deviceMove,'В этот профиль уже переносили коллекцию.');
   check(action.confirm===true && validDeviceCards(action.cards),'Проверь сохранение на устройстве.');
+  const report=placeDeviceCards(state,id,action.cards,now,false);
+  p.deviceMove=report;
+  return {deviceMove:report};
+}
+
+// Внутренний вызов сервера. В act и в протоколе обычных действий его нет.
+// Авторство старой карточки сверяет владелец. Дату старого выпуска не подменяем.
+export function restoreDeviceCard(state,id,name,mutation,now) {
+  const p=playerFor(state,id);
+  check(typeof name==='string' && name.length<=12 && /^[a-z0-9]+(?:_[a-z0-9]+)?$/.test(name) &&
+    deviceMutations.includes(mutation) && !Object.hasOwn(state.names,name) && !p.owned.includes(name),
+    'Восстановление этого ника недоступно.');
+  checkSpace(p,1,now);
+  const report=placeDeviceCards(state,id,[[name,now,0,deviceMutations.indexOf(mutation),0]],now,true);
+  check(report.count===1,'Не удалось восстановить ник.');
+}
+
+function placeDeviceCards(state,id,cards,now,restored) {
+  const p=playerFor(state,id);
   const report={count:0,already:0,blocked:[]}, ready=[];
   let pins=0, equipped=0;
   for(const name of p.owned) {
@@ -849,7 +869,7 @@ export function moveDeviceCards(state,id,action,now) {
     if(item.pinned)pins++;
     if(item.equipped)equipped++;
   }
-  for(const [name,at,designId,mutationId,flags] of action.cards) {
+  for(const [name,at,designId,mutationId,flags] of cards) {
     const design=deviceDesigns[designId],mutation=deviceMutations[mutationId];
     check(at<=now+300000,'Проверь время создания карточек.');
     const record=Object.hasOwn(state.names,name)?state.names[name]:null;
@@ -865,6 +885,7 @@ export function moveDeviceCards(state,id,action,now) {
       'Не удалось проверить доступность ников.');
     const card={...priced(name,now,design,0,gradeOf({name,traits:properties(name),word:wordInfo(name)})),source:'device',favorite:!!(flags&1),
       pinned:!!(flags&2)&&pins<3,equipped:!!(flags&4)&&equipped<p.slots};
+    if(restored)card.restored=true;
     if(card.pinned)pins++;
     if(card.equipped)equipped++;
     if(mutation)card.mutation=mutation;
@@ -885,8 +906,7 @@ export function moveDeviceCards(state,id,action,now) {
     p.lastCount=0;
     report.count=ready.length;
   }
-  p.deviceMove=report;
-  return {deviceMove:report};
+  return report;
 }
 
 function buildName(state,id,action,now) {

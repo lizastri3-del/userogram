@@ -4,7 +4,7 @@ import { listPage, listItems, visibleItems, bulkEligible, ordinary, multiFooter,
 import { PAGE_SIZE, filtered, query, quickSale, valuable } from './catalog.js';
 import { treePage } from './tree-ui.js';
 import { wordLookup, badgeTitle } from './journal-ui.js';
-import { connect, commit, refresh, pendingPrize, seenPrize, memoryOnly, storageWarning, subscribe, prefs, update, learn, showHint, needsDatabaseSync, sync, gameNow, loadCatalog, markNewsRead, markFeedRead, newContest, seenContest, invoice, inspect, reducedMotion, systemMotion, hasLocalSave, newsUnread, deviceOffer, inspectDevice } from './local.js';
+import { connect, commit, refresh, pendingPrize, seenPrize, memoryOnly, storageWarning, subscribe, prefs, update, learn, showHint, needsDatabaseSync, sync, gameNow, loadCatalog, markNewsRead, markFeedRead, newContest, seenContest, invoice, inspect, recover, reducedMotion, systemMotion, hasLocalSave, newsUnread, deviceOffer, inspectDevice } from './local.js';
 import { themeAvailable, sheetContent, proceeds, examples, themes, wheelPrizes } from './sheets.js';
 import { setupTelegram, backButton, haptic, fullscreen, share, showInvoice, canPay } from './telegram.js';
 import { createWheel } from './wheel.js';
@@ -23,7 +23,7 @@ import { gradeOf, grades } from './editions.js';
 import { builderQuote } from './builder.js';
 import { builderPreview, builderFull, topup } from './extras-ui.js';
 import { UNIT, rub } from './currency.js';
-import { ownerAvailable, ownerQuery } from './owner-ui.js';
+import { ownerAvailable, ownerQuery, recoveryQuery } from './owner-ui.js';
 import { rejectPhoto } from './network.js';
 
 const $ = (selector,root=document)=>root.querySelector(selector);
@@ -600,15 +600,17 @@ function forgetPanel(){
 function endOwnerSession(){
   delete view.owner;
   delete view.ownerUntil;
+  delete view.ownerRecovery;
   forgetPanel();
   if(current()?.key==='profile')redrawSheet();
   toast('Для доступа к панели заново открой игру из Telegram.',true);
 }
-async function openOwner(tab,query) {
-  if(!ownerAvailable(view,gameNow()))return endOwnerSession();
+async function openOwner(tab,query,draft) {
+  const recovery=tab==='recovery';
+  if(!ownerAvailable(view,gameNow())||(recovery&&view.ownerRecovery!==true))return endOwnerSession();
   if(inactive||document.hidden)return;
   cancelInspection();
-  const data={tab,query,loading:!!query};
+  const data={tab,query,draft,loading:!!query};
   if(current()?.key==='owner'){
     current().data=data;
     redrawSheet(0);
@@ -617,19 +619,24 @@ async function openOwner(tab,query) {
   const request=ownerRequest=new AbortController();
   const timeout=setTimeout(()=>request.abort(),9000);
   try{
-    data.result=await inspect(query,request.signal);
+    data.result=await (recovery?recover:inspect)(query,request.signal);
   }catch(e){
     if(request!==ownerRequest)return;
     if(e.code==='unauthorized')return endOwnerSession();
     data.error=e.code==='rate'?'Слишком много запросов. Повтори через секунду.':
+      query.operation==='restore'?'Ответ о выдаче не получен. Проверь журнал или повтори этот же запрос.':
+      recovery?'Не удалось проверить данные. Проверь соединение и попробуй снова.':
       'Свежих данных нет. Проверь соединение и нажми «Обновить».';
   }finally{clearTimeout(timeout);}
   if(request!==ownerRequest||current()?.data!==data)return;
   ownerRequest=null;
   if(inactive||document.hidden)return forgetPanel();
-  if(!ownerAvailable(view,gameNow()))return endOwnerSession();
+  if(!ownerAvailable(view,gameNow())||(recovery&&view.ownerRecovery!==true))return endOwnerSession();
   data.loading=false;
   redrawSheet(0);
+}
+function recoveryInput() {
+  return {code:$('#ow-code',sheet).value,name:$('#ow-name',sheet).value,mutation:$('#ow-mutation',sheet).value};
 }
 function ownerAction(a,d) {
   if(a==='owner'){
@@ -637,7 +644,36 @@ function ownerAction(a,d) {
     return;
   }
   if(current()?.key!=='owner')return;
-  const {tab,query}=current().data;
+  const {tab,query,result,loading,error}=current().data;
+  if(a==='owner-overview')return openOwner('overview',{operation:'overview'});
+  if(a==='owner-journal')return openOwner('audit',{operation:'audit'});
+  if(a==='owner-new'&&view.ownerRecovery===true){
+    const code=tab==='player'&&result?.data?query.code:'';
+    return openOwner('recovery',null,{code});
+  }
+  if(tab==='recovery'){
+    if(loading)return;
+    if(!ownerAvailable(view,gameNow())||view.ownerRecovery!==true)return endOwnerSession();
+    if(a==='owner-edit'&&query){
+      const {code,name,mutation}=query;
+      return openOwner(tab,null,{code,name,mutation});
+    }
+    if(a==='owner-preview'&&!query){
+      const {code,name,mutation}=recoveryInput();
+      return openOwner(tab,recoveryQuery(code,name,mutation));
+    }
+    if(a==='owner-restore'&&query?.operation==='preview'&&result?.data?.status==='ready'&&
+       $('#ow-confirm',sheet)?.checked){
+      const {ticket,expires}=result.data;
+      if(expires<=gameNow()){
+        result.data={status:'expired'};
+        return redrawSheet(0);
+      }
+      return openOwner(tab,{...query,operation:'restore',ticket,confirm:true});
+    }
+    if(a==='owner-retry'&&error&&query?.operation==='restore')return openOwner(tab,query);
+    return;
+  }
   if(a==='owner-tab')return openOwner(d.tab,['nickname','player'].includes(d.tab)?null:ownerQuery(d.tab));
   if(a==='owner-lot')return openOwner('market',ownerQuery('market',d.lot));
   if(a==='owner-issue')return openOwner('nickname',ownerQuery('nickname',d.name,d.edition));
@@ -645,6 +681,19 @@ function ownerAction(a,d) {
   if(a==='owner-search'){
     const filter=ownerQuery(tab,$('#owner-value',sheet).value,$('#owner-edition',sheet)?.value);
     return openOwner(tab,filter);
+  }
+}
+async function copySupportCode(){
+  const code=view?.network?.code, el=$('.ow-code code',sheet);
+  if(view?.online!==true||current()?.key!=='network'||typeof code!=='string'||
+     !/^[a-f0-9]{20}$/.test(code)||el?.textContent!==code)return;
+  try{
+    await navigator.clipboard.writeText(code);
+    if(el.isConnected)toast('Код игрока скопирован.');
+  }catch{
+    if(!el.isConnected)return;
+    window.getSelection()?.selectAllChildren(el);
+    toast('Выдели код и нажми «Копировать».');
   }
 }
 function fitKeyboard() {
@@ -1292,6 +1341,7 @@ async function handleClick(button) {
   if (autoLeft)stopAuto();
   if(d.page){tick('tap');go(d.page);return;}
   if(!a)return;
+  if(a==='copy-support')return copySupportCode();
   if(a==='owner'||a.startsWith('owner-'))return ownerAction(a,d);
   const data=current()?.data||{};
   const i=data.item;
@@ -1814,6 +1864,11 @@ document.addEventListener('keydown',e=>{
       return;
     }
   }
+  if(e.key==='Enter'&&!e.isComposing&&current()?.key==='owner'&&e.target.matches('#ow-code,#ow-name')){
+    e.preventDefault();
+    if(!e.repeat)$('[data-action=owner-preview]',sheet)?.click();
+    return;
+  }
   if(e.key==='Enter'&&!e.isComposing&&current()?.key==='owner'&&e.target.matches('#owner-value,#owner-edition')){
     e.preventDefault();
     $('[data-action=owner-search]',sheet)?.click();
@@ -1852,6 +1907,13 @@ document.addEventListener('click',e=>{
   }
 });
 document.addEventListener('input',e=>{
+  if(current()?.key==='owner'&&current().data.tab==='recovery'){
+    if(e.target.matches('#ow-code,#ow-name,#ow-mutation')){
+      current().data.draft=recoveryInput();
+      $('.inline-error',sheet).textContent='';
+    }
+    if(e.target.id==='ow-confirm')$('[data-action=owner-restore]',sheet).disabled=!e.target.checked;
+  }
   if(e.target.id==='stars-amount'||e.target.id==='stars-terms')updateWallet();
   if(e.target.id==='contribution')validateContribution(sheet,view,current().data.id);
   if(e.target.id==='word-search')searchWord(e.target.value);
@@ -2033,7 +2095,15 @@ async function start() {
       else {
         delete view.owner;
         delete view.ownerUntil;
+        delete view.ownerRecovery;
         if(current()?.key==='profile')redrawSheet();
+      }
+    }
+    if(current()?.key==='owner'&&current().data.tab==='recovery'){
+      const data=current().data.result?.data;
+      if(data?.status==='ready'&&data.expires<=now){
+        current().data.result.data={status:'expired'};
+        redrawSheet(0);
       }
     }
     if(now<prev)refreshed=now;

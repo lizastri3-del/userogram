@@ -1,7 +1,7 @@
 import { escape as esc, icon } from './icons.js';
 import { price, rub } from './currency.js';
 import { grades } from './editions.js';
-import { mutationOf } from './mutations.js';
+import { mutationOf, mutations } from './mutations.js';
 
 const sections={
   overview:['Обзор','chart'], nickname:['Ник','cards'], player:['Игрок','people'],
@@ -42,7 +42,7 @@ export function ownerQuery(operation,value='',edition='') {
     return {operation,name,...(issue?{edition:+issue}:{})};
   }
   if(operation==='player'){
-    if(!/^[a-f0-9]{20}$/.test(raw))throw Error('Проверь код из раздела «Моя сеть». В нём 20 знаков.');
+    if(!/^[a-f0-9]{20}$/.test(raw))throw Error('Проверь код из раздела «Друзья». В нём 20 знаков.');
     return {operation,code:raw};
   }
   if(operation==='market'&&raw){
@@ -64,7 +64,7 @@ function search(operation,query) {
     ${operation==='nickname'?`<label class="ow-edition">Выпуск<input id="owner-edition" type="text" inputmode="numeric"
       autocomplete="off" maxlength="16" value="${esc(query?.edition??'')}" placeholder="Последний" enterkeyhint="search"></label>`:''}
     <button class="primary" data-action="owner-search" aria-label="Найти">${icon('search')}</button>
-  </div>${operation==='player'?note('Попроси код из профиля → «Моя сеть». Подойдёт код общего мира.'):''}`;
+  </div>${operation==='player'?note('Попроси код из раздела «Профиль → Друзья» в общем мире.'):''}`;
 }
 
 function overview(d) {
@@ -77,7 +77,7 @@ function overview(d) {
 
 function nickname(d) {
   const reason={melt:'Переплавлен',reroll:'Перекручен',closed:'Выпуск закрыт'}[d.reason];
-  const source={builder:'Конструктор',reroll:'Перекрутка',spin:'Крутка',device:'С устройства'}[d.source];
+  const source={builder:'Конструктор',reroll:'Перекрутка',spin:'Крутка',device:'С устройства',recovery:'Восстановлено'}[d.source];
   return `<div class="ow-hero"><strong>@${esc(d.name)}</strong><small>Выпуск ${number(d.edition)} из ${number(d.total)}</small></div>
     ${row('Статус',d.closed?reason:d.lot?'На рынке':'В коллекции')}
     ${d.closed?'':row('Владелец',d.owner)}
@@ -121,24 +121,80 @@ function payments(d,ready) {
     ${note('Указаны количество и сумма сохранённых счетов. Оплаченные показаны без возвратов. Истёкшие счета могут удаляться при новом запросе.')}`;
 }
 function audit(d) {
-  return `<h3>Просмотры владельца</h3>${note('До 30 предыдущих запросов. Метка связывает повторные проверки одного объекта.')}
+  return `${d.restores?.length?`<h3>Восстановленные ники</h3>${d.restores.map(r=>`<button class="ow-entry" data-action="owner-issue" data-name="${esc(r.name)}" data-edition="1">
+    <span>@${esc(r.name)} · ${esc(mutationOf(r)?.label??'Без мутации')}<small>${stamp(r.at)} · ${esc(r.ref)}</small></span>${icon('right',16)}</button>`).join('')}`:''}
+    <h3>Просмотры владельца</h3>${note('До 30 предыдущих запросов. Метка связывает повторные проверки одного объекта.')}
     ${d.entries.length?d.entries.map(e=>`<div class="ow-event">
       <span>${esc(sectionName(e.operation))}</span><b>${e.outcome==='ok'?'Готово':e.outcome==='missing'?'Не найдено':'Отказ'}</b>
       <small>${stamp(e.at)}</small>${e.subject?`<code>${esc(e.subject.slice(-8))}</code>`:''}
     </div>`).join(''):note('Пока нет записей.')}`;
 }
 
-export function ownerPanel({tab,query,loading,error,result}) {
+const denials={
+  missing:'Профиль не найден. Попроси игрока скопировать код из раздела «Друзья».',
+  ambiguous:'Найдено несколько профилей. Для выдачи нужна однозначная привязка.',
+  closed:'У ника уже есть история. Закрытый выпуск вернуть нельзя.',
+  occupied:'Ник занят. Перенос от другого игрока запрещён.',
+  owned:'Ник уже в коллекции этого игрока.',
+  full:'В коллекции нет свободных мест. Попроси игрока освободить одно место.',
+  changed:'Данные изменились. Проверь получателя и карточку ещё раз.',
+  expired:'Время подтверждения истекло. Проверь данные ещё раз.',
+  limited:'Дневной лимит восстановлений исчерпан. Следующая попытка после 00:00 UTC.',
+  review:'Нужна дополнительная проверка профиля. Выдача остановлена.'
+};
+export function recoveryQuery(codeInput,nameInput,mutation) {
+  const {code}=ownerQuery('player',codeInput);
+  const {name}=ownerQuery('nickname',nameInput);
+  if(mutation!==''&&!mutationOf({mutation}))throw Error('Выбери мутацию из списка.');
+  return {operation:'preview',code,name,mutation};
+}
+const control=(action,title,style='secondary')=>`<button class="${style}" data-action="owner-${action}">${esc(title)}</button>`;
+function recoveryPanel({draft={},query,loading,error,result}) {
+  const d=result?.data,inputs=query??draft;
+  const journal=control('journal','Журнал');
+  const edit=control('edit','Изменить данные');
+  const mutation=mutationOf(d)?.label??'Без мутации';
+  let body;
+  if(loading)body=`<p class="ow-note" role="status">${query.operation==='restore'?'Возвращаем ник…':'Сверяем профиль и историю…'}</p>`;
+  else if(error)body=alert(error)+(query?.operation==='restore'?control('retry','Повторить с той же квитанцией'):'')+edit;
+  else if(!result)body=`<div class="ow-form">
+    <label>Код игрока для поддержки<input id="ow-code" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="20 знаков из «Друзей»" value="${esc(inputs.code??'')}"></label>
+    <label>Игровой ник<input id="ow-name" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="@ник" value="${esc(inputs.name??'')}"></label>
+    <label>Мутация<select id="ow-mutation"><option value="">Без мутации</option>${mutations.map(m=>
+      `<option value="${m.id}" ${inputs.mutation===m.id?'selected':''}>${esc(m.label)}</option>`).join('')}</select></label>
+    ${control('preview','Проверить данные','primary')}
+    ${note('Для старой карточки с устройства. Сверь её со снимком игрока. Проверка ничего не выдаёт.')}</div>`;
+  else if(d.status==='ready')body=`<div class="ow-hero"><strong>@${esc(d.name)}</strong><small>Оригинал №1 · ${esc(mutation)}</small></div>
+    ${row('Получатель',d.label)}<code class="ow-recipient">${esc(query.code)}</code>
+    ${row('Свободных мест',number(d.free))}
+    ${note('В общем мире выпусков нет. Отменить выдачу нельзя.')}
+    <label class="ow-consent"><input type="checkbox" id="ow-confirm">Сверил код игрока, ник и мутацию со снимком карточки</label>
+    <button class="primary" data-action="owner-restore" disabled>Вернуть @${esc(d.name)}</button>
+    ${control('edit','Отмена')}`;
+  else if(d.status==='restored')body=`<div class="ow-hero"><strong>@${esc(d.name)}</strong>
+    <small>Оригинал №1 · ${esc(mutation)}</small></div>
+    ${note(d.replay?'Выдача уже выполнена. Дубликат не создан.':'Ник восстановлен. Игрок увидит его после обновления коллекции.')}
+    ${row('Квитанция',d.ref)}${note(stamp(d.at))}${control('new','Восстановить другой ник')}`;
+  else body=alert(Object.hasOwn(denials,d.status)?denials[d.status]:'Не удалось подтвердить выдачу. Проверь журнал.')+edit;
+  const ready=d?.status==='ready';
+  return `<section class="ow-panel ow-recovery">${ready?'':`<div class="ow-top">${control('overview','К обзору')}${journal}</div>`}
+    <h3>${ready?'Подтверди восстановление':'Восстановить ник'}</h3><div class="ow-result" aria-live="polite">${body}</div></section>`;
+}
+
+export function ownerPanel(data,canRecover=false) {
+  const {tab,query,loading,error,result}=data;
+  if(tab==='recovery')return canRecover?recoveryPanel(data):note('Доступно только чтение.');
   const render={overview,nickname,player,market,payments,audit};
   const empty={nickname:'Такой выпуск не найден.',player:'Игрок с этим кодом не найден.',market:'Лот не выставлен.'};
   const body=loading?'<p role="status" class="ow-note">Проверяем…</p>':error?alert(error):
     !result?'':result.data===null?note(empty[tab]??'Данных нет.'):render[tab](result.data,result.ready);
   return `<section class="ow-panel">
-    <div class="ow-top"><span>${icon('lock',15)} Только чтение</span>
+    <div class="ow-top"><span>${icon('lock',15)} ${canRecover?'Владелец':'Только чтение'}</span>
       ${query?`<button data-action="owner-refresh" ${loading?'disabled':''}>${icon('history',16)} Обновить</button>`:''}</div>
     <div class="ow-tabs" role="group" aria-label="Разделы панели">${Object.entries(sections).map(([id,[label,image]])=>
       `<button data-action="owner-tab" data-tab="${id}" aria-pressed="${tab===id}">${icon(image,17)}${label}</button>`).join('')}</div>
     ${search(tab,query)}
+    ${canRecover && (tab==='overview'||(tab==='player'&&result?.data))?control('new','Восстановить ник','primary'):''}
     <div class="ow-result" aria-live="polite">${result?`<small>Снимок · ${stamp(result.at)}</small>`:''}${body}</div>
   </section>`;
 }

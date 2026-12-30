@@ -106,8 +106,10 @@ function profile(v,preview) {
   if(preview) return showcase(v,true);
   const warning=!v.online && storageWarning();
   return `${warning?`<p class="pf-note" role="alert">${esc(warning)}</p>`:''}
+    ${ownerAvailable(v,gameNow())?`<div class="ow-access">
+      ${link('owner','lock','Панель владельца',v.ownerRecovery===true?'Выдача ников':'Общий мир')}
+      <small>Доступна первые 10 минут после входа из Telegram.</small></div>`:''}
     ${showcase(v,false)}
-    ${ownerAvailable(v,gameNow())?link('owner','lock','Панель владельца','Общий мир'):''}
     ${button('shop-section',`${icon('target',18)}Рамки`,secondary,'data-section="frames"')}
     ${button('share-game','Поделиться игрой','pf-btn primary')}
     <div class="pf-menu">
@@ -209,7 +211,7 @@ function details(v,i) {
     ${i.guaranteed?row('Бонус прежней награды','Учтён в цене'):''}
     ${row('Длина ника',lengthText(i.name.length))}
     ${row('Свойства',esc(i.traits?.join(' · ') || traitText(i)))}
-    ${i.source==='device'?row('Способ получения','С устройства'):i.source==='builder'?row('Способ получения','Конструктор'):i.source==='reroll'?row('Способ получения','Перекрутка'):row('Шанс длины',percent(i.probability))}
+    ${i.restored===true?row('Способ получения','Восстановлено'):i.source==='device'?row('Способ получения','С устройства'):i.source==='builder'?row('Способ получения','Конструктор'):i.source==='reroll'?row('Способ получения','Перекрутка'):row('Шанс длины',percent(i.probability))}
     ${i.symbolRate>10?row('Символ дня','×'+luck(i.symbolRate/10)):''}
     ${i.traitRate>10?row('Свойство дня','×'+luck(i.traitRate/10)):''}
     ${row('Удача','+'+luck(i.luck))}

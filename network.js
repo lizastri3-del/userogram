@@ -115,23 +115,36 @@ export function onlineSession(endpoint, initData) {
       throw Error('Не удалось открыть платёж. Повтори позже.');
     return data.url;
   }
-  async function inspect(owner,signal) {
-    if(!latest?.owner||!(latest.ownerUntil>Date.now()+offset))throw failure('unauthorized');
+  async function panelRequest(query,signal,writing) {
+    if(latest?.owner!==true||!(latest.ownerUntil>Date.now()+offset)||
+       (writing&&latest.ownerRecovery!==true))throw failure('unauthorized');
     let response,answer;
     try {
       response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({initData,requestId:crypto.randomUUID(),owner}),cache:'no-store',
+        body:JSON.stringify({initData,requestId:crypto.randomUUID(),[writing?'recovery':'owner']:query}),cache:'no-store',
         redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',signal});
       answer=await response.json();
     }catch{throw failure('offline');}
     if(response.status===401||response.status===403)throw failure('unauthorized');
     if(response.status===429)throw failure('rate');
-    const data=answer?.inspection;
-    if(!response.ok||data?.operation!==owner.operation||!Number.isSafeInteger(data.at)||
-      !Object.hasOwn(data,'data')||typeof data.data!=='object')throw failure('offline');
+    const data=writing?answer?.recovery:answer?.inspection;
+    if(!response.ok||data?.operation!==query.operation||!Number.isSafeInteger(data.at)||
+       !Object.hasOwn(data,'data')||typeof data.data!=='object')throw failure('offline');
+    if(writing){
+      const d=data.data;
+      if(!d || typeof d.status!=='string' ||
+         (d.status==='ready' && (query.operation!=='preview' || !Number.isSafeInteger(d.expires) ||
+           d.expires<=data.at || typeof d.label!=='string' || !Number.isSafeInteger(d.free) || d.free<1 ||
+           typeof d.ticket!=='string' || !/^[a-f0-9-]{36}$/.test(d.ticket))) ||
+         (d.status==='restored' && (query.operation!=='restore'||d.edition!==1||!Number.isSafeInteger(d.at))) ||
+         (['ready','restored'].includes(d.status) && (d.name!==query.name || d.mutation!==query.mutation)))
+        throw failure('offline');
+    }
     return data;
   }
+  const inspect=(query,signal)=>panelRequest(query,signal,false);
+  const recover=(query,signal)=>panelRequest(query,signal,true);
   // Фильтры только читают данные. Задержавшийся ответ не обновляет профиль.
-  return {request, invoice, inspect, current:()=>latest, now:()=>Date.now()+offset,
+  return {request, invoice, inspect, recover, current:()=>latest, now:()=>Date.now()+offset,
     catalog:(f,revision)=>send(null,revision,f)};
 }

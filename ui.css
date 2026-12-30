@@ -78,7 +78,7 @@ main,.play-page,.console,.subpage{min-height:0;min-width:0;height:100%}
 .galaxy,.galaxy::before,.galaxy::after{position:absolute;inset:0;pointer-events:none;z-index:-1}
 .galaxy{
   background:linear-gradient(180deg,#08152de6,transparent 29%,#1018330a 43%,#0d162ceb 78%,#0c1528),
-    url('assets/nebula.webp?v=2.6.0') center 38% / cover no-repeat,
+    url('assets/nebula.webp?v=2.6.1') center 38% / cover no-repeat,
     radial-gradient(ellipse at 42% 34%,#264681,#101a2d 75%);
 }
 .galaxy::before,.galaxy::after{content:"";opacity:.69;background-image:radial-gradient(circle,#cdedff9e 0 .7px,transparent 1px),radial-gradient(circle,#7197ef 0 .85px,transparent 1px),radial-gradient(circle,#97c6ff6e 0 .65px,transparent 1px);
