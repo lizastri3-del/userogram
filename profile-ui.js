@@ -1,5 +1,5 @@
 import { icon, escape as esc, lengthText, date, luck, percent } from './icons.js';
-import { memoryOnly, storageWarning, newsUnread, gameNow, showHint } from './local.js';
+import { newsUnread, gameNow, showHint } from './local.js';
 import { ownerAvailable } from './owner-ui.js';
 import { releases } from './releases.js';
 import { avatar } from './game-art.js';
@@ -65,7 +65,7 @@ function showcase(v,preview) {
   const place=v.rankings?.players?.place;
   return `${identity(v,preview)}
     ${preview?privacyLink():`<button class="pf-storage" data-action="world">${icon('info',17)}
-      <span>Сохранение</span><b>${v.online?'На сервере':memoryOnly()?'До закрытия':'На устройстве'}</b>${icon('right',15)}</button>
+      <span>Прогресс</span><b>Общий мир</b>${icon('right',15)}</button>
       <div class="pf-groups">
         ${button('profile-progress',`${icon('medal',18)}Достижения${v.journal?.ready?` · ${v.journal.ready}`:''}`)}
         ${button('settings',icon('settings',18)+'Настройки')}
@@ -104,8 +104,7 @@ function profile(v,preview) {
   if(preview && v.hidden) return `<div class="pf-hidden">${icon('lock',32)}<h3>Профиль скрыт</h3>
     ${note('Другие игроки не видят твоё имя и витрину.')}</div>${visibility(v)}${privacyLink()}`;
   if(preview) return showcase(v,true);
-  const warning=!v.online && storageWarning();
-  return `${warning?`<p class="pf-note" role="alert">${esc(warning)}</p>`:''}
+  return `
     ${ownerAvailable(v,gameNow())?`<div class="ow-access">
       ${link('owner','lock','Панель владельца',v.ownerRecovery===true?'Выдача ников':'Общий мир')}
       <small>Доступна первые 10 минут после входа из Telegram.</small></div>`:''}
@@ -116,8 +115,7 @@ function profile(v,preview) {
       <button class="pf-link sheet-link" data-page="market">${icon('market',19)}<span>Рынок</span>${icon('right',16)}</button>
       ${link('trades','history','Мои сделки',v.trades?.length||'')}
       ${link('orders','target','Заказы коллекционеров',v.orders?.ready||'')}
-    </div>${note((v.online?'Фото из Telegram видишь только ты. Другие игроки видят имя и инициалы, если профиль открыт.':
-      memoryOnly()?'При перезагрузке временный прогресс исчезнет.':'Коллекция и рейтинг хранятся в этом браузере.')+' Рубли и ники действуют только в игре.')}`;
+    </div>${note('Фото из Telegram видишь только ты. Другие игроки видят имя и инициалы, если профиль открыт. Рубли и ники действуют только в игре.')}`;
 }
 
 function titles(v) {

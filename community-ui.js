@@ -5,7 +5,7 @@ import {grades} from './editions.js';
 import {mutationOf} from './mutations.js';
 
 const art = {luck:'sparkle',edition:'gem',energy:'bolt',fusion:'star',exclusive:'crown'};
-const live = v => v.online ? 'Находки игроков' : 'Находки на устройстве';
+const live = () => 'Находки игроков';
 const empty = text => `<p class="cm-empty">${text}</p>`;
 const deadline = c => `До ${new Date(c.endsAt).toLocaleString('ru-RU',{
   day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'UTC',
@@ -101,7 +101,6 @@ export function communityPage(v) {
     </section>
     <button class="cm-stream" data-action="feed" aria-haspopup="dialog">
       <span class="cm-line"><strong>Лента находок</strong><span>${c.feed.length ? 'Все' : ''}${icon('right',16)}</span></span>
-      ${!v.online ? '<small>На этом устройстве</small>' : ''}
       ${c.feed.slice(0,3).map(item => latest(item,v)).join('') ||
         '<small>Здесь появятся ники из круток.</small>'}
     </button>
@@ -240,10 +239,8 @@ function claim(c) {
   return c.claims.length ? `<button class="primary wide" data-action="contest-claim" data-week="${c.claims[0]}">Забрать приз за ${prizeWeek(c)}</button>` : '';
 }
 
-function contest(c,localSave,restore) {
+function contest(c) {
   return `<div class="cm-contest">
-    ${localSave?'<p>Ты в общем мире. Прежняя коллекция осталась на устройстве.</p><button class="secondary wide" data-action="world">Где мои ники?</button>':''}
-    ${restore&&!localSave?'<p>Собирал ники до переезда? Отправь /restore боту на прежнем устройстве.</p>':''}
 ${contestBody(c)}
   </div>`;
 }
@@ -304,7 +301,7 @@ function contribute(v,id) {
 export function communitySheet(key,v,data={}) {
   switch (key) {
     case 'feed': return ['Лента находок',feed(v,data.tab),'<button class="cm-new" data-action="feed-new" hidden></button>'];
-    case 'contest': return ['Конкурс «Ник недели»',contest(v.community,data.localSave,v.online&&v.deviceMove===null)];
+    case 'contest': return ['Конкурс «Ник недели»',contest(v.community)];
     case 'weekly': return ['Рейтинг недели',weekly(v)];
     case 'events': return ['Глобальные события',events(v.community)];
     case 'contribute': return ['Внести вклад',contribute(v,data.id)];

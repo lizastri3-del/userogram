@@ -4,13 +4,13 @@ import { listPage, listItems, visibleItems, bulkEligible, ordinary, multiFooter,
 import { PAGE_SIZE, filtered, query, quickSale, valuable } from './catalog.js';
 import { treePage } from './tree-ui.js';
 import { wordLookup, badgeTitle } from './journal-ui.js';
-import { connect, commit, refresh, pendingPrize, seenPrize, memoryOnly, storageWarning, subscribe, prefs, update, learn, showHint, needsDatabaseSync, sync, gameNow, loadCatalog, markNewsRead, markFeedRead, newContest, seenContest, invoice, inspect, recover, reducedMotion, systemMotion, hasLocalSave, newsUnread, deviceOffer, inspectDevice } from './local.js';
+import { connect, commit, refresh, pendingPrize, seenPrize, prefs, update, learn, showHint, sync, gameNow, loadCatalog, markNewsRead, markFeedRead, newContest, seenContest, invoice, inspect, recover, reducedMotion, systemMotion, inspectDevice } from './local.js';
 import { themeAvailable, sheetContent, proceeds, examples, themes, wheelPrizes } from './sheets.js';
-import { setupTelegram, backButton, haptic, fullscreen, share, showInvoice, canPay } from './telegram.js';
+import { setupTelegram, backButton, haptic, fullscreen, share, showInvoice, canPay, gameLink } from './telegram.js';
 import { createWheel } from './wheel.js';
 import { createSound } from './sound.js';
-import { beginRoll, finishReveal, rollTime, protectedRoll } from './motion.js';
-import { highlights, isDiscovery } from './discovery.js';
+import { beginRoll, finishReveal, rollTime, protectedRoll, spinInterval } from './motion.js';
+import { highlights, isDiscovery, hasSpotlight } from './discovery.js';
 import { playSky } from './spectacle.js';
 import { mutationOf, mutations } from './mutations.js';
 import { collectionPage, collectionItems } from './collection.js';
@@ -24,7 +24,7 @@ import { builderQuote } from './builder.js';
 import { builderPreview, builderFull, topup } from './extras-ui.js';
 import { UNIT, rub } from './currency.js';
 import { ownerAvailable, ownerQuery, recoveryQuery } from './owner-ui.js';
-import { rejectPhoto } from './network.js';
+import { rejectPhoto, launchData } from './network.js';
 
 const $ = (selector,root=document)=>root.querySelector(selector);
 const app=$('#app'), main=$('#content'), hud=$('#hud'), navbar=$('#nav'), sheet=$('#sheet');
@@ -48,6 +48,7 @@ document.addEventListener('error',({target})=>{
 },true);
 let writing=false,autoLeft=0,controller=null,needsRefresh=false;
 let showingRare=false;
+let nextRoll=0, restTimer;
 let autoBudget=0,autoWidth=1,inactive=false;
 let demoIndex=-1;
 let guide='';
@@ -136,7 +137,7 @@ function applyPrefs() {
 // автокрутка и результаты из другой вкладки не продвигают урок.
 function firstRoll() {
   return view.rolls===0 && !view.historyTotal && !view.owned.length && !view.last.length &&
-    !view.deviceMove && !deviceOffer()?.cards && !view.imperial && view.energy.count>0 &&
+    !view.deviceMove && !view.imperial && view.energy.count>0 &&
     !view.shop.freeSpins.length && !prefs.autoSell && spinCount(view)===1;
 }
 function guideValid() {
@@ -153,7 +154,10 @@ function endGuide() {
   $('.fn-help',main)?.classList.remove('fn-help');
   $('.fn-note',main)?.remove();
   $('[aria-describedby=roll-guide]',main)?.removeAttribute('aria-describedby');
-  if($('.fn-open-key',main))$('.play-controls',main).innerHTML=rollControls(view,autoLeft);
+  if($('.fn-open-key',main)){
+    $('.play-controls',main).innerHTML=rollControls(view,autoLeft);
+    showRest();
+  }
 }
 function skipGuide(focus) {
   endGuide();
@@ -189,6 +193,7 @@ function render(keepScroll=false,position=null) {
     main.innerHTML=playPage(view,autoLeft,prompt);
     if(prompt)$(prompt==='start'?'.roll-main':'.new-key',main)?.setAttribute('aria-describedby','roll-guide');
     if(demoIndex>=0)showDemo();
+    else showRest();
   }
   else if(page==='bonus'){
     const paid=tabs&&$(`.season-paid[data-day="${view.season.day}"][data-tab="${taskTab}"]`,main);
@@ -418,6 +423,7 @@ async function sellRepeat({name,edition}) {
   if(result)showReceipt(`Продано @${name} · +${money(result.sold)}`);
 }
 function openRollOffer(offer) {
+  if(Number(offer)===2)return openSheet('double-info');
   go('shop',false,'energy');
   const target=offer==='fast' ? $('.sh-fast',main)?.closest('.sh-panel') :
     $(`.sh-multi[data-multi="${Number(offer)}"]`,main);
@@ -448,10 +454,7 @@ function go(next,reset=false,section='catalog',chooseLot=false) {
   retryingMarket=false;
   selection=null;
   if(reset && filters[page])filters[page]=emptyFilter();
-  // Пока читается первый большой снимок из другой вкладки, старый JSON
-  // уже может быть заменён указателем. Рисуем подтверждённое представление.
-  const pending=needsDatabaseSync();
-  if(!pending)applyView(refresh());
+  applyView(refresh());
   render();
   if(restore)$('.scroll-box',main).scrollTop=shopScroll;
   if(!reducedMotion() && !document.hidden && main.animate) {
@@ -459,7 +462,7 @@ function go(next,reset=false,section='catalog',chooseLot=false) {
     main.animate([{opacity:.65,transform:'translateY(4px)'},{opacity:1,transform:'none'}],
       {duration:160,easing:'cubic-bezier(.22,.75,.22,1)'});
   }
-  if((pending&&!fetching) || (view.online && ['market','community','names','bonus','shop'].includes(next)))syncView();
+  if(['market','community','names','bonus','shop'].includes(next))syncView();
 }
 // При обновлении разметки возвращаем фокус только на ту же команду и тот же объект.
 function keyboardTarget(root){
@@ -516,7 +519,7 @@ function openSheet(key,data={},push=true,scroll=0) {
   sheet.dataset.sheet=key;
   sheet.classList.toggle('fn-album',key==='keyboard'&&!!data.guide);
   sheet.innerHTML=`<div class="sheet-heading">${modals.length>1?`<button data-action="back" aria-label="Назад">${icon('left')}</button>`:''}
-    <h2 id="sheet-title">${esc(title)}${key==='feed'?` <span class="cm-scope">${view.online?'LIVE':'На устройстве'}</span>`:''}</h2><button class="close-x" data-action="close" aria-label="Закрыть">${icon('close',22)}</button></div>
+    <h2 id="sheet-title">${esc(title)}${key==='feed'?' <span class="cm-scope">LIVE</span>':''}</h2><button class="close-x" data-action="close" aria-label="Закрыть">${icon('close',22)}</button></div>
     ${key==='weekly'&&modals.length===1&&page==='community'?`<button class="cm-return" data-action="back">${icon('left',16)}Игроки</button>`:''}
     <div class="sheet-body">${content}<p role="alert" class="inline-error"></p></div>${footer}<div class="sheet-toast" role="status"></div>`;
   // Закрепляем подтверждение одиночной продажи так же, как при продаже списка.
@@ -767,8 +770,7 @@ async function syncView() {
   fetching=true;
   try {
     const latest=await sync();
-    if(generation!==sessionGeneration||!view||previous.online!==view.online)return;
-    if(!previous.online && previous!==view){syncAgain=true;return;}
+    if(generation!==sessionGeneration||!view)return;
     if(deferSync()){needsRefresh=true;return;}
     if(refreshableSheet() && target!==current()){syncAgain=true;return;}
     if(latest.revision<view.revision)return;
@@ -961,7 +963,7 @@ function stopAuto() {
   if(!bar)return;
   const keyboard=$('[data-action=stop]:focus-visible',bar);
   bar.innerHTML=rollControls(view,0,busy());
-  if(busy())updateSkipButton();
+  if(!busy())showRest();
   if(keyboard&&!busy())$('[data-action=auto]',bar)?.focus({preventScroll:true});
 }
 function lockUi(enabled) {
@@ -980,13 +982,12 @@ function celebrateResult(items) {
   const group=[];
   hosts.forEach((host,i)=>{
     const item=items[i];
-    if(isDiscovery(item))group.push({host,item,compact:hosts.length>1});
+    if(hasSpotlight(item))group.push({host,item,compact:hosts.length>1});
   });
   if(!group.length)return;
   stage.style.setProperty('--roll-pace',rollTime(1));
   stage.classList.add('ug-celebrate');
-  // Пока виден особый эффект, повторное касание в месте бывшего «Пропустить»
-  // не должно списать ещё один заряд. Просмотр карточки и навигация доступны.
+  // На время редкой находки оставляем доступными карточку и навигацию.
   showingRare=protectedRoll(items);
   const hold=showingRare?[...main.querySelectorAll(
     '.play-controls :is(.roll-main:not(.fn-open-key),.ug-modes button,.roll-sale-state):enabled,#stage [data-action=sample]:enabled'
@@ -1024,37 +1025,38 @@ function showDemo(){
 `;
   backButton(true);
 }
-let activeRoll;
-function updateSkipButton(){
-  const button=$('.play-controls .roll-main',main);
-  if(!button||!['skip-roll','wait-roll'].includes(button.dataset.action))return;
-  const state=activeRoll?.skipState;
-  if(state==='pending'||state==='ready')return;
-  button.disabled=true;
-  button.dataset.action='wait-roll';
-  $('strong',button).textContent=state==='locked'?'Открываем…':'Ждём ответ…';
-}
-async function refreshAfterSpin(){
-  if(view.online||(!needsRefresh&&!needsDatabaseSync()))return;
-  needsRefresh=false;
-  try{
-    const latest=await sync();
-    if(latest.revision>=view.revision)applyView(latest);
-  }catch(error){
-    // При недоступной базе не продолжаем автоматически расходовать заряды.
-    stopAuto();
-    report(error);
+// При статичном показе можно сразу изучать находку. Отсчёт относится
+// только к следующему запуску и продолжается при переходе в другую вкладку.
+function showRest(){
+  clearTimeout(restTimer);
+  const left=nextRoll-performance.now();
+  const button=$('.play-controls [data-action=roll]',main);
+  if(!button||autoLeft||demoIndex>=0)return;
+  if(left<=0){
+    if(button.hasAttribute('data-rest')){
+      button.removeAttribute('data-rest');
+      button.disabled=false;
+      $('strong',button).textContent='Крутить';
+      const auto=$('.play-controls [data-action=auto]',main);
+      if(auto)auto.disabled=false;
+    }
+    return;
   }
+  if(!button.hasAttribute('aria-description'))return;
+  button.disabled=true;
+  button.setAttribute('data-rest','');
+  const auto=$('.play-controls [data-action=auto]',main);
+  if(auto)auto.disabled=true;
+  $('strong',button).textContent=`Через ${Math.ceil(left/1000)} с`;
+  restTimer=setTimeout(showRest,Math.ceil(left>1000?left-1000:left)+1);
 }
 function announcePrize(result) {
   openSheet('prize',result);
   seenPrize(result.at).catch(report);
 }
-function announceEntry(prize,contest=true) {
+function announceEntry(prize) {
   if(prize)announcePrize(prize);
-  else if(view.online && deviceOffer()?.cards)openSheet('move-names',deviceOffer());
-  else if(contest && view.rolls>0 && (view.online||!memoryOnly()&&!storageWarning()) && newContest(view.community.week))
-    openSheet('contest',{localSave:view.online&&newsUnread()&&hasLocalSave()});
+  else if(view.rolls>0 && newContest(view.community.week))openSheet('contest',{});
 }
 async function spinWheel() {
   if(busy() || !wheel || !view.wheel.ready)return;
@@ -1076,7 +1078,6 @@ async function spinWheel() {
     await wheel.spin(result.index,{reduced:reducedMotion(),fast:prefs.fast&&view.shop.fastUntil>gameNow(),signal});
   } catch(e) { if(!signal.aborted)report(e); }
   finally {
-    await refreshAfterSpin();
     controller=null; lockUi(false);
     render();
     if(result){
@@ -1087,6 +1088,7 @@ async function spinWheel() {
   }
 }
 function startSeries(series,confirmed=false) {
+  if(performance.now()<nextRoll||showingRare)return;
   const {runs,width,budget}=series;
   if(page!=='roll'||demoIndex>=0)go('roll');
   autoLeft=runs;
@@ -1115,6 +1117,7 @@ async function spin(sample=-1,imperial=null) {
     }
     if(view.owned.length+count>view.capacity){stopAuto();return openSheet('space');}
     if(view.coins<units){stopAuto();return openSheet('balance');}
+    if(performance.now()<nextRoll)return;
     if(view.imperial && !imperial){
       const quote={runs:autoLeft,budget:autoBudget,width:count,revision};
       stopAuto();
@@ -1145,18 +1148,20 @@ async function spin(sample=-1,imperial=null) {
   clearGlow();
   stage.classList.remove('ug-celebrate');
   const before=demo?null:motionStart();
-  let items=[],sold=0,featured=[];
+  let items=[],sold=0,featured=[],activeRoll;
+  const started=performance.now();
   try {
     $('.play-controls').innerHTML=rollControls(view,autoLeft,true);
     if(keyboardSeries)$('.roll-main[data-action=stop]')?.focus({preventScroll:true});
     if(!reducedMotion()&&stage.animate){
       tick('start');
       activeRoll=beginRoll(stage,demo?1:count,{signal,fast,tick,light:prefs.classicRoll});
-    }else updateSkipButton();
+    }
     if(demo){
       items=[examples[sample]];
     }else{
       const answer=await commit({type:'spin',count,autoSell:prefs.autoSell,maxCost:units},revision);
+      nextRoll=started+spinInterval(fast);
       applyView(answer.view);
       if(autoLeft)autoBudget-=answer.result.cost?.units??units;
       items=answer.result.items;
@@ -1165,9 +1170,7 @@ async function spin(sample=-1,imperial=null) {
     featured=highlights(items);
     if(items.length&&!signal.aborted&&activeRoll){
       hud.innerHTML=header(view);
-      const settled=activeRoll.settle(items);
-      updateSkipButton();
-      await settled;
+      await activeRoll.settle(items);
     }
     if(!signal.aborted){
       if(featured.length){
@@ -1178,18 +1181,16 @@ async function spin(sample=-1,imperial=null) {
     }
   } catch(e) { if(!signal.aborted)report(e); }
   finally {
-    const skipped=activeRoll?.skipped;
-    activeRoll?.stop();activeRoll=null;
+    activeRoll?.stop();
     stage.removeAttribute('aria-busy');
-    await refreshAfterSpin();
     controller=null;lockUi(false);
     if(autoLeft>0)autoLeft--;
     const rare=items.some(i=>isDiscovery(i)||i.name.length<=5||i.traits?.length||gradeOf(i)>=1);
     if(rare || view.owned.length+count>view.capacity || view.coins<spinCost(view,count,gameNow()).units ||
       document.hidden||inactive||signal.aborted||count!==spinCount(view)||!items.length)autoLeft=0;
-    const celebrate=featured.length>0&&!signal.aborted&&!reducedMotion()&&!document.hidden&&!inactive&&
+    const celebrate=items.some(hasSpotlight)&&!signal.aborted&&!reducedMotion()&&!document.hidden&&!inactive&&
       (demo||(items.length===view.last.length&&items.every((item,i)=>match(view.last[i],item))));
-    const origin=items.length&&!skipped&&!signal.aborted&&!reducedMotion()
+    const origin=items.length&&!signal.aborted&&!reducedMotion()
       ?Array.from(stage.querySelectorAll('.uc-grid .uc-name'),node=>node.getBoundingClientRect()):null;
     const returnAuto=!autoLeft&&!sheet.open&&!inactive&&!document.hidden&&
       (document.activeElement?.matches('[data-action=stop]:focus-visible')||
@@ -1214,7 +1215,8 @@ async function spin(sample=-1,imperial=null) {
           {opacity:1,offset:.77},{opacity:0}],{duration:rollTime(1200),easing:'ease-out'}).onfinish=()=>{earned.textContent='';};
       }
     }
-    if(autoLeft) autoTimer=setTimeout(()=>spin().catch(report),reducedMotion()?(fast?520:1100):(fast?420:620));
+    if(autoLeft)autoTimer=setTimeout(()=>spin().catch(report),
+      Math.max(0,Math.ceil(nextRoll-performance.now()))+(fast?420:620));
     if(celebrate)celebrateResult(items);
     finishReveal(origin,fast);
     if(!demo&&items.length&&!signal.aborted&&keysBefore&&view.journal.keys) {
@@ -1223,7 +1225,7 @@ async function spin(sample=-1,imperial=null) {
       const hits=Object.keys(view.journal.keys).filter(id=>count(keysBefore,id)<count(view.journal.keys,id));
       if(hits.length){
         const keyButton=$('.new-key',main);
-        if(keyButton&&!reducedMotion()&&!skipped&&!document.hidden) {
+        if(keyButton&&!reducedMotion()&&!signal.aborted&&!document.hidden) {
           keyButton.animate([{transform:'scale(1)'},{transform:'scale(1.13)',color:'var(--accent)'},{transform:'scale(1)'}],
             {duration:rollTime(320),delay:rollTime(150),easing:'ease-out'});
         }
@@ -1327,16 +1329,9 @@ async function handleClick(button) {
   const d=button.dataset;
   const a=d.action;
   if(a==='stop'){stopAuto();return;}
-  if(a==='skip-roll'){
-    if(!activeRoll||!main.contains(button))return;
-    activeRoll.skip();
-    updateSkipButton();
-    return;
-  }
   if(a==='guide-skip' && guide && !sheet.open && main.contains(button))return skipGuide(button.matches(':focus-visible'));
   if(busy())return;
-  if(a==='play-offline')return enter(true);
-  if(a==='play-online')return enter(false);
+  if(a==='play-online')return enter();
   if(!view)return;
   if (autoLeft)stopAuto();
   if(d.page){tick('tap');go(d.page);return;}
@@ -1621,7 +1616,8 @@ async function handleClick(button) {
       if(result)showReceipt(`Заказ выполнен · +${money(result.sold)}`);
       return;
     }
-    case 'tree-open':if(d.id)treeNode=d.id;return go('tree');
+    case 'double-info':return openSheet('double-info');
+    case 'tree-open':treeNode=d.id||null;return go('tree');
     case 'tree-node':treeNode=d.id;render(true);tick('tap');return;
     case 'skill':{
       const node=view.tree.nodes.find(n=>n.id===d.id);
@@ -1639,7 +1635,10 @@ async function handleClick(button) {
       if(result){
         if(prefs.haptic)haptic();
         $('.tree-page')?.classList.add('new-stage');
-        showReceipt(`Этап ${result.stage} · +${money(result.reward)}`);
+        if(result.stage===2&&view.shop.treeMulti){
+          openSheet('double-info');
+          $('#status').textContent=`Этап 2 · +${money(result.reward)} · ×2 навсегда`;
+        }else showReceipt(`Этап ${result.stage} · +${money(result.reward)}`);
       }
       return;
     }
@@ -1662,7 +1661,9 @@ async function handleClick(button) {
       update({fast:!prefs.fast});render(true);tick('tap');return;
     case 'count':
       if(Number(d.count)>view.shop.multi)return openRollOffer(d.count);
-      update({count:Number(d.count)});closeSheet();render(true);return;
+      update({count:Number(d.count)});closeSheet();
+      if(d.home)return go('roll');
+      render(true);return;
     case 'start-auto':
       if(current()?.key!=='auto'||!button.isConnected||Number(d.count)!==(data.runs??3))return;
       return startSeries({runs:Number(d.count),width:Number(d.width),budget:Number(d.budget)});
@@ -1959,10 +1960,24 @@ document.addEventListener('visibilitychange',()=>{
   if(document.hidden)hide();
   else if(view&&!inactive)syncView();
 });
-async function enter(device=false) {
+const openTelegram=`<a class="bot-link primary" href="${gameLink}" target="_blank" rel="noopener noreferrer">
+  <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M2.6 10.1 20.8 3c1-.4 1.8.2 1.5 1.7L19 20.1c-.2 1-1 1.3-1.8.8L11 16.3l-2.9 2.8c-.3.3-.5.4-1 .4l.5-6.2 11-8.1c.5-.3.3-.6-.3-.3L5.1 12.5 2 11.6q-1.8-.6.6-1.5Z"/></svg>
+  Открыть в Telegram</a>`;
+function telegramGate(){
+  const art=$('.ug-launch',main);
+  main.innerHTML=`<section class="login-panel ug-world" aria-labelledby="gate-title">
+    <span class="ug-world-badge">Общий мир</span><h1 id="gate-title">Юзерограм</h1>
+    <p>Открывай редкие ники, собирай коллекцию и торгуй с другими игроками.</p>
+    ${openTelegram}<small>Прогресс привязан к твоему аккаунту Telegram.</small>
+  </section>`;
+  if(art)main.firstElementChild.prepend(art);
+}
+async function enter() {
   if(connecting)return;
   connecting=true;
   sessionGeneration++;
+  clearTimeout(restTimer);
+  delete app.dataset.pageId;
   buildDraft='';
   returnToBuilder=false;
   invoiceOpen=null;
@@ -1976,7 +1991,7 @@ async function enter(device=false) {
   nameTabs.clear();listing=false;previousNames=null;
   backButton(false);
   hud.replaceChildren();navbar.replaceChildren();
-  if(!main.querySelector('.ug-launch'))main.innerHTML=`<section class="login-panel" role="status"><div class="ug-launch"><svg aria-hidden="true" viewBox="0 0 360 224" fill="none">
+  if(!main.querySelector('.login-panel[role=status]'))main.innerHTML=`<section class="login-panel" role="status"><div class="ug-launch"><svg aria-hidden="true" viewBox="0 0 360 224" fill="none">
         <defs>
           <linearGradient id="face" x1=".2" y1="0" x2=".8" y2="1">
             <stop stop-color="#fff" stop-opacity=".42"/><stop offset=".7" stop-color="#fff" stop-opacity="0"/>
@@ -2022,16 +2037,14 @@ async function enter(device=false) {
         <path d="M36 67q0 12 11 13-11 0-11 13 0-13-11-13 11-1 11-13m241 113q0 13 13 15-13 1-13 15-1-14-13-15 12-2 13-15" fill="#f6f6ed"/>
       </svg></div><h2>Юзерограм</h2><p>Загружаем твою коллекцию…</p><div class="ug-progress" aria-hidden="true"></div></section>`;
   try {
-    view=await connect(device);
-    // У миров разные часы. Остаток ожидания LIVE прежней сессии не переносим.
+    if(!launchData())return telegramGate();
+    view=await connect();
     prev=refreshed=gameNow();
     day=Math.floor(prev/86400000);
     const prize=pendingPrize();
     if(showHint('guide')&&firstRoll()&&!prize)guide='start';
     render();
-    announceEntry(prize,!device);
-    if(!view.online&&memoryOnly())toast('Хранилище недоступно. Прогресс до закрытия страницы.',true);
-    if(!view.online&&storageWarning())toast(storageWarning(),true);
+    announceEntry(prize);
   }catch(e){
     view=null;
     main.innerHTML=`<section class="login-panel"><div class="ug-launch"><svg aria-hidden="true" viewBox="0 0 360 224" fill="none">
@@ -2078,14 +2091,14 @@ async function enter(device=false) {
           <path d="M78 40 65 26m8 31-18-6m41-22-3-12M292 160l17 4m-24 10 10 12"/>
         </g>
         <path d="M36 67q0 12 11 13-11 0-11 13 0-13-11-13 11-1 11-13m241 113q0 13 13 15-13 1-13 15-1-14-13-15 12-2 13-15" fill="#f6f6ed"/>
-      </svg></div><h2>Не удалось открыть игру</h2><p>${esc(e.message)}</p>
-      <button class="primary" data-action="${device?'play-offline':'play-online'}">Повторить</button>
-      ${!device&&e.reconnect?'<button class="secondary" data-action="play-offline">Играть на устройстве</button><small>У местной игры отдельное сохранение.</small>':''}</section>`;
+      </svg></div><h2>Не удалось войти в общий мир</h2><p role="alert">${esc(e.code?e.message:'Повтори вход через Telegram. Твоя коллекция сохранена на сервере.')}</p>
+      <button class="secondary" data-action="play-online">Повторить</button>
+      ${openTelegram}</section>`;
   }finally{connecting=false;}
 }
 async function start() {
-  setupTelegram(back,()=>{inactive=true;hide();},()=>{inactive=false;if(!document.hidden)syncView();});
-  subscribe(syncView);
+  setupTelegram(back,()=>{inactive=true;hide();},()=>{inactive=false;if(!document.hidden)syncView();},
+    ()=>{if(!view&&!connecting&&$('.ug-world',main)&&launchData())enter().catch(report);});
   await enter();
   setInterval(()=>{
     if(!view||document.hidden||inactive||busy())return;

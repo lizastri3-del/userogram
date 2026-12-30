@@ -162,19 +162,24 @@ function energy(v) {
   const s=v.shop;
   const multi=n=>`<div class="sh-multi" data-multi="${n}" role="group" aria-label="Мультикрутка ×${n}">
     <b>×${n}</b>${['30','forever'].map(term=>{
-      const upgrade=n>s.multi && s.multi>1 && (term==='forever')===(s.multiUntil===forever);
+      const upgrade=s.multiUntil>s.now && n>s.multi && s.multi>1 && (term==='forever')===(s.multiUntil===forever);
       return buy(v,`multi${n}-${term}${upgrade?`-from${s.multi}`:''}`,(p,d)=>`${p}<small>${d}</small>`,'sh-dark');
     }).join('')}</div>`;
   return `<div class="sh-current">${stock(v)} · ${s.multi===1?'По одному нику':`До ×${s.multi}`} ${s.fastUntil?'· Есть ускорение':''}</div>
     <h2>Энергия</h2><p>Один заряд — одна крутка. Заряды не сгорают.</p>${packs(v)}
     ${panel(`<h2>Мультикрутки</h2>
       <p>Несколько ников за нажатие. Каждый оплачивается отдельно и занимает одно место. Меньшие режимы входят в цену.</p>
-      ${timer(s,s.multiUntil,`×${s.multi}`)}
-      ${[2,3,4].map(multi).join('')}
-      ${s.multi>1&&s.multi<4?`<p class="sh-note">Для ${s.multiUntil===forever?'бессрочного':'временного'} режима показана доплата за улучшение. Срок не меняется.</p>`:''}
-      ${s.multi>1&&s.multiUntil!==forever?'<p class="sh-note">Бессрочный доступ оплачивается полностью.</p>':''}`)}
+      ${timer(s,s.multiUntil,`Куплено ×${s.multi}`)}
+      <button class="sh-tree" data-action="tree-open" data-id="center">
+        <b>×2</b><span>${s.treeMulti?'Открыто навсегда':'За первый этап дерева'}
+        <small>${s.treeMulti?'Награда за первый этап':v.tree.ready?'Забрать при переходе на этап 2':`Улучшения: ${v.tree.filled} из ${v.tree.total} · навсегда`}</small></span>
+        ${icon(s.treeMulti?'check':'right',18)}
+      </button>
+      ${[3,4].map(multi).join('')}
+      ${s.multiUntil&&s.multi<4?`<p class="sh-note">Для ${s.multiUntil===forever?'бессрочного':'временного'} режима показана доплата за улучшение. Срок не меняется.</p>`:''}
+      ${s.multiUntil&&s.multiUntil!==forever?'<p class="sh-note">Бессрочный доступ оплачивается полностью.</p>':''}`)}
     ${panel(`<h2 class="sh-fast">Быстрая крутка</h2>
-      <p>Ускоряет прокрутку ников, сокращает паузу в автокрутке и пропускает анимацию переплавки. Включается в «Режиме крутки». Заряды в цену не входят.</p>
+      <p>«Турбо» ускоряет барабаны примерно втрое, сокращает паузу в автокрутке и убирает анимацию переплавки. Включается рядом с кнопкой «Крутить». Заряды в цену не входят.</p>
       ${timer(s,s.fastUntil,'Доступно')}${pair(v,'fast')}`)}`;
 }
 function luck(v) {

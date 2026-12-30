@@ -15,6 +15,23 @@
 .tree-bar button[data-action=tree-info]{gap:9px;font-size:15px;min-width:44px;min-height:44px;padding:0 10px;border-radius:16px;background:#ffffff09;color:var(--light)}
 .tree-dust{gap:5px;font-weight:800;white-space:nowrap}
 .tree-bar .tree-dust,.tree-next{color:var(--gold)}
+.tree-bar .tree-pass{gap:4px;min-width:44px;min-height:44px;padding:0 6px;font-weight:800;font-size:15px;color:var(--accent)}
+.tree-pass:before{content:"";position:absolute;inset:7px 0;border-radius:10px;background:currentColor;opacity:.1}
+.tree-bar .tree-pass{position:relative}
+.tree-duo{display:flex;align-items:center;gap:15px;border-radius:18px;padding:16px 14px;line-height:1.35;
+  background:linear-gradient(115deg,color-mix(in srgb,var(--accent) 15%,var(--sub)),var(--sub));border:1px solid #ffffff12}
+.tree-duo strong,.tree-goal strong{color:var(--accent)}
+.tree-duo span{display:block;font-size:14px;color:var(--light);margin-top:4px}
+.tree-goal{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;font-size:15px}
+.tree-goal progress{grid-column:1/-1;width:100%;height:8px;accent-color:var(--accent)}
+@container screen (width < 365px){
+  .tree-bar .tree-pass{padding:0 3px;font-size:13px}
+  .tree-bar button[data-action=tree-info]{padding:0 5px;gap:4px;font-size:13px}
+  .tree-bar .tree-dust{gap:3px}
+  .tree-bar h1{font-size:16px;letter-spacing:-.03em}
+  .tree-bar button[data-action=tree-info]>.ic-info{display:none}
+  .tree-bar>.speaker{flex:0 0 44px}
+}
 .tree-map{
   position:relative;container:constellation / size;width:min(100%,550px);justify-self:center;
   background:radial-gradient(ellipse closest-side at 50% 49%,#83bdff24,transparent);

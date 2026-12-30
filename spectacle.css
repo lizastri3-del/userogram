@@ -60,7 +60,7 @@
     radial-gradient(ellipse 45% 59%,var(--uf-night),transparent 93%);
 }
 .ug-sky .uf-mist {
-  background:url('assets/radiance.webp?v=2.6.1') var(--fx-mist)/400% 200% no-repeat;
+  background:url('assets/radiance.webp?v=2.6.3') var(--fx-mist)/400% 200% no-repeat;
   mix-blend-mode:screen;
   width:min(125cqw,157cqh);height:min(125cqw,157cqh);
   top:-90%;bottom:-90%;left:-90%;right:-90%;
@@ -97,7 +97,7 @@
 }
 .ug-seal {
   display:block;aspect-ratio:1;flex:none;
-  background:url('assets/regalia.webp?v=2.6.1') var(--fx-seal)/400% 400% no-repeat;
+  background:url('assets/regalia.webp?v=2.6.3') var(--fx-seal)/400% 400% no-repeat;
   mix-blend-mode:screen;pointer-events:none;
   mask-image:radial-gradient(closest-side,black 67%,transparent 100%);
 }
@@ -250,7 +250,7 @@ body.reduced .ug-sky {display:none}
 .uf-tile b {font-weight:800;font-size:12px;line-height:1.24;color:var(--fx-main)}
 .uf-tile small {font:600 11px/1.3 'JetBrains Mono',monospace;color:#d6e5ff}
 .ug-result.uf-demo .rarity .ug-seal {
-  background:url('assets/regalia.webp?v=2.6.1') var(--fx-seal) / 400% 400% no-repeat;
+  background:url('assets/regalia.webp?v=2.6.3') var(--fx-seal) / 400% 400% no-repeat;
   width:20px;height:20px;border-radius:0;box-shadow:none;
 }
 .ug-result.uf-demo .rarity {isolation:isolate;border-radius:20px;background:#0b152b}
@@ -470,7 +470,7 @@ body[data-theme=ocean] {
 .sheet-body .mission .task-count {white-space:normal}
 #stage::before,.login-panel[role=status]::before {
   content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;
-  background:radial-gradient(ellipse at 48% 47%,#3457d655,transparent 58%),url("assets/nebula.webp?v=2.6.1") center/cover;
+  background:radial-gradient(ellipse at 48% 47%,#3457d655,transparent 58%),url("assets/nebula.webp?v=2.6.3") center/cover;
   mask-image:radial-gradient(ellipse closest-side,#000a,transparent 100%);
 }
 #stage .ug-idle {width:100%;display:grid;place-items:center;gap:4px}
@@ -537,7 +537,6 @@ body[data-theme=ocean] {
 }
 #app .play-controls .roll-main .cost::before {display:none}
 #app .play-controls .roll-main[data-action=stop] {background:var(--red)}
-#app .play-controls .roll-main[data-action=skip-roll] {background:var(--card);color:var(--text)}
 #app .play-page.ug-example .play-controls:has([data-action=sample]) {grid-template-columns:56px 1fr;grid-template-rows:auto}
 #app .play-controls [data-action=sample] {font-size:17px;flex-direction:row}
 #app .subpage .page-top h1,#app .collection-head h1,#app .season-heading h1 {font-size:22px}
@@ -741,7 +740,19 @@ button {letter-spacing:-.012em}
 #app .play-controls .roll-main:not(:disabled):active {box-shadow:inset 0 -1px #0002;transform:translateY(2px);filter:none}
 #app .play-controls .roll-main .cost {font-size:14px;font-weight:720;letter-spacing:0}
 #app .play-controls .roll-main[data-action=stop] {background:var(--red);box-shadow:none}
-#app .play-controls .roll-main:is([data-action=skip-roll],[data-action=wait-roll]) {background:var(--card);color:var(--text);box-shadow:none;opacity:1}
+#app .play-controls .roll-main[data-action=wait-roll] {
+  position:relative;overflow:clip;background:var(--card);color:var(--text);box-shadow:none;opacity:1;cursor:default
+}
+#app .ug-modes [data-count="2"] .ic-tree {color:var(--accent);width:13px;flex:none}
+@media (prefers-reduced-motion:no-preference) {
+  body:not(.reduced) #app .play-controls .roll-main[data-action=wait-roll]::after {
+    content:"";position:absolute;inset:auto 0 0;height:3px;transform-origin:left;
+    background:linear-gradient(90deg,transparent 1%,var(--accent) 48%,var(--accent) 95%,white);
+    animation:roll-wait 1.85s cubic-bezier(.15,.55,.42,1) both
+  }
+  body:not(.reduced) #app .play-controls:has([data-action=speed][aria-pressed=true]) .roll-main[data-action=wait-roll]::after {animation-duration:.5s}
+}
+@keyframes roll-wait {from{transform:scaleX(0)}to{transform:scaleX(1)}}
 #app #stage .ug-result .rarity {font-weight:760;text-shadow:none;background:none;box-shadow:none}
 #app #stage .ug-result .name-focus {border-radius:0;isolation:isolate}
 #app #stage .ug-result .name-focus::before {content:none}
@@ -762,6 +773,31 @@ button {letter-spacing:-.012em}
 .ug-launch svg {width:100%;height:auto}
 #app .login-panel .ug-progress {background:var(--card)}
 #app .login-panel .ug-progress::after {width:100%}
+#app:has(.ug-world) {grid-template-rows:0 1fr 0}
+#app:has(.ug-world) :is(#hud,#nav) {display:none}
+#app:has(.ug-world) #content {grid-row:2}
+#app .login-panel .bot-link {
+  display:flex;align-items:center;justify-content:center;gap:10px;flex-shrink:0;
+  min-height:54px;padding:12px 14px;border-radius:17px;font-size:17px;font-weight:800;
+  box-shadow:0 4px color-mix(in srgb,var(--accent) 56%,black);color:#121611;
+  background:var(--accent);text-decoration:none;margin:9px 0 6px
+}
+.login-panel .bot-link svg{width:22px;height:22px}
+#app .login-panel .bot-link:focus-visible {outline:3px solid white;outline-offset:4px}
+#app .login-panel .bot-link:active {transform:translateY(2px);box-shadow:none}
+#app .login-panel.ug-world {padding:16px 10px 24px;gap:13px}
+.ug-world .ug-world-badge {
+  font-size:13px;font-weight:800;padding:6px 13px;border-radius:20px;letter-spacing:.02em;
+  background:color-mix(in srgb,var(--accent) 10%,var(--panel));color:var(--accent)
+}
+.ug-world h1 {font-size:clamp(34px,10cqw,44px);line-height:1.04;letter-spacing:-.05em}
+#app .ug-world p {max-width:31ch;font-size:16px;line-height:1.42;text-wrap:balance}
+.ug-world small {font-size:13px;color:var(--muted);max-width:31ch;text-wrap:balance}
+@container screen (height < 570px){
+  #app .login-panel.ug-world{gap:9px;padding-block:10px}
+  #app .login-panel .ug-launch{width:min(43cqh,48cqw,175px);margin-bottom:0}
+  #app .ug-world p{font-size:14px}
+}
 #app #stage .ug-actions button[data-action=equip] {font-size:clamp(12px,3.8cqw,15px)}
 #app #stage .ug-actions .protected-name {display:flex;flex-direction:column;gap:4px}
 #app #stage .ug-actions .protected-name .coins {color:var(--muted)}

@@ -169,3 +169,35 @@ export function mutationBadge(item, compact = false) {
     focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
     stroke-linecap="round" stroke-linejoin="round">${motif.icon}</svg>${compact?'':label}</span>`;
 }
+
+// Грани нарисованы без внешних изображений и общих SVG-id. У мутации
+// на клавише тот же символ, что в её альбоме и в строке серии.
+const crystal=`<path d="M7 25 21 7 59 7 73 25 40 56Z" fill="#121420" stroke="#10121b" stroke-width="7"/>
+  <path d="M7 24 21 6 59 6 73 24 40 54Z" fill="currentColor" stroke="currentColor" stroke-width="3"/>
+  <path d="M7 24 21 6 26 24ZM26 24 40 6 54 24ZM40 54 54 24 73 24Z" fill="#fff" opacity=".76"/>
+  <path d="M7 24H26L40 54ZM40 6 54 24 59 6Z" fill="var(--prism)"/>
+  <path d="M26 24H54L40 54ZM21 6 26 24 40 6Z" fill="#121231" opacity=".3"/>
+  <path d="M7 24H73M40 54 26 24 40 6 54 24 40 54M21 6H59" stroke="#fffcf2" stroke-width="1.8"/>
+  <path d="M9 10 17 6 21 0 23 7 32 9 23 12 20 21 17 13Z" fill="#fff"/>`;
+const diadem=`<path d="M5 13 24 24 40 4 56 24 75 13 66 49 14 49Z" fill="#573221" stroke="#211614" stroke-width="8"/>
+  <path d="M5 13 24 24 40 4 56 24 75 13 66 46 14 46Z" fill="#ffc437" stroke="#fff1a0" stroke-width="2"/>
+  <path d="M5 13 24 24 14 40ZM40 4 56 24 40 40ZM66 40 56 24 75 13Z" fill="#fff190"/>
+  <path d="M14 40 24 24 40 40ZM40 40 56 24 66 40Z" fill="#e67820"/>
+  <path d="M14 40H66L64 51Q40 48 16 51Z" fill="#ffb534" stroke="#ffcf54" stroke-width="2"/>
+  <path d="M14 41Q40 37 66 41M20 46 32 45M41 6 26 24" stroke="#fff7c0" stroke-width="3"/>
+  <path d="M40 17 49 28 40 39 31 28Z" fill="#70431d" stroke="#fff398" stroke-width="2"/>
+  <path d="M40 21 45 28 40 34 35 28Z" fill="#ff773e"/><path d="M40 21 40 28 35 28Z" fill="#fff"/>
+  <g fill="#fff4ae"><circle cx="5" cy="12" r="4"/><circle cx="75" cy="12" r="4"/><circle cx="40" cy="5" r="4"/></g>`;
+
+export function prizeMark(crest,item) {
+  const motif=crest==='mutation'&&motifFor(item);
+  const symbol=motif?`<path d="M34 4Q40 1 46 4L69 23Q75 29 69 35L46 54Q40 57 34 54L11 35Q5 29 11 23Z"
+      fill="currentColor" stroke="#0a111c" stroke-width="5"/>
+    <path d="M12 30 39 8 68 30 40 54Z" fill="var(--prism)"/>
+    <path d="M12 28 37 6Q40 4 43 6L68 28 40 44Z" fill="#fff" opacity=".5"/>
+    <rect x="21" y="9" width="38" height="38" rx="8" fill="#101620" stroke="currentColor" stroke-width="2" transform="rotate(45 40 28)"/>
+    <g transform="translate(22 10) scale(1.5)" stroke="currentColor" stroke-width="2">${motif.icon}</g>`:
+    crest==='crown'?diadem:crystal;
+  return `<svg class="ug-mark" aria-hidden="true" focusable="false" viewBox="-2 -2 84 60"
+      stroke-linecap="round" stroke-linejoin="round" fill="none">${symbol}</svg>`;
+}

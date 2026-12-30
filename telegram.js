@@ -1,4 +1,4 @@
-// The standalone site needs no Telegram script or account. A blocked SDK must not block first paint.
+// Внешняя страница показывает вход в Telegram. Скрипт нужен только Mini App.
 let tg;
 let backVisible=false;
 let hideAction;
@@ -32,7 +32,7 @@ export function share(text,code='') {
 export function fullscreen() {
   if (canExpand()) tg.isFullscreen?tg.exitFullscreen():tg.requestFullscreen();
 }
-export function setupTelegram(back,hide,resume) {
+export function setupTelegram(back,hide,resume,ready) {
   hideAction=hide;
   const init=()=>{
     tg=window.Telegram?.WebApp;
@@ -73,7 +73,7 @@ export function setupTelegram(back,hide,resume) {
     const s=document.createElement('script');
     s.async=true;
     s.src='https://telegram.org/js/telegram-web-app.js';
-    s.onload=init;
+    s.onload=()=>{init();ready?.();};
     document.head.append(s);
   }
 }

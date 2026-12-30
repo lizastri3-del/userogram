@@ -750,7 +750,8 @@ function spin(state,id,action,now,random,mutationRandom) {
   check(Number.isInteger(count) && count>=1 && count<=4 && typeof autoSell==='boolean','Проверь режим крутки.');
   checkSpace(p,count,now);
   const shop=shopView(p,now);
-  check(count<=shop.multi,'Мультикрутка пока закрыта. Выбери ×1 или открой режим в магазине.');
+  check(count<=shop.multi,count===2?'Крутка ×2 пока закрыта. Заверши первый этап дерева улучшений.':
+    'Мультикрутка пока закрыта. Выбери доступную крутку или открой режим в магазине.');
   const events=activeEvents(state,now);
   const energy=energyView(p,now,events);
   const cost=spinCost({...p,shop,energy},count,now);

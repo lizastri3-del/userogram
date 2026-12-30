@@ -90,8 +90,7 @@ export function topup(v,data,raw) {
 }
 function stars(v,data) {
   const title='Пополнение игрового баланса';
-  if(!v.online)return [title,`${note('Пополнение доступно в общем мире Telegram. На устройстве реальных списаний нет.')}
-    ${button('world','Режим игры')}`];
+  if(!v.online)return [title,note('Для пополнения войди через Telegram.')];
   const debt=v.shop.debt||0;
   const needed=Math.max(0,(data.cost||0)-v.shop.stars)+debt;
   const amount=Math.min(1499,Math.max(1,needed||data.amount||79));

@@ -15,6 +15,9 @@ const glyphs = [
 ];
 const glyph = i => `<svg class="tree-symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${glyphs[i]}"/></svg>`;
 const dust = n => `<span class="tree-dust">${icon('sparkle',18)}${n.toLocaleString('ru-RU')}</span>`;
+// В шапке узкого экрана оставляем место кнопкам. Полное число — в подсказке и описании.
+const barDust = n => n<100000 ? dust(n) :
+  `<span class="tree-dust">${icon('sparkle',18)}${n.toLocaleString('ru-RU',{notation:'compact',maximumFractionDigits:1})}</span>`;
 const full = node => node.level >= node.max;
 const nodeTitle = node => node.id==='quests'?'Задания у колеса':node.title;
 
@@ -75,7 +78,7 @@ function questBonus(t,node,quests) {
 function detail(t,node,wordRate,quests) {
   if (!node) return `<div class="tree-detail tree-next">
     <h2>Этап ${t.stage+1} ${coins(t.reward)}</h2>
-    <p>${t.stage<=10?'Навсегда: +1 п. п. к удаче и её пределу.':'Награда за завершение этапа.'}</p>
+    <p>${t.stage===1?'<strong>×2 навсегда</strong> · Два ника за нажатие. ':''}${t.stage<=10?'+1 п. п. к удаче и её пределу навсегда.':'Награда за завершение этапа.'}</p>
     ${t.ready?`<button class="primary" data-action="ascend">Перейти на этап ${t.stage+1} ${icon('right',18)}</button>`:
       `<button class="secondary" data-action="tree-info">${icon('lock',17)}Прокачай все узлы · ${t.filled}/${t.total}</button>`}
   </div>`;
@@ -111,7 +114,9 @@ export function treePage(v,selectedId) {
       <div class="galaxy" aria-hidden="true">${stars.map(([x,y],i)=>`<i class="glint" style="--gx:${x}%;--gy:${y}%;--gs:${3+i%5}px;--delay:-${i*.6}s"></i>`).join('')}</div>
       <div class="tree-bar">
         <h1>Этап ${t.stage}</h1>
-        <button data-action="tree-info" aria-label="Звёздная пыль: ${t.dust}. Как играть">${dust(t.dust)}${icon('info',17)}</button>
+        <button class="tree-pass" data-action="double-info" aria-haspopup="dialog"
+          aria-label="Крутка ×2: ${v.shop.treeMulti?'получена навсегда':'награда за первый этап'}">${icon(v.shop.treeMulti?'check':'gift',15)}×2</button>
+        <button data-action="tree-info" aria-label="Звёздная пыль: ${t.dust}. Как играть">${barDust(t.dust)}${icon('info',17)}</button>
         <button class="quiet speaker" data-action="rankings" aria-label="Рейтинг">${icon('medal',22)}</button>
       </div>
       ${map(t,selected)}
@@ -122,10 +127,23 @@ export function treePage(v,selectedId) {
 
 export function treeSheet(key,v) {
   const t = v.tree;
+  const duo = `<div class="tree-duo"><b>×2</b><div><strong>${v.shop.treeMulti?'Режим ×2 открыт навсегда':'Крутка ×2 навсегда'}</strong>
+    <span>Два ника за нажатие. Каждый расходует одну крутку и занимает место в коллекции.</span></div></div>`;
+  if(key==='double-info'){
+    const earned=v.shop.treeMulti;
+    return [earned?'Награда за первый этап':'Как открыть ×2',`${duo}
+      ${earned?'<p>Первый этап дерева пройден. Режим останется доступен после перехода на следующие этапы и окончания покупок.</p>':`
+        <div class="tree-goal"><span>Этап 1</span><strong>${t.filled} / ${t.total}</strong>
+          <progress aria-label="Улучшения первого этапа" value="${t.filled}" max="${t.total}"></progress></div>
+        <p>${t.ready?'Всё готово! Перейди на этап 2 через звезду в центре дерева.':'Заполни оба ромба у каждого навыка. Нажми на звезду в центре и перейди на этап 2.'}</p>
+        <p class="note">Звёздную пыль для улучшений дают за крутки. За каждый ник — 1, за английское слово — ещё 2.</p>`}
+      ${earned?'<button class="primary wide" data-action="count" data-count="2" data-home="1">Выбрать ×2</button>':
+        `<button class="primary wide" data-action="tree-open" data-id="${t.ready?'center':''}">К дереву улучшений ${icon('right',18)}</button>`}`];
+  }
   const reward = `<div class="info-bar">${icon('sparkle')}Награда за переход <strong>${coins(t.reward)}</strong></div>`;
   const reset = `<p class="note">Уровни узлов и их временные бонусы сбросятся. Ники, места в коллекции, слоты, баланс и остаток звёздной пыли сохранятся.</p>`;
   if (key==='ascend') return [`Перейти на этап ${t.stage+1}?`,`
-    ${reward}
+    ${t.stage===1?duo:''}${reward}
     ${t.stage<=10?'<p>Базовая удача и её предел навсегда вырастут на 1 процентный пункт каждый.</p>':''}
     ${reset}
     ${v.quests?.some(q=>!q.claimed&&q.progress>=q.goal)?'<p class="note">Награды за выполненные задания сохранят повышенную сумму до обновления заданий.</p>':''}
@@ -137,6 +155,6 @@ export function treeSheet(key,v) {
     <p>Выбери узел и потрать пыль на улучшение. Ромбы под значком показывают уровни. Заполни оба, чтобы открыть следующий узел ветви.</p>
     <div class="kv"><span>Этап ${t.stage}</span><b>${t.filled} / ${t.total}</b></div>
     <p>Когда все узлы заполнены, нажми на центральную звезду. Первые 10 переходов навсегда добавляют по 1 процентному пункту к базовой удаче и её пределу.</p>
-    ${reward}${reset}
+    ${duo}${t.stage===1?'<p>Перейди на этап 2, чтобы получить ×2.</p>':''}${reward}${reset}
     <button class="secondary wide" data-action="close">Понятно</button>`];
 }

@@ -1,13 +1,12 @@
 import { icon, art, coins, escape as esc, lengthText, money, luck, percent, countdown } from './icons.js';
-import { sampleSeal } from './spectacle.js';
+import { lightOf, sampleSeal } from './spectacle.js';
 import { prefs, gameNow, newsUnread, feedUnread } from './local.js';
 import { balance, rub } from './currency.js';
 import { avatar } from './game-art.js';
 import { grades, gradeOf, bonusOf, traitText } from './editions.js';
 import { stageName } from './cards.js';
 import { mutationOf, mutations } from './mutations.js';
-import { mutationArt, mutationBadge } from './mutation-art.js';
-import { isDiscovery } from './discovery.js';
+import { mutationArt, mutationBadge, prizeMark } from './mutation-art.js';
 import { spinCost } from './energy.js';
 import { bulkEligible, quickSale, protection } from './catalog.js';
 import { matchingOrders } from './orders-ui.js';
@@ -164,12 +163,22 @@ export function protectionLabel(item){
   const reason=protection(item);
   return reason==='В профиле'?'На витрине':reason==='В слоте'?'Для удачи':reason;
 }
-// Narrow radial ticks encode the actual number of symbols in the handle.
-function imprint(item) {
-  const ticks=Array.from({length:12},(_,i)=>`<path d="M${98+i*15} 145v5" opacity="${i<item.name.length?1:.17}"/>`).join('');
+// У обычного результата число коротких штрихов соответствует длине ника.
+function imprint(item,light,sample=false) {
+  if(sample&&!light)return '';
   const detail=item.word?item.word.category:traitText(item);
   const description=item.grade===10?'Два одинаковых блока':item.grade===11?'Знаки по порядку':
     item.grade===12?'Один знак повторяется':item.grade===13?'Одна цифра':detail;
+  if(light) {
+    const caption=light.band?`${sample?'Базовая цена':'Выкуп'} · ${money(item.price)}`:
+      light.crest==='mutation'?`Мутация · ${lengthText(item.name.length)}`:description;
+    return `<span class="ug-rim" aria-hidden="true"><span class="ug-facets"></span></span>
+    <span class="ug-trophy" aria-hidden="true">
+      <span class="ug-crest">${prizeMark(light.crest,item)}</span>
+      <span class="ug-inscription"><b>${esc(caption)}</b></span>
+    </span>`;
+  }
+  const ticks=Array.from({length:12},(_,i)=>`<path d="M${98+i*15} 145v5" opacity="${i<item.name.length?1:.17}"/>`).join('');
   return `<span class="ug-constellation" aria-hidden="true">
     <svg viewBox="0 0 360 160" preserveAspectRatio="none" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
       <path d="M8 41V28h13m318 0h13v13M8 119v13h13m318 0h13v-13" opacity=".72"/>
@@ -177,6 +186,13 @@ function imprint(item) {
     </svg>
     <span class="name-trait">${esc(description)}</span>
   </span>`;
+}
+function finishStyle(light,grade,mutation) {
+  const aura=mutation?.color||grade.color;
+  const common=`--rarity:${grade.color};--aura:${aura}`;
+  if(!light)return `style="${common}"`;
+  return `data-prize="${light.crest}" data-value-band="${light.band}" data-strength="${light.level}"
+    style="${common};--foil:${light.main};--prism:${light.second}"`;
 }
 function resultTitle(item,grade,mutation) {
   const title=mutation?`${esc(mutation.label)} · ${esc(grade.label)}`:
@@ -193,6 +209,7 @@ function resultEquip(item,v,attrs) {
 }
 function singleResult(item,v) {
   const grade=grades[gradeOf(item)],mutation=mutationOf(item),attrs=itemAttrs(item);
+  const light=lightOf(item);
   const holding=item.mine&&!item.listed&&!item.closed;
   const key=holding&&newKey(v,item);
   const source=({device:'С устройства',builder:'Свой ник',reroll:'Перекрутка'})[item.source];
@@ -201,10 +218,10 @@ function singleResult(item,v) {
   const status=holding?'В коллекции':item.listed?'На рынке':item.closed&&!item.paidToMe?'Выпуск закрыт':'Продано';
   const instant=instantSale(item,v);
   const receipt=item.listed?'На рынке · '+money(item.ask):item.paidToMe?'Продано за '+money(item.price):item.closed?'Выпуск закрыт':'Продано игроку';
-  return `<section class="result ug-result${isDiscovery(item)?' ug-find':''}" style="--rarity:${grade.color};--aura:${mutation?.color||grade.color}">
+  return `<section class="result ug-result${light?' ug-find':''}" ${finishStyle(light,grade,mutation)}>
     <div class="roll-identity">${resultTitle(item,grade,mutation)}<span>${issue}</span></div>
     <button class="name-focus" data-action="detail" ${attrs} aria-description="${status}. Открыть историю ника">
-      ${imprint(item)}${stageName(item)}
+      ${imprint(item,light)}${stageName(item)}
       ${key?`<span class="roll-owned" aria-hidden="true">${icon('check',14)}${status}</span>`:''}
     </button>
     <div class="name-meta">
@@ -248,9 +265,9 @@ function multiResult(items,v) {
     const state=i.paidToMe?'Продано':i.closed?'Закрыт':protectionLabel(i);
     const amount=i.listed?i.ask:i.price;
     const price=i.closed&&!i.paidToMe?'':(i.paidToMe?'+':'')+money(amount);
-    const highlight=mutation?.color||grade.color;
-    return `<button class="ug-series-row${isDiscovery(i)?' ug-find':''}" data-action="detail" ${itemAttrs(i)}
-        style="--rarity:${grade.color};--aura:${highlight}" aria-haspopup="dialog">
+    const light=lightOf(i);
+    return `<button class="ug-series-row${light?' ug-find':''}" data-action="detail" ${itemAttrs(i)}
+        ${finishStyle(light,grade,mutation)} aria-haspopup="dialog">
       ${mutationArt(i)}
       <span class="ug-series-name">
         ${handle(i)}
@@ -278,11 +295,11 @@ function multiResult(items,v) {
 
 export const reveal=(v,items=v.last)=>items?.length>1?multiResult(items,v):items?.length?singleResult(items[0],v):initial(v);
 export function demoResult(item,index){
-  const grade=grades[gradeOf(item)],mutation=mutationOf(item),special=isDiscovery(item);
+  const grade=grades[gradeOf(item)],mutation=mutationOf(item),light=lightOf(item);
   const title=mutation?.label || (item.word?item.word.label+' слово':grade.label);
-  return `<section class="result ug-result uf-demo${special?' ug-find':''}" style="--rarity:${grade.color};--aura:${mutation?.color||grade.color}">
-    ${special?`<div class="rarity">${sampleSeal(item)}${esc(title)}</div>`:''}
-    <div class="name-focus">${stageName(item)}</div>
+  return `<section class="result ug-result uf-demo${light?' ug-find':''}" ${finishStyle(light,grade,mutation)}>
+    ${light?`<div class="rarity">${sampleSeal(item)}${esc(title)}</div>`:''}
+    <div class="name-focus">${imprint(item,light,true)}${stageName(item)}</div>
     <div class="name-meta"><small>Пример · ${lengthText(item.name.length)}</small></div>
     <div class="result-actions ug-actions"><button data-action="sample" data-variant="${index}">${icon('auto',17)}Повторить</button>
     <button data-action="home">${icon('handle',18)}В игру</button></div>
@@ -294,16 +311,16 @@ export function rollControls(v,remaining,busy=false,guide='') {
   const {charges,units,tickets}=spinCost(v,count,now);
   const full=v.owned.length+count>v.capacity,low=v.coins<units;
   const speed=v.shop.fastUntil>now,fast=speed&&prefs.fast;
-  const action=remaining?'stop':busy?'skip-roll':'roll';
+  const action=remaining?'stop':busy?'wait-roll':'roll';
   const disabled=busy||remaining?'disabled':'';
-  const label=remaining?'Стоп':busy?'Пропустить':full?'Освободить места':low?'Где взять ₽':'Крутить';
+  const label=remaining?'Стоп':busy?'Крутим…':full?'Освободить места':low?'Где взять ₽':'Крутить';
   const ticket=tickets&&count===1?`Билет · ${esc(grades[v.shop.freeSpins[0]].label)}+`:tickets?`${tickets} ${icon('gift',14)}`:'';
   const cost=[ticket,charges?`${charges} ${icon('bolt',15)}`:'',units?money(units):''].filter(Boolean).join(' + ')||'Бесплатно';
   const sub=remaining?`Осталось: ${remaining}`:busy||full||low?'':(v.imperial?'Мутация · ':'')+cost;
   const spoken=[tickets&&`билеты: ${tickets}`,charges&&`энергия: ${charges}`,units&&money(units)].filter(Boolean).join(', ')||'бесплатно';
   return `<div class="ug-modes">
       <div role="group" aria-label="Ников за крутку">${[1,2,3,4].map(n=>`<button data-action="count" data-count="${n}" ${disabled}
-        aria-pressed="${n===count}" aria-label="×${n}${n>v.shop.multi?' · Открыть в магазине':''}">×${n}${n>v.shop.multi?icon('lock',13):''}</button>`).join('')}</div>
+        aria-pressed="${n===count}" aria-label="×${n}${n>v.shop.multi?n===2?' · За первый этап дерева':' · Открыть в магазине':''}">×${n}${n>v.shop.multi?icon(n===2?'tree':'lock',13):''}</button>`).join('')}</div>
     <button class="ug-side" data-action="auto" ${disabled} aria-description="Автоматическая крутка${prefs.autoSell?'. Автопродажа обычных повторов включена и при ручной крутке':''}">${icon('auto',21)}Авто${prefs.autoSell?'<small class="sale-enabled">Продажа вкл.</small>':''}</button>
     <button class="ug-side" data-action="${speed?'speed':'shop-section'}" data-section="energy" data-offer="fast" ${disabled}
       aria-description="Быстрая крутка${speed?'':' · Открыть в магазине'}" ${speed?`aria-pressed="${fast}"`:''}>
@@ -312,7 +329,7 @@ export function rollControls(v,remaining,busy=false,guide='') {
     ${prefs.autoSell?`<button class="roll-sale-state" data-action="sale-settings" aria-haspopup="dialog" ${disabled}>${icon('auto',18)}
       <span>Автопродажа обычных повторов<small>Действует и при ручной крутке</small></span>
       <b>Вкл.</b>${icon('right',15)}</button>`:''}
-    <button data-action="${action}" class="roll-main primary" ${action==='roll'&&!full&&!low?`aria-description="Крутить ×${count}, ${spoken}"`:''}>
+    <button data-action="${action}" class="roll-main primary" ${action==='wait-roll'?'disabled aria-busy="true"':''} ${action==='roll'&&!full&&!low?`aria-description="Крутить ×${count}, ${spoken}"`:''}>
       <strong>${label}</strong>${sub?`<span class="cost">${sub}</span>`:''}
     </button>`;
 }
@@ -365,7 +382,7 @@ export function playPage(v,remaining=0,guide='') {
     <div class="top-tools">
       <button data-action="mutations" aria-label="Мутации: ${count} из ${mutations.length}">${icon('genome',23)}Мутации</button>
       <button data-action="luck">${icon('leaf',23)}<span>Удача <b id="hud-luck-value">×${luck(v.luck)}</b></span></button>
-      <button data-action="feed" aria-haspopup="dialog" aria-label="${v.online?'LIVE · Лента находок':'Лента находок на устройстве'}"
+      <button data-action="feed" aria-haspopup="dialog" aria-label="LIVE · Лента находок"
         ${unread?'aria-description="Есть новые находки"':''}>
         ${icon('signal',23)}${liveBadge(v,unread)||'Лента'}</button>
       <button data-action="roll-bonuses" aria-label="Бонусы, события и улучшения">

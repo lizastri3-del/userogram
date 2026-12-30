@@ -1,7 +1,7 @@
 // Световые сцены работают по часам самой крутки. Никаких бросков удачи,
 // доплат, ожидания картинок или таймеров, задерживающих следующий ход.
 import { gradeOf } from './editions.js';
-import { isDiscovery } from './discovery.js';
+import { hasSpotlight, priceBand } from './discovery.js';
 import { mutationOf } from './mutations.js';
 
 // Индекс — ячейка в regalia.webp. Четвёртый столбец — слой туманности.
@@ -32,7 +32,7 @@ const tint = ['','','','#ffdc99','#d0a6ff','#ff9fbf','#92efff','#a5baff','#ffd7f
 const sealXY = i => `${i%4*100/3}% ${Math.floor(i/4)*100/3}%`;
 
 export function lightOf(item) {
-  if (!isDiscovery(item)) return null;
+  if (!hasSpotlight(item)) return null;
   const mutation = mutationOf(item);
   const word = item.word?.tier;
   const grade = gradeOf(item);
@@ -44,8 +44,11 @@ export function lightOf(item) {
   const pure = !mutation && !word;
   const level = grade >= 8 || mark===6 ? 3 :
     grade >= 6 || mark >= 3 ? 2 : 1;
-  return {theme,emblem:seal,level,main:pure&&tint[grade]||main,
-    second,
+  const band=priceBand(item);
+  const crest=mutation ? 'mutation' : band===2 ? 'crown' : 'gem';
+  return {theme,emblem:seal,level,band,crest,
+    main:crest==='crown'?'#ffda71':pure&&tint[grade]||main,
+    second:crest==='crown'?'#ff8938':second,
     mist:pure?tierMist[grade]:mist};
 }
 
@@ -163,6 +166,21 @@ function pattern(theme) {
 
 const orbit = `<svg class="uf-clock" viewBox="-93 -93 186 186" fill="none" stroke="currentColor" stroke-width="1.3">${compass}</svg>`;
 const drawings = new Map();
+// Две дуги по краям кадра: середина свободна даже при 12 знаках.
+// Каждая дуга движется целиком, без отдельной анимации на каждый осколок.
+function sparks(level) {
+  return repeat(2,layer=>`<svg class="uf-sparks" viewBox="0 0 360 224" preserveAspectRatio="none">
+    ${repeat(6+level*3,i=>{
+      const x=17+(i*79+layer*37)%328;
+      const y=13+(i*19+layer*13)%57;
+      const r=3+(i*5+layer*7)%7;
+      const color=['var(--foil)','var(--prism)','#fff8d7','var(--metal)'][(i+layer)%4];
+      const glyph=i%3===0?star(0,0,r+3):i%3===1?
+        `<path d="M0 -${r} 4 0 0 ${r} -4 0Z" fill="currentColor"/><path d="M0 -${r} 0 ${r} -4 0Z" fill="#fff" opacity=".6"/>`:
+        `<path d="M-2 -${r}L3 -${r+3} 2 ${r} -3 ${r+2}Z" fill="currentColor"/>`;
+      return `<g transform="translate(${x} ${layer?224-y:y}) rotate(${(i*67%114)-57})" color="${color}">${glyph}</g>`;
+    })}</svg>`);
+}
 function artwork({theme,level},compact,crowned) {
   const key = `${theme}-${level}-${compact}-${crowned}`;
   if (!drawings.has(key)) {
@@ -190,7 +208,7 @@ function artwork({theme,level},compact,crowned) {
         return `<path d="M${start}L${tip} ${end}Z" fill="currentColor" opacity="${.4+i%7*.1}"/>`+
           (i%4?'':star(...tip,4+i%6));
       }))}</svg>`;
-    drawings.set(key, light+dust+rays);
+    drawings.set(key, light+dust+rays+(!compact&&!crowned?sparks(level):''));
   }
   return drawings.get(key);
 }
@@ -386,10 +404,15 @@ export function mountSky(parent,item,compact=false,outro=false) {
   const etched=!!mutationOf(item) && !(outro&&compact);
   const crowned=!compact&&!outro;
   sky.innerHTML=artwork(light,compact,crowned);
-  parent.append(sky);
+  // Ограничиваем свет областью ника. Заголовок, цена и кнопки не должны
+  // терять контраст при разных высотах экрана.
+  const focus=outro&&!compact&&parent.querySelector?.('.name-focus');
+  (focus||parent).append(sky);
   const [heart,mistEl,map,ring,horizon]=sky.children;
   const crown=crowned?sky.children[5]:null;
-  const [far,near,rays]=Array.from(sky.children).slice(crowned?6:5);
+  const [far,near,extra]=Array.from(sky.children).slice(crowned?6:5);
+  const rays=!compact&&level>=2?extra:null;
+  const fragments=sky.querySelectorAll?.('.uf-sparks')||[];
   const traces=sky.querySelectorAll?.('.uf-trace')||[];
   const strength=.68+level*.106;
   let visible=false,frugal=false,detail,traced=false;
@@ -460,6 +483,13 @@ export function mountSky(parent,item,compact=false,outro=false) {
       paint(map,theme==='portal'&&detail ? 0 : clamp(.24*rush+.32*pull+.47*wave)*after,pose);
       paint(ring,wave*(.72+.16*level/3),`scale(${.36+1.04*out(t/.84)})`);
       if(rays)paint(rays,wave*.83,`scale(${.46+.76*out(t/.67)}) rotate(${9*settle}deg)`);
+      for(let i=0;i<fragments.length;i++){
+        const age=clamp((t-.03-i*.042)/.88);
+        const spread=out(age);
+        const y=(i?1:-1)*15*spread+26*age*age;
+        paint(fragments[i],smooth(age/.15)*(1-smooth((age-.37)/.63)),
+          `translateY(${y}%) rotate(${(i?1:-1)*(-8+13*age)}deg) scale(${.54+.56*spread},${.24+.72*spread})`);
+      }
       paint(near,clamp(.6*rush+.63*wave)*after,`rotate(${7*t}deg) scale(${1.18-.53*pull+.66*settle})`);
     }
     paint(horizon,(pull*.43+wave*.57)*after,`scaleX(${.1+.63*pull+.52*hit})`);

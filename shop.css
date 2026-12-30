@@ -162,6 +162,19 @@
 .sh-dark .sh-amount {font-size:17px}
 .sh-multi {grid-template-columns:34px repeat(2,minmax(0,1fr));scroll-margin-top:8px}
 .sh-multi>b {display:grid;place-items:center;font:700 18px/1 var(--mono)}
+.sh-panel .sh-tree {
+  display:flex;align-items:center;text-align:left;width:100%;gap:12px;padding:12px;margin:12px 0 0;
+  background:linear-gradient(112deg,color-mix(in srgb,var(--accent) 12%,var(--sub)),var(--sub));
+  border:1px solid color-mix(in srgb,var(--accent) 28%,transparent);border-radius:16px;
+  color:var(--text);font-size:15px;line-height:1.28;
+}
+.sh-tree>b,.tree-duo b {
+  display:grid;place-items:center;color:#161912;background:var(--accent);transform:rotate(-5deg);
+  box-shadow:inset 0 2px #ffffff57,0 3px color-mix(in srgb,var(--accent),black 48%);
+  font:800 18px/1 var(--mono);border-radius:10px;width:36px;height:34px;flex:none
+}
+.sh-tree small{display:block;color:var(--light);font-size:12px;font-weight:600;margin-top:3px}
+.sh-tree svg{margin-left:auto;flex:none;color:var(--accent)}
 .sh-locked>span {color:var(--muted);border:1px solid var(--line);border-radius:12px}
 .sh-packs {margin:10px 0 20px}
 .sh-pack {display:grid;align-items:center;grid-template-columns:65px minmax(0,1fr) auto;gap:8px;min-height:64px}

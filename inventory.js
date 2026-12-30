@@ -119,7 +119,6 @@ function catalogEmpty(v,market,f) {
     return empty('settings','Нет совпадений','Измени запрос или сними фильтры.','clear-filters','Сбросить фильтры')+
       (f.query?'<button class="text-btn wide" data-action="clear-all">Очистить всё</button>':'');
   if(query(f))return empty('search','Ник не найден','Проверь написание ника.','clear-all','Очистить поиск');
-  if(market&&!v.online)return empty('market','Рынок игроков','Торговля доступна в общем мире Telegram. Здесь можно продавать ники игре и выполнять заказы.','orders','Заказы коллекционеров');
   if(market)return empty('market',f.tab?'У тебя пока нет лотов':'Лотов пока нет',
     'Открой ник в коллекции и нажми «Выставить на рынок».','storage','В коллекцию');
   if(f.tab===2)return empty('star','Нет избранных ников','Открой ник и нажми «В избранное».');

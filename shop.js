@@ -43,12 +43,14 @@ for (const [times,minutes,cost] of [[2,30,49],[3,30,99],[2,180,199],[3,180,399]]
 for (const f of frames) {
   if (f.rub || f.stars) register(`frame-${f.id}`,`Рамка «${f.label}»`,f.rub || f.stars,{frame:f.id},f.rub?'rub':'stars');
 }
+// Историческая цена ×2 учитывается только в доплате за купленный режим.
+const multiPrice=(level,permanent)=>level===2 ? (permanent?399:99)
+  : offers[`multi${level}-${permanent?'forever':'30'}`].cost;
 for (const [kind,label,temporary,permanent,multi] of [
   ['vip','VIP',249,999],
   // The recording only shows the locked VIP+ panel. Keep its tariff independent.
   ['plus','VIP+ платина',249,999],
   ['fast','Быстрая крутка',99,399],
-  ['multi2','Мультикрутки ×2',99,399,2],
   ['multi3','Мультикрутки ×3',149,599,3],
   ['multi4','Мультикрутки ×4',199,799,4]
 ]) {
@@ -58,8 +60,7 @@ for (const [kind,label,temporary,permanent,multi] of [
 // A discounted confirmation must never turn into a full-price purchase on expiry.
 for (const o of Object.values(offers)) {
   for (let from=2; from<o.multi; from++) {
-    const previous = offers[`multi${from}-${o.permanent?'forever':'30'}`];
-    register(`${o.sku}-from${from}`,`Мультикрутки ×${o.multi} · улучшение`,o.cost-previous.cost,
+    register(`${o.sku}-from${from}`,`Мультикрутки ×${o.multi} · улучшение`,o.cost-multiPrice(from,o.permanent),
       {kind:o.kind,multi:o.multi,permanent:o.permanent,from});
   }
 }
@@ -113,7 +114,11 @@ export function shopView(p,now,counts=[]) {
     if (f.contribution) return contribution>=f.contribution;
     return s.frames?.includes(f.id) || totals[f.grade]>=f.goal;
   }).map(f=>f.id);
-  const multiUntil = active(s.multiUntil);
+  // Этап уже хранится в профиле. У награды нет срока, списания или
+  // отдельной записи о покупке. Она остаётся после окончания ×3/×4.
+  const treeMulti = number(p.tree?.stage) >= 2;
+  const multiUntil = [2,3,4].includes(s.multi) ? active(s.multiUntil) : 0;
+  const multi = multiUntil ? s.multi : treeMulti ? 2 : 1;
   const boughtStorage = Math.min(10,number(s.boughtStorage));
   const starter = !!s.starter;
   const extra = number(s.bonusSlots) + boughtStorage*5 + (starter?2:0) + slots[vip];
@@ -123,13 +128,14 @@ export function shopView(p,now,counts=[]) {
     frames:unlocked,frame:unlocked.includes(s.frame)?s.frame:'', counts:totals,contribution,
     vip,vipUntil,plusUntil,pausedPlus,boughtStorage,starter,
     extraSlots:Math.min(extra,Math.max(0,capacityLimit-number(p.capacity))),
-    fastUntil:active(s.fastUntil),multi:multiUntil ? s.multi : 1,multiUntil,
+    fastUntil:active(s.fastUntil),multi,multiUntil,treeMulti,
     ...luckState(s,now),now
   };
 }
 
 // Both the sheet and the engine calculate the quote from their own snapshot.
 export function quote(shop,capacity,sku) {
+  requireThat(sku!=='multi2-30'&&sku!=='multi2-forever','Режим ×2 открывается за первый этап дерева улучшений.');
   const offer = typeof sku==='string' && offers[sku];
   requireThat(offer,'Товар не найден.');
   const {kind,multi,permanent,frame} = offer;
@@ -149,13 +155,13 @@ export function quote(shop,capacity,sku) {
   if (kind) {
     const previous = shop[multi?'multiUntil':`${kind}Until`];
     until = permanent ? forever : sum(shop.now,month);
-    if (offer.from && (shop.multi!==offer.from || permanent!==(previous===forever)))
+    if (offer.from && (!previous || shop.multi!==offer.from || permanent!==(previous===forever)))
       reason = 'Срок или режим изменился. Открой магазин заново.';
     else if (kind==='plus' && !shop.vip) reason = 'Сначала подключи VIP.';
     else if (multi && multi<shop.multi) reason = 'Уже есть более высокий режим.';
     else if (previous && (previous===forever || !permanent)) {
       if (multi>shop.multi && permanent===(previous===forever)) {
-        if (!offer.from) cost -= offers[`multi${shop.multi}-${permanent?'forever':'30'}`].cost;
+        if (!offer.from) cost -= multiPrice(shop.multi,permanent);
         until = previous;
       } else reason = previous===forever ? 'Бессрочный доступ уже открыт.' : 'Уже активно.';
     }
