@@ -271,6 +271,33 @@ const prefsKey = () => session ? accountKey('prefs:online:') : ROOT+'prefs:'+pla
 const newsKey = () => prefsKey()+':news';
 const readNews = new Set();
 const contestsSeen = new Map();
+const feedSeen = new Map();
+// Время последней находки и число выпусков с той же меткой времени.
+// Ники и авторы в отметку о просмотре не попадают.
+function feedHead(v) {
+  const feed=v.online && v.community.feed;
+  const at=feed?.[0]?.issuedAt;
+  if(!Number.isSafeInteger(at)||at<0)return null;
+  return [at,feed.filter(item=>item.issuedAt===at).length];
+}
+export function feedUnread(v) {
+  const head=feedHead(v);
+  if(!head)return false;
+  const key=prefsKey()+':feed';
+  const newer=seen=>head[0]>seen[0] || (head[0]===seen[0] && head[1]>seen[1]);
+  if(feedSeen.has(key)&&!newer(feedSeen.get(key)))return false;
+  try {
+    const saved=JSON.parse(load(key)||'null');
+    if(Array.isArray(saved)&&saved.length===2&&saved.every(Number.isSafeInteger))return newer(saved);
+  } catch { /* Отметка в памяти действует до закрытия страницы. */ }
+  return true;
+}
+export function markFeedRead(v) {
+  if(!feedUnread(v))return;
+  const key=prefsKey()+':feed',head=feedHead(v);
+  feedSeen.set(key,head);
+  try { save(key,JSON.stringify(head)); } catch {}
+}
 export function newContest(week) {
   if(!launchData()||!Number.isSafeInteger(week))return false;
   const key=prefsKey()+':contest';
@@ -308,7 +335,7 @@ export function update(patch) {
 }
 // Только подсказки этого профиля. Изменяем их отдельно от снимка мира:
 // ошибка хранения настройки не должна прервать уже выполненную операцию.
-const lesson = {sale:1, luck:2, income:4, mutation:8, first:16};
+const lesson = {sale:1, luck:2, income:4, mutation:8, first:16, guide:32};
 export const showHint = topic => prefs.hints && Object.hasOwn(lesson,topic) && !(prefs.learned & lesson[topic]);
 export function learn(topic) {
   if(!showHint(topic))return;
@@ -456,6 +483,7 @@ export async function connect(device=deviceMode) {
       temporary.clear();
       readNews.delete(newsKey());
       contestsSeen.delete(prefsKey()+':contest');
+      feedSeen.delete(prefsKey()+':feed');
     }
     loadPrefs();
     try {pendingMove=await previewMove();}

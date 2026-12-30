@@ -52,7 +52,8 @@ function showcase(v,preview) {
         ${button('profile-progress',`${icon('medal',18)}Достижения${v.journal?.ready?` · ${v.journal.ready}`:''}`)}
         ${button('settings',icon('settings',18)+'Настройки')}
       </div>
-      ${link('news','sparkle','Что нового',`${newsUnread()?'<b class="pf-new">Новое</b> · ':''}${esc(releases[0].version)}`)}`}
+      ${link('news','sparkle','Что нового',`${newsUnread()?'<b class="pf-new">Новое</b> · ':''}${esc(releases[0].version)}`)}
+      ${link('guide','keyboard','Повторить обучение','Без затрат')}`}
     ${best?`<div class="pf-best"><strong>${icon('star',13)} Лучший ник</strong>
     </div>
       ${cardButton(best,'full')}`:preview?note('В коллекции пока нет ников.'):

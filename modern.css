@@ -47,7 +47,7 @@
   background:#62efd1;color:#05292b;border-radius:8px;padding:6px 9px;
   font:850 12px/1 Manrope,system-ui,sans-serif;letter-spacing:.04em;
 }
-.live-badge::before {content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.ug-feed .live-badge::before {content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
 .ug-feed button {
   display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;
   grid-template-areas:"badge player price arrow" "badge nick price arrow";gap:1px 10px;

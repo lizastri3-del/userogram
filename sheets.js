@@ -13,7 +13,7 @@ import { gameArt, starMark, starPrice } from './game-art.js';
 import { newsSheet } from './news-ui.js';
 import { PRIZES, priceFor } from './engine.js';
 import { canExpand, gameLink } from './telegram.js';
-import { handle, nameBadge, itemAttrs, questLine } from './pages.js';
+import { handle, nameBadge, itemAttrs, questLine, liveBadge, guideNote, guidePrompt } from './pages.js';
 import { rarity } from './motion.js';
 import { treeSheet } from './tree-ui.js';
 import { rankingsSheet } from './rankings-ui.js';
@@ -86,9 +86,35 @@ function themeChoice(t,v) {
 const boards={all:['Все','Первая буква или цифра ника открывает клавишу.'],
   short:['Короткие','Здесь нужны ники длиной до 6 знаков включительно.'],
   mutated:['Мутации','Здесь нужны ники с любой мутацией.']};
+// Повтор из профиля использует один из примеров редкости и отдельную учебную клавиатуру.
+const guideSample=examples[0];
+function guideExample(result) {
+  const {name}=guideSample,letter=esc(name[0]);
+  return ['Обучение · пример',`<section class="fn-example">
+    <div class="fn-sample">${result?`<span>@<b>${letter}</b>${esc(name.slice(1))}</span>`:'<kbd>@</kbd>'}
+      <small>Без затрат энергии и записи в коллекцию</small>
+    </div>
+    ${guidePrompt(result?2:1,letter,false)}
+    ${result?`<button class="primary" data-action="guide-key"><kbd>${letter}</kbd> Новая клавиша</button>`:
+      '<button class="primary" data-action="guide-roll">Крутить</button>'}
+  </section>`];
+}
+function guideTarget(n,example) {
+  const ice=themes.find(t=>t.id==='arctic');
+  const left=Math.max(0,ice.goal-n);
+  const count=left===1?'клавиша':left<=4?'клавиши':'клавиш';
+  return `<button class="key-prize" data-theme="arctic" disabled>
+      <i style="background:${ice.color}"></i><b>${ice.label}</b>
+      <span>${n} из ${ice.goal} ${icon(left?'lock':'check',15)}</span>
+    </button>
+    ${guideNote(3,(left?`До темы <b>«${ice.label}»</b> ещё ${left} ${count}.`:`Тема <b>«${ice.label}»</b> открыта!`)+
+      ' Даже если продашь ник, клавиша останется.')}
+    <button class="fn-finish primary" data-action="close">${example?'Готово':'К круткам'}</button>`;
+}
 function keySheet(v,data) {
-  const set=Object.hasOwn(boards,data.set)?data.set:'all';
-  const keys=v.journal?.keys?.[set]||{};
+  const example=data.guide==='example';
+  const set=!data.guide&&Object.hasOwn(boards,data.set)?data.set:'all';
+  const keys=example?{[guideSample.name[0]]:guideSample}:v.journal?.keys?.[set]||{};
   const letters='abcdefghijklmnopqrstuvwxyz0123456789';
   const selected=data.letter?.length===1&&letters.includes(data.letter)?data.letter:'';
   const hit=keys[selected],n=Object.keys(keys).length;
@@ -96,11 +122,14 @@ function keySheet(v,data) {
     `Нужен ник на <b>${selected}</b>`:n===36?'Набор собран. При продаже ника клавиша остаётся.':boards[set][1];
   const row=letter=>`<button data-action="key-letter" data-letter="${letter}" class="${keys[letter]?'hit':''}"
     aria-pressed="${selected===letter}" aria-label="${letter} · ${keys[letter]?'открыта':'не открыта'}">${letter}</button>`;
+  const grid=`<div class="key-caption"><span aria-live="polite">${caption}</span><b>${n}/36</b></div>
+    <div class="key-grid">${[...letters].map(row).join('')}</div>`;
+  if(data.guide)return [example?'Клавиши · пример':'Бонусы → Клавиши',
+    `<section class="key-album">${grid}${guideTarget(n,example)}</section>`];
   return ['Клавиши',`<section class="key-album">
     <div class="segments" role="group" aria-label="Набор клавиш">${Object.entries(boards).map(([k,[title]])=>
       `<button data-action="key-set" data-set="${k}" aria-pressed="${set===k}" class="${set===k?'chosen':''}">${title}</button>`).join('')}</div>
-    <div class="key-caption"><span aria-live="polite">${caption}</span><b>${n}/36</b></div>
-    <div class="key-grid">${[...letters].map(row).join('')}</div>
+    ${grid}
     <h3>Темы за клавиши</h3>
     ${themes.filter(t=>t.set===set).map(t=>`<button class="key-prize" data-action="theme" data-theme="${t.id}" aria-pressed="${prefs.theme===t.id}" ${n<t.goal?'disabled':''}>
       <i style="background:${t.color}"></i><b>${t.label}</b>
@@ -255,6 +284,7 @@ export function sheetContent(key,data,v,filter) {
     return [key==='rankings'?'Рейтинг':'Мои сделки','<p class="note" role="status">Обновляем данные…</p>'];
   }
   switch(key) {
+    case 'guide':return guideExample(data.result);
     case 'keyboard':return keySheet(v,data);
     case 'roll-bonuses':{
       const day=Math.floor(now/86400000), daily=bonusOf(day);
@@ -264,7 +294,7 @@ export function sheetContent(key,data,v,filter) {
         ${data.compact?`<div class="ug-compact-links">
           ${link('mutations','sparkle','Мутации',mutationProgress(v))}
           ${link('luck','star','Удача',`×${luck(v.luck)}`)}
-          ${link('feed','signal','Лента находок')}
+          ${link('feed','signal','Лента находок',liveBadge(v))}
         </div>`:''}
         ${link('daily-bonus','gift','Бонус дня',`«${esc(daily.symbol)}» ×1,3`)}
         ${link('events','bolt','События')}

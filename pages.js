@@ -1,6 +1,6 @@
 import { icon, art, coins, escape as esc, lengthText, money, luck, percent, countdown } from './icons.js';
 import { sampleSeal } from './spectacle.js';
-import { prefs, gameNow, newsUnread, showHint } from './local.js';
+import { prefs, gameNow, newsUnread, feedUnread } from './local.js';
 import { balance, rub } from './currency.js';
 import { avatar } from './game-art.js';
 import { grades, gradeOf, bonusOf, traitText } from './editions.js';
@@ -289,8 +289,8 @@ export function rollControls(v,remaining,busy=false) {
         aria-pressed="${n===count}" aria-label="×${n}${n>v.shop.multi?' · Открыть в магазине':''}">×${n}${n>v.shop.multi?icon('lock',13):''}</button>`).join('')}</div>
     <button class="ug-side" data-action="auto" ${disabled} aria-description="Автоматическая крутка">${icon('auto',21)}Авто</button>
     <button class="ug-side" data-action="${speed?'speed':'shop-section'}" data-section="energy" data-offer="fast" ${disabled}
-      aria-description="Быстрая крутка${speed?'':' · Открыть в магазине'}" aria-pressed="${fast}">
-      ${icon('fast',21)}<span>Турбо</span>
+      aria-description="Быстрая крутка${speed?'':' · Открыть в магазине'}" ${speed?`aria-pressed="${fast}"`:''}>
+      ${icon('fast',21)}<span>Турбо${speed?'':icon('lock',13)}</span>
     </button></div>
     <button data-action="${action}" class="roll-main primary" ${action==='roll'&&!full&&!low?`aria-description="Крутить ×${count}, ${spoken}"`:''}>
       <strong>${label}</strong>${sub?`<span class="cost">${sub}</span>`:''}
@@ -318,19 +318,43 @@ export function questLine(v) {
   const shortTitle={repeat:'Найди двойной знак',week:'30 круток за неделю'}[q.id]||q.title;
   return line('quests','target',shortTitle,`${q.progress} / ${q.goal}`);
 }
-export function playPage(v,remaining=0) {
+export function liveBadge(v,unread=feedUnread(v)) {
+  if(!v.online)return '';
+  return `<b class="live-badge">${unread?'<i class="live-dot" role="img" aria-label="Есть новые находки"></i>':''}LIVE</b>`;
+}
+export function guideNote(step,speech,skip=false,pose=['','hello','win','calm'][step]) {
+  return `<aside class="fn-note" data-frame="${pose}" aria-label="Саша · шаг ${step} из 3">
+    <div class="fn-picture" aria-hidden="true"></div>
+    <div class="fn-talk">
+      <div class="fn-top"><span class="fn-name">Саша</span>
+        <span class="fn-steps" aria-hidden="true">${[1,2,3].map(n=>`<i class="${n<=step?'on':''}"></i>`).join('')}</span>
+        ${skip?'<button class="fn-dismiss" data-action="guide-skip" aria-label="Без гида: пропустить обучение">Без гида</button>':''}
+      </div>
+      <p class="fn-line" ${skip?'id="roll-guide"':''} role="status">${speech}</p>
+    </div>
+  </aside>`;
+}
+export function guidePrompt(step,letter='',skip=true) {
+  if(step===1)return guideNote(1,'Жми <b>«Крутить»</b>! Первая буква или цифра ника откроет клавишу.',skip);
+  return guideNote(2,`Видишь <strong>«${esc(letter)}»</strong> в начале ника? Нажми <b>«Новая клавиша»</b> под ним.`,skip);
+}
+export function playPage(v,remaining=0,guide='') {
   const count=Object.values(v.mutationCounts||{}).filter(n=>n>0).length;
   const reward=v.quests.some(q=>!q.claimed && q.progress>=q.goal)||v.tree.ready||v.journal.ready;
-  return `<section class="play-page" aria-label="Крутки">
+  const unread=feedUnread(v);
+  return `<section class="play-page${guide?' fn-help':''}" aria-label="Крутки">
     <div class="top-tools">
       <button data-action="mutations" aria-label="Мутации: ${count} из ${mutations.length}">${icon('genome',23)}Мутации</button>
       <button data-action="luck">${icon('leaf',23)}<span>Удача <b id="hud-luck-value">×${luck(v.luck)}</b></span></button>
-      <button data-action="feed" aria-label="Лента находок">${icon('signal',23)}Лента</button>
+      <button data-action="feed" aria-haspopup="dialog" aria-label="${v.online?'LIVE · Лента находок':'Лента находок на устройстве'}"
+        ${unread?'aria-description="Есть новые находки"':''}>
+        ${icon('signal',23)}${liveBadge(v,unread)||'Лента'}</button>
       <button data-action="roll-bonuses" aria-label="Бонусы, события и улучшения">
         <span>${icon('gift',22)}${reward?'<i class="dot"></i>':''}<b class="ug-earned"></b></span>Бонусы
       </button>
     </div>
     <div id="stage" data-state="${v.last?.length?'result':'idle'}">${reveal(v)}</div>
+    ${guide?guidePrompt(guide==='start'?1:2,guide):''}
     ${rollGoal(v)}
     <div class="play-controls">${rollControls(v,remaining)}</div>
   </section>`;
@@ -393,11 +417,11 @@ function rollGoal(v) {
   const amount=seasonal?rub(q.cash):money(q.reward);
   const ready=left===0;
   const title=tab==='wheel'?'Задания и колесо':tab==='journal'?'Журнал достижений':'Задания';
-  const description=`Крутки ${period}: ${progress} из ${q.goal}. ${ready?'Выполнено. ':''}${q.xp>0?`Также +${q.xp} XP. `:''}Открыть «${title}»: ${q.title}`;
+  const description=`Задание на крутки ${period}: ${progress} из ${q.goal}. ${ready?'Выполнено. ':''}${q.xp>0?`Также +${q.xp} XP. `:''}Открыть «${title}»: ${q.title}`;
   return `<button type="button" class="ug-rhythm${ready?' is-ready':''}" data-action="roll-goal"
     data-tab="${tab}" data-id="${esc(q.id)}" aria-description="${esc(description)}"${tab==='journal'?' aria-haspopup="dialog"':''}>
     ${icon(ready?'check':tab==='journal'||tab==='badges'?'medal':'target',18)}
-    <span>${ready?'К награде':'Крутки'}</span> <b>${progress}/${q.goal}</b>
+    <span>${ready?'К награде':'Задание:'}</span> <b>${progress}/${q.goal}</b>
     <span class="ug-rhythm-track" aria-hidden="true"><i style="width:${100*progress/q.goal}%"></i></span>
     <strong>+${amount}</strong>${icon('right',16)}
   </button>`;
