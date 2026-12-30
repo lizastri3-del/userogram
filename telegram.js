@@ -17,8 +17,9 @@ export function showInvoice(url,done) {
   if(!canPay())throw Error('Обнови Telegram, чтобы открыть счёт.');
   tg.openInvoice(url,done);
 }
+export const gameLink = 'https://t.me/userogramapp?startapp';
 export function share(text,code='') {
-  const url='https://t.me/UserogramGameBot?startapp'+(/^[a-f0-9]{20}$/.test(code)?`=ref_${code}`:'');
+  const url=gameLink+(/^[a-f0-9]{20}$/.test(code)?`=ref_${code}`:'');
   if(supports('6.1')&&tg.openTelegramLink){
     tg.openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`);
     return;

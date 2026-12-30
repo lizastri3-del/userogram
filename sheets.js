@@ -12,7 +12,7 @@ import { gradeSheet, furnaceSheet } from './collection.js';
 import { gameArt, starMark, starPrice } from './game-art.js';
 import { newsSheet } from './news-ui.js';
 import { PRIZES, priceFor } from './engine.js';
-import { canExpand } from './telegram.js';
+import { canExpand, gameLink } from './telegram.js';
 import { handle, nameBadge, itemAttrs } from './pages.js';
 import { rarity } from './motion.js';
 import { treeSheet } from './tree-ui.js';
@@ -270,7 +270,7 @@ export function sheetContent(key,data,v,filter) {
           ${!deviceOffer()?.cards?note('Играл по прежнему адресу? Отправь /restore в личном чате с ботом и нажми «Найти прежние ники» на том же устройстве.'):''}`):''}
       ${v.online?btn('play-offline','Открыть местную коллекцию','secondary'):
         onlineAvailable()?btn('play-online','Войти в общий мир','primary'):
-        serverConfigured()?'<a class="primary wide bot-link" target="_blank" rel="noopener noreferrer" href="https://t.me/UserogramGameBot?startapp">Играть в Telegram</a>':''}
+        serverConfigured()?`<a class="primary wide bot-link" target="_blank" rel="noopener noreferrer" href="${gameLink}">Играть в Telegram</a>`:''}
       ${btn('close','Закрыть')}`];
     case 'odds': {
       const daily=bonusOf(Math.floor(now/86400000));

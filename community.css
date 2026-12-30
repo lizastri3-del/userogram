@@ -23,7 +23,7 @@
   display:block;padding:clamp(17px,3cqh,32px) 30% clamp(17px,3cqh,32px) clamp(16px,4cqw,32px);
   margin-bottom:8px;position:relative;font-size:14px;text-align:left;border-radius:18px;
   background:linear-gradient(105deg,#131d38 12%,#111a35c9 52%,#15204366),
-    url('assets/nebula.webp?v=2.4.3') center 40% / cover,var(--panel);
+    url('assets/nebula.webp?v=2.4.4') center 40% / cover,var(--panel);
 }
 .cm-feature .ug-art{position:absolute;right:2%;top:50%;transform:translateY(-50%);width:min(30%,160px);height:auto}
 .cm-prize .ic,.cm-summary .ic-crown{color:var(--gold)}
