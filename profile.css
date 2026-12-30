@@ -134,7 +134,7 @@
 .pf-guest bdi {font:700 clamp(12px,3.8vw,16px)/1.35 "JetBrains Mono",monospace;letter-spacing:-.04em}
 .pf-guest>span:first-of-type {font-weight:750;color:var(--tone);font-size:12px}
 .pf-guest-full {grid-template-columns:1fr auto;text-align:left;padding:18px;gap:16px;
-  background:linear-gradient(100deg,#191833e6,#26275457),url('assets/nebula.webp?v=2.6.4') center/cover}
+  background:linear-gradient(100deg,#191833e6,#26275457),url('assets/nebula.webp?v=2.6.5') center/cover}
 .pf-guest-full bdi {grid-column:1/-1;font-size:clamp(23px,8vw,35px)}
 .pf-guest-full>span:first-of-type {font-size:14px}
 #sheet[data-sheet=profile-preview] .pf-root>.pf-privacy {justify-self:start;background:var(--sub);padding-inline:12px;border-radius:12px}

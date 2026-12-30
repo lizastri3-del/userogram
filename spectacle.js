@@ -436,7 +436,7 @@ export function mountSky(parent,item,compact=false,outro=false) {
     }
     if(etched && t>=0 && !frugal) {
       if(!detail&&t<.42) {
-        const face=parent.querySelector('.ug-roll-plate,.uc-full:not(.uc-rolling)');
+        const face=parent.querySelector('.ug-roll-plate,.uc-full');
         if(face)detail=inscribe(face,theme,item.name.length);
       }
       detail?.draw(t);

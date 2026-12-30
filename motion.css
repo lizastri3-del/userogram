@@ -65,34 +65,127 @@
   mask-image:linear-gradient(black 3%,transparent 3% 97%,black 97%);
   opacity:.3;
 }
-#stage .uc-grid .uc-rolling[data-prize]::before {
-  background:
-    linear-gradient(90deg,transparent,var(--foil) 30%,#fff 50%,var(--foil) 70%,transparent) top/100% 1px no-repeat,
-    linear-gradient(90deg,transparent,var(--prism),var(--foil),transparent) bottom/100% 2px no-repeat,
-    radial-gradient(ellipse at 50% 140%,color-mix(in srgb,var(--prism) 44%,transparent),transparent 74%),
-    linear-gradient(180deg,color-mix(in srgb,var(--foil) 22%,transparent),#fff1 55%,#1113);
-}
-#stage .uc-grid .uc-rolling[data-prize]::after {opacity:.76}
+#stage .uc-grid .uc-rolling[data-prize]::before,
+#stage .uc-grid .uc-rolling[data-prize]::after {display:none}
 #stage .uc-grid.uc-count-1 .uc-rolling .uc-name {font-size:min(var(--uc-font),45cqh)}
 #stage .uc-grid .uc-rolling[data-prize] .uc-at {color:var(--foil)}
 #stage .uc-grid .uc-rolling[data-prize] .uc-locked {color:color-mix(in srgb,var(--foil) 26%,white)}
 #stage .uc-grid .uc-rolling[data-prize] .uc-hit {color:var(--foil)}
-#stage .uc-grid .uc-rolling[data-prize] .uc-name {
+#stage .uc-grid .uc-rolling[data-prize] .uc-name:not(.uf-twin) {
   text-shadow:0 2px 0 #070c18,0 0 .22em color-mix(in srgb,var(--prism) 62%,transparent);
 }
-#stage .ug-charge {
-  position:absolute;inset:0;display:grid;justify-items:center;align-items:start;
-  color:var(--foil);pointer-events:none;z-index:-1;overflow:clip;
-  background:radial-gradient(ellipse 52% 47% at 50% 50%,color-mix(in srgb,var(--foil) 26%,transparent),transparent 100%);
-}
-#stage .ug-charge>svg:first-child {position:absolute;width:100%;height:100%;opacity:0}
-#stage .ug-charge .ug-mark {height:24cqh;width:38cqw;position:relative}
 #stage .uc-grid:not(.uc-count-1) .uc-rolling::before {inset:7% 0}
 #stage .uc-grid:not(.uc-count-1) .uc-rolling::after {display:none}
 @container stage (height < 220px) {
   #stage .uc-grid.uc-count-1 .uc-rolling::before {inset:15% 0}
   #stage .uc-grid.uc-count-1 .uc-rolling::after {inset:11% 5%}
-  #stage .ug-charge .ug-mark {display:none}
+}
+
+/* В момент выдачи вся высота сцены принадлежит знаку и созвездию.
+   Свет за плашкой и искры над ней не меняют геометрию букв. */
+#app #stage[data-state=rolling] {overflow:clip}
+#app #stage>.uc-grid.uc-count-1 .uc-cell {
+  display:grid;place-items:center;transform:none;height:min(100cqh,118cqw,520px);
+}
+#stage .uc-grid .uc-lit {isolation:isolate}
+#stage .uc-grid .uc-lit .uc-rolling {z-index:1}
+#stage .uc-grid[data-braking] .uc-rolling {overflow:visible}
+#stage .uc-grid[data-braking] .ug-scan {display:none}
+#stage .uc-grid .uc-rolling {--trim:0%;--edge:19%;--curve:clamp(16px,5.6cqw,26px)}
+#stage .uc-grid .uc-rolling>.uf-etch,#stage .uc-grid .ug-charge {
+  position:absolute;inset:var(--edge) var(--trim);overflow:clip;
+  border-radius:var(--curve);pointer-events:none;z-index:-1;
+}
+#stage .uc-grid .ug-charge {
+  isolation:isolate;color:var(--foil);
+  background:
+    linear-gradient(111deg,#fff1,transparent 28% 74%,#fff1),
+    radial-gradient(ellipse 78% 89% at 86% 142%,color-mix(in srgb,var(--prism) 39%,transparent),transparent),
+    linear-gradient(178deg,color-mix(in srgb,var(--foil) 14%,#16171de8),#101116e6 64%,#1a1b22de);
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--foil) 49%,transparent),
+    inset 0 2px 4px #ffffff38,0 6px 21px #07091470,0 0 24px -6px var(--glow);
+}
+#stage .ug-charge::before,#stage .ug-charge::after {
+  content:"";position:absolute;inset:0 9% auto;height:1.5px;
+  background:linear-gradient(90deg,transparent,var(--foil),#fff,var(--prism),transparent);
+}
+#stage .ug-charge::after {
+  inset:auto 14% 0;height:2px;opacity:.72;
+  mask-image:repeating-linear-gradient(90deg,#000 0 5px,transparent 5px 8px);
+}
+#stage .ug-charge>.um-art {opacity:.65}
+#stage .ug-roll-flare {
+  position:absolute;inset:0;opacity:0;mix-blend-mode:screen;
+  background:linear-gradient(110deg,transparent 30%,var(--glow) 39%,#fff5 47%,#fff1 51%,transparent 61%),
+    radial-gradient(ellipse 17% 8% at 50% 0,#fff,var(--foil) 15%,transparent);
+}
+#stage .uc-grid .uc-rolling .uc-name {z-index:1}
+#app #stage .ug-signal .uc-name.uf-twin {
+  text-shadow:var(--uf-shift) 0 #ff408b,calc(0px - var(--uf-shift)) 0 #00edff,0 2px 5px #090a10;
+}
+#stage .uc-grid .uc-rolling .uc-name[data-uf-mirror]::after {
+  text-align:center;letter-spacing:0;transform-origin:50% 84%;
+  mask-image:linear-gradient(transparent 8%,black 78%);
+}
+#stage .uc-grid .uc-rolling[data-prize] .uc-locked {background:none}
+#stage .uc-grid .uc-rolling[data-prize] .uc-hit {
+  color:#fff;text-shadow:0 2px 3px #090a10,0 0 .13em #090a10,0 0 .27em var(--foil);
+}
+#stage .uc-grid .uc-rolling .uc-slot {text-align:center}
+#stage .uc-grid.uc-count-1 .uc-lit>.ug-sky {inset:0}
+#stage .uc-grid .ug-sky .uf-crown {
+  top:18%;mix-blend-mode:normal;width:min(23cqh,24cqw,109px);
+}
+#stage .uc-grid .uf-crown .ug-seal {opacity:.5;filter:blur(4px)}
+#stage .uc-grid .uf-crown .ug-mark {
+  position:absolute;inset:10% 3%;width:94%;height:80%;
+  filter:drop-shadow(0 1px 3px #090b18) drop-shadow(0 0 9px var(--fx-main));
+}
+#stage .uc-grid .ug-sky[data-frugal] .ug-mark {filter:none}
+#stage .uc-grid .ug-sky[data-frugal] .ug-seal {display:none}
+#stage .ug-roll-field {
+  pointer-events:none;position:absolute;top:50%;width:0;height:0;z-index:-1;
+  color:var(--foil);transform:scale(.88);
+}
+#stage .ug-roll-field .ug-roll-spark {margin:-.05em;opacity:0}
+#stage .ug-roll-field .ug-roll-spark:nth-child(3n) {color:var(--prism)}
+#stage .ug-roll-field .ug-roll-pulse {
+  position:absolute;inset:-2.2em auto auto -2.2em;width:4.4em;height:4.4em;
+  background:url('assets/nova.webp?v=2.6.5') 0 0/400% 300% no-repeat;
+  opacity:0;mix-blend-mode:screen;pointer-events:none;
+}
+#stage .uc-lit:has(.ug-sky[data-frugal]) .ug-roll-pulse {display:none}
+#stage .ug-roll-readout {
+  position:absolute;display:flex;align-items:center;gap:8px;
+  top:calc(100% - var(--edge) + clamp(6px,6cqh,14px));pointer-events:none;
+  padding:5px 12px;color:#f6f7fa;border-radius:20px;white-space:nowrap;
+  font-size:clamp(12px,3.55cqw,15px);line-height:1.25;font-weight:720;
+  font-variant-numeric:tabular-nums;background:#111217ed;
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--foil) 30%,transparent),0 2px 10px #08080d66;
+}
+#stage .ug-roll-readout::before {
+  content:"";width:6px;height:6px;border-radius:50%;background:var(--foil);box-shadow:0 0 9px var(--foil);
+}
+#stage .ug-roll-readout b {display:none;color:var(--foil);font-weight:800}
+#stage .uc-cell[data-landed] .ug-roll-readout b {display:block}
+#stage .ug-roll-readout b::before {content:"·";margin-right:8px;color:#e3e5ed93}
+#stage .uc-grid:not(.uc-count-1) .uc-cell {overflow:clip}
+#stage .uc-grid:not(.uc-count-1) .uc-lit>.ug-sky {
+  inset:0;z-index:0;opacity:1;mix-blend-mode:normal;border-radius:16px;
+  mask-image:linear-gradient(90deg,transparent,black 10% 90%,transparent);
+}
+#stage .uc-grid:not(.uc-count-1) .uc-rolling {--edge:7%;--curve:14px;--trim:8%}
+#stage .uc-grid:not(.uc-count-1) .ug-charge {opacity:.83;background-color:#13151db3}
+#stage .uc-grid:not(.uc-count-1) .ug-roll-field {transform:scale(.56)}
+@container stage (height < 250px) {
+  #stage .uc-grid.uc-count-1 .ug-roll-readout {padding-block:3px;top:84%;font-size:11px}
+  #stage .uc-grid.uc-count-1 .ug-sky .uf-crown {display:block;width:21cqh}
+}
+@container stage (height < 145px) {
+  #stage .uc-grid.uc-count-1 .ug-roll-readout {display:none}
+}
+@media (prefers-reduced-motion:reduce) {
+  #stage .uc-grid :is(.ug-roll-field,.ug-roll-flare,.uf-etch) {display:none}
 }
 
 /* Печать, которая остаётся на находке. За пределами её прямоугольника

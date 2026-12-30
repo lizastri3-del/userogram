@@ -1,9 +1,10 @@
 import { grades, gradeOf } from './editions.js';
 import { stageName, nameSize } from './cards.js';
 import { mutationOf } from './mutations.js';
-import { lightOf } from './spectacle.js';
+import { lightOf, mountSky, framePressure } from './spectacle.js';
 import { mutationArt, prizeMark } from './mutation-art.js';
 import { isDiscovery } from './discovery.js';
+import { lengthText, percent } from './icons.js';
 
 export const rarity=item=>grades[gradeOf(item)];
 // Масштабируем только анимации выдачи. Часы игры и задержка сети не меняются.
@@ -18,6 +19,55 @@ const pose=(zoom,y=0)=>`translate3d(0,${y}px,0) scale(${zoom})`;
 const alphabet='abcdefghjkmnpqrstuvwxyz234567890';
 const shift=steps=>`translate3d(0,${-steps*100}%,0)`;
 const done=motion=>motion.finished.catch(()=>{}); // отмена при закрытии
+const clamp=n=>Math.min(1,Math.max(0,n));
+
+// Центр эффекта движется с буквой даже при повороте экрана. Внутри барабана
+// полоска обрезана маской, поэтому искры лежат рядом с ней, на том же шрифте.
+function sparks(host,focus,count,bright){
+  const field=document.createElement('span');
+  field.className='ug-roll-field';
+  field.setAttribute('aria-hidden','true');
+  field.style.left=`calc(50% + ${focus+1-count/2}ch + .035em)`;
+  host.append(field);
+  const compact=!!host.closest('.uc-grid:not(.uc-count-1)');
+  const total=bright?(compact?10:24):(compact?5:9);
+  const pulse=bright&&!compact?document.createElement('i'):null;
+  if(pulse){
+    pulse.className='ug-roll-pulse';
+    field.append(pulse);
+  }
+  // Декоративные траектории не потребляют случайные числа игры.
+  const points=Array.from({length:total},(_,i)=>{
+    const node=document.createElement('i');
+    node.className='ug-roll-spark';
+    field.append(node);
+    return {node,angle:i*2.4,seed:(i*37+count*7)%101/101};
+  });
+  let tile=-1;
+  return (time,slow)=>{
+    if(time>=1){field.remove();return;}
+    const pull=clamp(1+time),burst=clamp(time);
+    if(pulse&&!slow&&time>=0){
+      const index=Math.min(11,Math.floor(burst*12));
+      if(tile!==index){
+        tile=index;
+        pulse.style.backgroundPosition=`${tile%4*100/3}% ${Math.floor(tile/4)*50}%`;
+      }
+      pulse.style.opacity=.82*(1-burst*burst);
+    }
+    for(let i=0;i<points.length;i++){
+      const {node,angle,seed}=points[i];
+      if(slow&&i>=total/2){node.hidden=true;continue;}
+      const phase=(seed+pull*1.75)%1;
+      const a=angle+(time<0?(pull-1)*(2+seed):burst*.28);
+      const radius=time<0?1.38-phase*.98:.42+seed*.5+(.88+seed*.46)*(1-(1-burst)**3);
+      const x=Math.cos(a)*radius,y=Math.sin(a)*radius*.86+burst*burst*.38;
+      const scale=(.65+seed)*(time<0?.7:1-burst*.5);
+      node.style.opacity=time<0?Math.sin(phase*Math.PI)*Math.cbrt(pull):(1-burst)**1.5;
+      node.style.transform=`translate(${x}em,${y}em) rotate(${a}rad) scale(${scale})`;
+    }
+  };
+}
 
 export function beginRoll(stage,count,{fast,signal,tick,light}) {
   const outgoing=stage.firstElementChild;
@@ -25,7 +75,7 @@ export function beginRoll(stage,count,{fast,signal,tick,light}) {
   const launch=fast?138:780;
   const period=fast?300:435, brake=fast?255:765, snap=fast?55:100;
   const motions=new Set();
-  let stopped=false;
+  let stopped=false,frame;
   function run(node,frames,{duration,delay=0,...options}){
     // Петля и торможение должны иметь одну скорость в точке перехода.
     const motion=node.animate(frames,{...options,duration:rollTime(duration),delay:rollTime(delay)});
@@ -36,8 +86,11 @@ export function beginRoll(stage,count,{fast,signal,tick,light}) {
     if(stopped)return;
     stopped=true;
     signal.removeEventListener('abort',stop);
+    cancelAnimationFrame(frame);
     for(const motion of motions)motion.cancel();
     motions.clear();
+    for(const row of rows)row.scene?.remove();
+    grid.querySelectorAll('.ug-charge,.ug-roll-field,.ug-roll-readout,.ug-scan,.uc-gleam').forEach(el=>el.remove());
     outgoing?.remove();
     dust.remove();
     grid.querySelectorAll('.uc-leaving').forEach(slot=>slot.remove());
@@ -167,7 +220,7 @@ export function beginRoll(stage,count,{fast,signal,tick,light}) {
     }
   }
 
-  async function land({slot,strip,motion,loop,phase},char,coast,impact){
+  async function land({slot,strip,motion,loop,phase},char,coast,impact,held){
     // Keep the current pair of glyphs. Coast and brake on a single timeline:
     // the first tangent matches the loop speed, the last tangent is horizontal.
     const offset=Math.floor(phase),fraction=phase-offset;
@@ -189,75 +242,123 @@ export function beginRoll(stage,count,{fast,signal,tick,light}) {
     slot.classList.add('uc-locked','uc-hit');
     slowing.cancel();
     tick('lock');
-    const recoil=run(slot,impact?[
+    const recoil=run(slot,held?[
+      {transform:`${shift(travel)} rotate(-7deg) scale(1.31)`},
+      {transform:'translateY(3%) rotate(2deg) scale(.93)',offset:.33},
+      {transform:'translateY(0) scale(1.025)',offset:.65},
+      {transform:shift(0)}
+    ]:impact?[
       {transform:`${shift(travel)} scale(.96,1.05)`},
       {transform:'translateY(3%) scale(1.05,.94)',offset:.42},
       {transform:shift(0)}
-    ]:[{transform:shift(travel)},{transform:shift(0)}],{duration:snap,easing:ease});
+    ]:[{transform:shift(travel)},{transform:shift(0)}],{duration:held&&impact?(fast?116:330):snap,easing:ease});
     done(recoil).then(()=>slot.classList.remove('uc-hit'));
   }
 
-  // Запускаем только после ответа игры. Знак поднимается из барабана
-  // в такт торможению, штрихи сходятся к последней паре букв.
-  function charge(host,item,shine,until){
+  // У каждой строки свои часы. Нулевая точка — фактическая остановка
+  // последнего символа: отражение никогда не копирует прокручиваемую ленту.
+  function charge({host,item,reels},shine,focus,until,span){
     const face=host.parentElement;
+    const cell=face.parentElement;
     const compact=rows.length>1;
-    const trail=document.createElement('span');
-    trail.className='ug-charge';
-    trail.setAttribute('aria-hidden','true');
-    face.style.setProperty('--foil',shine.main);
-    face.style.setProperty('--prism',shine.second);
-    face.dataset.prize=shine.crest;
-    const lines=`<path d="M5 31 120 62M37 50 110 68M-18 77 91 82M5 140 118 105M34 151 130 106M50 21 146 66" />
-      <path d="M33 8 103 51 77 38ZM-5 107 85 95 25 100ZM142 114 89 153 104 136Z" fill="currentColor"/>
-      <circle cx="69" cy="68" r="2"/><circle cx="130" cy="120" r="2"/>`;
-    trail.innerHTML=`<svg viewBox="0 0 360 170" preserveAspectRatio="none" fill="none" stroke="currentColor">
-        ${lines}<g transform="translate(360) scale(-1 1)">${lines}</g></svg>
-      ${compact?'':mutationArt(item)+prizeMark(shine.crest,item)}`;
-    face.prepend(trail);
-    const rays=trail.firstElementChild;
-    run(rays,[
-      {opacity:0,transform:'scale(1.56,1.32)'},
-      {opacity:.85,offset:.46},{opacity:.36,transform:'scale(.81,.8)'}
-    ],{duration:until,fill:'both',easing:'ease-in'});
-    if(!compact&&shine.crest==='mutation'){
-      const motif=trail.querySelector('.um-art');
-      run(motif,[
-        {opacity:0,transform:'scale(1.49) rotate(9deg)'},
-        {opacity:.85,offset:.49},{opacity:.44,transform:'scale(1)'}
-      ],{duration:until,fill:'both',easing:ease});
+    const n=reels.length,held=reels[focus].slot;
+    const field=sparks(host,focus,n,!!shine);
+    let sky,flare,odds;
+    if(shine){
+      cell.classList.add('uc-lit');
+      face.style.setProperty('--foil',shine.main);
+      face.style.setProperty('--prism',shine.second);
+      face.dataset.prize=shine.crest;
+      sky=mountSky(cell,item,compact);
+      const plate=document.createElement('span');
+      plate.className='ug-charge';
+      plate.setAttribute('aria-hidden','true');
+      plate.innerHTML=(compact?'':mutationArt(item))+'<i class="ug-roll-flare"></i>';
+      face.prepend(plate);
+      flare=plate.lastElementChild;
+      run(plate,[{opacity:0,transform:'scaleX(1.05)'},{opacity:1,transform:'none'}],
+        {duration:until*.49,easing:ease,fill:'both'});
+      if(!compact){
+        face.style.setProperty('--trim',`${Math.min(27,Math.max(2,42-(n+1)*nameSize(n)*.306))}%`);
+        const crown=cell.querySelector('.uf-crown');
+        crown.style.setProperty('--prism',shine.second);
+        crown.insertAdjacentHTML('beforeend',prizeMark(shine.crest,item));
+      }
     }
-    if(!compact)run(trail.lastElementChild,[
-      {opacity:0,transform:'translateY(90%) rotate(-18deg) scale(.25)'},
-      {opacity:1,transform:'translateY(-8%) rotate(5deg) scale(1.09)',offset:.7},
-      {opacity:1,transform:'none'}
-    ],{duration:until,fill:'both',easing:ease});
-    return rays;
+    if(!compact){
+      const info=document.createElement('span');
+      info.className='ug-roll-readout';
+      info.setAttribute('aria-hidden','true');
+      info.textContent=lengthText(n);
+      face.append(info);
+      run(info,[{opacity:0,transform:pose(.93,6)},{opacity:1,transform:pose(1)}],
+        {duration:until*.36,easing:ease,fill:'both'});
+      const p=item.probability;
+      if(p>0&&p<=1){
+        odds=document.createElement('b');
+        const inverse=1/p;
+        odds.textContent=p<=.05&&Math.abs(Math.round(inverse)-inverse)<1e-8?
+          `1 из ${Math.round(inverse).toLocaleString('ru-RU')}`:percent(p);
+        info.append(odds);
+      }
+    }
+    const start=performance.now();
+    let hit,spent=false;
+    function draw(now,slow){
+      if(spent)return;
+      const t=hit==null?Math.min(-.001,(now-start)/rollTime(until)-1):clamp((now-hit)/rollTime(span));
+      // Когда соседняя строка ещё крутится, держим послесвечение на месте.
+      // Все строки одновременно передают его итоговым карточкам в stop().
+      sky?.draw(t<0?t*2.5:Math.min(t,.999),slow);
+      const phase=t<0?t:t*(shine?880/610:1);
+      field(phase,slow);
+      if(t<0&&!slow){
+        const pull=clamp(1+t*1.85);
+        held.style.transform=`rotate(${Math.sin(t*12)*pull*6}deg) scale(${1+pull*.19})`;
+      }
+      if(t>=1)spent=true;
+    }
+    return {
+      draw,
+      land(){
+        hit=performance.now();
+        held.style.transform='';
+        cell.dataset.landed='';
+        if(odds)run(odds,[{opacity:0,transform:pose(.86,4)},{opacity:1,transform:pose(1)}],
+          {duration:span*.36,easing:ease,fill:'both'});
+        if(flare)return run(flare,[
+          {transform:'translateX(-104%)',opacity:0},
+          {opacity:.94,offset:.13},{opacity:.76,offset:.55},
+          {transform:'translateX(104%)',opacity:0,offset:.87},
+          {transform:'translateX(104%)',opacity:0}
+        ],{duration:span,fill:'both'});
+      },
+      remove(){sky?.remove();held.style.transform='';}
+    };
   }
 
-  async function revealRow({item,host,reels},index,spread){
+  async function revealRow(row,index,spread){
+    const {item,host,reels}=row;
     const shine=lightOf(item);
     const level=isDiscovery(item)?shine.level:0;
     const tone=shine?.main||mutationOf(item)?.color||rarity(item).color;
     if(level||gradeOf(item))host.style.setProperty('--spin-ink',tone);
     const last=spread+index*(fast?25:52);
-    const rays=light&&shine&&charge(host,item,shine,brake+last);
-    const center=(reels.length-1)/2;
-    const step=Math.min(fast?32:92,spread/Math.max(1,Math.floor(center)));
+    const duration=(fast?[75,100,125,160]:[125,160,200,240])[level];
+    const span=shine?(fast?270:800):duration;
+    const focus=Math.floor((reels.length-1)/2);
+    const step=spread/Math.max(1,reels.length-1-focus);
+    if(light)row.scene=charge(row,shine,focus,brake+last,span);
     await Promise.all(reels.map((reel,j)=>{
       // Short and long names finish in row order, even in a mixed batch.
-      const coast=last-Math.min(j,reels.length-1-j)*step;
-      return land(reel,item.name[j],coast,!!rays);
+      const coast=Math.max(0,last-Math.abs(j-focus)*step);
+      return land(reel,item.name[j],coast,!!(light&&shine),light&&j===focus);
     }));
     if(stopped)return;
 
-    // The last detent and the accent overlap. No separate reveal timeout.
-    const duration=(fast?[75,100,125,160]:[125,160,200,240])[level];
-    const peak=rays?Math.min(reels.length>=8?1.048:1.088,1.045+level*.014):[1.012,1.024,1.033,1.04][level];
-    if(rays)run(rays,[
-      {opacity:.36,transform:'scale(.81,.8)'},{opacity:.92,offset:.35},
-      {opacity:0,transform:'scale(1.22,1.1)'}
-    ],{duration,fill:'both',easing:ease});
+    if(index===rows.length-1)tick('reveal');
+    const sweep=row.scene?.land();
+    const peak=sweep?Math.min(reels.length>=8?1.048:1.088,1.045+level*.014):[1.012,1.024,1.033,1.04][level];
     if(light){
       const gleam=document.createElement('i');
       gleam.className='uc-gleam';
@@ -267,7 +368,7 @@ export function beginRoll(stage,count,{fast,signal,tick,light}) {
     }
     const accent=run(host,[{transform:pose(1),easing:ease},{transform:pose(peak),offset:.36,easing:ease},
       {transform:pose(1)}],{duration});
-    await done(accent);
+    await done(sweep||accent);
   }
 
   async function settle(items){
@@ -281,10 +382,21 @@ export function beginRoll(stage,count,{fast,signal,tick,light}) {
       reel.phase=(reel.motion.effect.getComputedTiming().progress??0)*reel.loop.length;
     }
     run(dust,[{opacity:1},{opacity:0}],{duration:brake,fill:'forwards'});
-    const rings=Math.max(...rows.map(row=>Math.floor((row.reels.length-1)/2)));
+    const rings=Math.max(...rows.map(row=>Math.floor(row.reels.length/2)));
     const spread=Math.min(fast?96:276,rings*(fast?32:92));
-    await Promise.all(rows.map((row,i)=>revealRow(row,i,spread)));
-    if(!stopped)tick('reveal');
+    const landing=rows.map((row,i)=>revealRow(row,i,spread));
+    if(light){
+      const start=performance.now(),pressure=framePressure(start);
+      function draw(now){
+        if(stopped)return;
+        const slow=pressure(now);
+        for(const row of rows)row.scene?.draw(now,slow);
+        frame=requestAnimationFrame(draw);
+      }
+      draw(start);
+    }
+    await Promise.all(landing);
+    cancelAnimationFrame(frame);
   }
   return {settle,stop};
 }
