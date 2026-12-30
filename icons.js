@@ -1,4 +1,4 @@
-import {price} from './currency.js';
+import {price,UNIT} from './currency.js';
 
 // One stroke family for the game controls. All text outside this module is escaped separately.
 const shapes = {
@@ -56,6 +56,10 @@ export const art = (name,size=22) => `<img class="art art-${name}" src="assets/$
 export const escape = value => String(value??'').replace(/[<>"'&]/g,s=>({'<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','&':'&amp;'}[s]));
 export const money = price;
 export const coins = n => `<span class="coins">${money(n)}</span>`;
+// В группе суммируем начисления в целых ₽. Цена в старых единицах
+// может быть периодической дробью, когда выкуп включает бонус дерева.
+export const saleTotal = list => list.reduce((sum,item) =>
+  sum + (item.priceRubles ?? Math.round(item.price * UNIT)), 0) / UNIT;
 const chanceNumber = new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2});
 // Редкий, но возможный исход не должен выглядеть как невозможный.
 export const percent = n => n>0&&n<.0001 ? '<0,01%' : chanceNumber.format(100*n)+'%';

@@ -7,12 +7,47 @@ import { isDiscovery } from './discovery.js';
 import { lengthText, percent } from './icons.js';
 
 export const rarity=item=>grades[gradeOf(item)];
-// Масштабируем только анимации выдачи. Часы игры и задержка сети не меняются.
-export const rollTime=ms=>ms*11/10;
-// Для «Меньше движения» результат виден сразу. Повторный запуск
-// доступен с той же частотой, что и при прокрутке барабанов.
+// Барабаны 2.4.5: длительность, задержанные позиции (с единицы) и время
+// первой из двух остановок. У двух разных сцен одинаковая длительность.
+const scenes=[
+  {duration:6000,wait:[1,4],first:3650},
+  {duration:7100,wait:[7,4],first:4220},
+  {duration:7100,wait:[4,7],first:4000},
+  {duration:6100,wait:[6,3],first:3710},
+  {duration:5000,wait:[3],span:5},
+  {duration:4100,wait:[]}
+];
+const single={duration:3420,wait:[1]};
+const pair={duration:4410,wait:[1,2],span:2,first:1930};
+export const rollTime=(ms,fast=false)=>fast?ms/4:ms;
+
+// Сцену выбираем один раз на всю серию уже после выдачи ников сервером.
+// Этот выбор не зависит от цены и не использует генератор розыгрыша.
+export function rollPlan(items,fast=false,variant){
+  const length=items.length===1?items[0].name.length:0;
+  const scene=length===1?single:length===2?pair:
+    scenes[variant]??scenes[Math.floor(Math.random()*scenes.length)];
+  return items.map(({name},row)=>{
+    const n=name.length,units=Math.min(n,8);
+    const at=ms=>rollTime(ms+115*row,fast);
+    const ready=250+175*units,start=ready+275,reveal=scene.duration-880;
+    const position=k=>Math.round((k-1)*(n-1)/((scene.span||8)-1));
+    const held=n===1?[0]:[...new Set(scene.wait.map(position))];
+    const focus=held.at(-1)??n-1;
+    const regular=n-held.length;
+    const sweep=held.length?195*Math.max(0,units-held.length-1):reveal-start;
+    const step=regular>1?sweep/(regular-1):195;
+    let order=0;
+    const locks=Array.from({length:n},(_,i)=>at(
+      i===focus?reveal:held.includes(i)?scene.first:start+step*order++
+    ));
+    return {ready:at(ready),locks,focus,end:at(scene.duration)};
+  });
+}
+
+// При «Меньше движения» показываем ответ сразу, сохраняя защиту от повторов.
 export const spinInterval=fast=>fast?500:1850;
-// С версии 2.5.0 бывшая «Легендарная» ступень носит имя «Частота».
+// От «Легендарного» и выше действует защита выдачи.
 export const protectedRoll=items=>items.some(item=>gradeOf(item)>=3);
 const ease='cubic-bezier(.22,.75,.22,1)';
 const pose=(zoom,y=0)=>`translate3d(0,${y}px,0) scale(${zoom})`;
@@ -69,16 +104,16 @@ function sparks(host,focus,count,bright){
   };
 }
 
-export function beginRoll(stage,count,{fast,signal,tick,light}) {
+export function beginRoll(stage,count,{fast,signal,tick,light,variant}) {
+  const started=performance.now();
   const outgoing=stage.firstElementChild;
   const repeat=stage.dataset.state==='result'||stage.dataset.state==='sample';
-  const launch=fast?138:780;
-  const period=fast?300:435, brake=fast?255:765, snap=fast?55:100;
+  const launch=rollTime(600,fast);
+  const period=fast?330:478.5, snap=fast?55:100, travel=.045;
   const motions=new Set();
-  let stopped=false,frame;
-  function run(node,frames,{duration,delay=0,...options}){
-    // Петля и торможение должны иметь одну скорость в точке перехода.
-    const motion=node.animate(frames,{...options,duration:rollTime(duration),delay:rollTime(delay)});
+  let stopped=false,frame,finish;
+  function run(node,frames,options){
+    const motion=node.animate(frames,options);
     motions.add(motion);
     return motion;
   }
@@ -87,6 +122,7 @@ export function beginRoll(stage,count,{fast,signal,tick,light}) {
     stopped=true;
     signal.removeEventListener('abort',stop);
     cancelAnimationFrame(frame);
+    finish?.();
     for(const motion of motions)motion.cancel();
     motions.clear();
     for(const row of rows)row.scene?.remove();
@@ -123,7 +159,7 @@ export function beginRoll(stage,count,{fast,signal,tick,light}) {
   const y=focus?focus.y+focus.height/2-target.y-target.height/2:0;
   // Разгон и ход барабанов идут одновременно с запросом в общий мир.
   // До ответа ни один цвет или знак не подсказывает будущую находку.
-  const entry=run(grid,[
+  run(grid,[
     {transform:pose(.91,y),opacity:0,easing:ease},
     {transform:pose(1.015),opacity:1,offset:fast?.65:.24,easing:ease},
     {transform:pose(1),opacity:1}
@@ -220,28 +256,33 @@ export function beginRoll(stage,count,{fast,signal,tick,light}) {
     }
   }
 
-  async function land({slot,strip,motion,loop,phase},char,coast,impact,held){
-    // Keep the current pair of glyphs. Coast and brake on a single timeline:
-    // the first tangent matches the loop speed, the last tangent is horizontal.
+  // Пока до остановки далеко, повторяем короткую ленту из шести букв.
+  // Начинаем замедление с текущего символа и скорости этой ленты.
+  function brake(reel,char,duration){
+    const {strip,motion,loop}=reel;
+    const phase=motion.effect.getComputedTiming().progress*loop.length;
     const offset=Math.floor(phase),fraction=phase-offset;
     const speed=loop.length/period;
-    const start=fraction+speed*coast;
-    const steps=Math.round(start+speed*brake/2);
-    const travel=.045;
-    const slope=speed*brake/(steps+travel-start);
+    const steps=Math.max(1,Math.round(fraction+speed*duration/2));
+    const slope=speed*duration/(steps+travel-fraction);
     const letters=Array.from({length:steps},(_,i)=>loop[(offset+i)%loop.length]);
     strip.textContent=[...letters,char].join('\n');
     motion.cancel();
-    const frames=[{transform:shift(start),offset:coast/(brake+coast),
-      easing:`cubic-bezier(.333333,${slope/3},.666667,1)`},{transform:shift(steps+travel)}];
-    if(coast)frames.unshift({transform:shift(fraction),offset:0});
-    const slowing=run(strip,frames,{duration:brake+coast,fill:'both'});
-    await done(slowing);
-    if(stopped)return;
+    reel.slowing=true;
+    reel.motion=run(strip,[
+      {transform:shift(fraction),easing:`cubic-bezier(.333333,${slope/3},.666667,1)`},
+      {transform:shift(steps+travel)}
+    ],{duration,fill:'both'});
+  }
+
+  function land(reel,char,impact,held){
+    const {slot,motion}=reel;
+    reel.locked=true;
     slot.textContent=char;
     slot.classList.add('uc-locked','uc-hit');
-    slowing.cancel();
+    motion.cancel();
     tick('lock');
+    if(stopped)return;
     const recoil=run(slot,held?[
       {transform:`${shift(travel)} rotate(-7deg) scale(1.31)`},
       {transform:'translateY(3%) rotate(2deg) scale(.93)',offset:.33},
@@ -251,12 +292,11 @@ export function beginRoll(stage,count,{fast,signal,tick,light}) {
       {transform:`${shift(travel)} scale(.96,1.05)`},
       {transform:'translateY(3%) scale(1.05,.94)',offset:.42},
       {transform:shift(0)}
-    ]:[{transform:shift(travel)},{transform:shift(0)}],{duration:held&&impact?(fast?116:330):snap,easing:ease});
+    ]:[{transform:shift(travel)},{transform:shift(0)}],{duration:held&&impact?rollTime(360,fast):snap,easing:ease});
     done(recoil).then(()=>slot.classList.remove('uc-hit'));
   }
 
-  // У каждой строки свои часы. Нулевая точка — фактическая остановка
-  // последнего символа: отражение никогда не копирует прокручиваемую ленту.
+  // Ноль эффекта — остановка последней буквы в своей строке.
   function charge({host,item,reels},shine,focus,until,span){
     const face=host.parentElement;
     const cell=face.parentElement;
@@ -302,11 +342,11 @@ export function beginRoll(stage,count,{fast,signal,tick,light}) {
         info.append(odds);
       }
     }
-    const start=performance.now();
-    let hit,spent=false;
-    function draw(now,slow){
-      if(spent)return;
-      const t=hit==null?Math.min(-.001,(now-start)/rollTime(until)-1):clamp((now-hit)/rollTime(span));
+    const lead=Math.min(until,rollTime(1750,fast));
+    let spent=false;
+    function draw(age,slow){
+      if(spent||age < -lead)return;
+      const t=age<0?age/lead:clamp(age/span);
       // Когда соседняя строка ещё крутится, держим послесвечение на месте.
       // Все строки одновременно передают его итоговым карточкам в stop().
       sky?.draw(t<0?t*2.5:Math.min(t,.999),slow);
@@ -321,7 +361,6 @@ export function beginRoll(stage,count,{fast,signal,tick,light}) {
     return {
       draw,
       land(){
-        hit=performance.now();
         held.style.transform='';
         cell.dataset.landed='';
         if(odds)run(odds,[{opacity:0,transform:pose(.86,4)},{opacity:1,transform:pose(1)}],
@@ -337,26 +376,22 @@ export function beginRoll(stage,count,{fast,signal,tick,light}) {
     };
   }
 
-  async function revealRow(row,index,spread){
-    const {item,host,reels}=row;
+  function prepareRow(row,plan){
+    const {item,host}=row;
     const shine=lightOf(item);
-    const level=isDiscovery(item)?shine.level:0;
+    row.shine=shine;
+    row.level=isDiscovery(item)?shine.level:0;
     const tone=shine?.main||mutationOf(item)?.color||rarity(item).color;
-    if(level||gradeOf(item))host.style.setProperty('--spin-ink',tone);
-    const last=spread+index*(fast?25:52);
-    const duration=(fast?[75,100,125,160]:[125,160,200,240])[level];
-    const span=shine?(fast?270:800):duration;
-    const focus=Math.floor((reels.length-1)/2);
-    const step=spread/Math.max(1,reels.length-1-focus);
-    if(light)row.scene=charge(row,shine,focus,brake+last,span);
-    await Promise.all(reels.map((reel,j)=>{
-      // Short and long names finish in row order, even in a mixed batch.
-      const coast=Math.max(0,last-Math.abs(j-focus)*step);
-      return land(reel,item.name[j],coast,!!(light&&shine),light&&j===focus);
-    }));
-    if(stopped)return;
+    if(row.level||gradeOf(item))host.style.setProperty('--spin-ink',tone);
+    const last=plan.locks[plan.focus];
+    if(light)row.scene=charge(row,shine,plan.focus,last-plan.ready,plan.end-last);
+  }
 
+  function revealRow(row,index){
+    const {host,reels,level}=row;
+    const duration=(fast?[75,100,125,160]:[125,160,200,240])[level];
     if(index===rows.length-1)tick('reveal');
+    if(stopped)return;
     const sweep=row.scene?.land();
     const peak=sweep?Math.min(reels.length>=8?1.048:1.088,1.045+level*.014):[1.012,1.024,1.033,1.04][level];
     if(light){
@@ -366,37 +401,63 @@ export function beginRoll(stage,count,{fast,signal,tick,light}) {
       run(gleam,[{opacity:0,transform:'scaleX(.25)'},{opacity:[.36,.62,.8,1][level],offset:.3},
         {opacity:0,transform:'scaleX(1)'}],{duration,easing:ease});
     }
-    const accent=run(host,[{transform:pose(1),easing:ease},{transform:pose(peak),offset:.36,easing:ease},
+    run(host,[{transform:pose(1),easing:ease},{transform:pose(peak),offset:.36,easing:ease},
       {transform:pose(1)}],{duration});
-    await done(sweep||accent);
   }
 
   async function settle(items){
     if(stopped)return;
-    await done(entry);
-    if(stopped)return;
-    fit(items);
-    grid.setAttribute('data-braking','');
-    // Read every loop on the same document frame, before changing any text.
-    for(const {reels} of rows)for(const reel of reels){
-      reel.phase=(reel.motion.effect.getComputedTiming().progress??0)*reel.loop.length;
-    }
-    run(dust,[{opacity:1},{opacity:0}],{duration:brake,fill:'forwards'});
-    const rings=Math.max(...rows.map(row=>Math.floor(row.reels.length/2)));
-    const spread=Math.min(fast?96:276,rings*(fast?32:92));
-    const landing=rows.map((row,i)=>revealRow(row,i,spread));
-    if(light){
-      const start=performance.now(),pressure=framePressure(start);
+    const plans=rollPlan(items,fast,variant);
+    const first=Math.min(...plans.map(p=>p.ready));
+    // Быстрый ответ укладывается в разгон. При задержке сети нейтральные
+    // барабаны продолжают вращение, затем каждая буква получает свою паузу.
+    const received=performance.now(),origin=Math.max(started,received-first);
+    const pressure=framePressure(received);
+    const slowing=rollTime(765,fast),lastBrake=rollTime(1500,fast);
+    let fitted=false;
+    return new Promise((resolve,reject)=>{
+      finish=resolve;
       function draw(now){
         if(stopped)return;
-        const slow=pressure(now);
-        for(const row of rows)row.scene?.draw(now,slow);
-        frame=requestAnimationFrame(draw);
+        try {
+          // Все моменты отсчитываем от начала, чтобы не складывать ошибки
+          // соседних кадров и не удлинять крутку на медленных устройствах.
+          const time=now-origin,slow=pressure(now);
+          if(!fitted&&time>=first){
+            fit(items);
+            fitted=true;
+            grid.setAttribute('data-braking','');
+            run(dust,[{opacity:1},{opacity:0}],{duration:slowing,fill:'forwards'});
+          }
+          for(let i=0;i<rows.length;i++){
+            const row=rows[i],plan=plans[i];
+            if(time<plan.ready)continue;
+            if(!row.prepared){
+              prepareRow(row,plan);
+              row.prepared=true;
+            }
+            for(let j=0;j<row.reels.length;j++){
+              const reel=row.reels[j];
+              if(reel.locked)continue;
+              const left=plan.locks[j]-time,held=j===plan.focus;
+              if(left<=0)land(reel,row.item.name[j],light&&row.shine,light&&held);
+              else if(!reel.slowing&&left<=(held?lastBrake:slowing))brake(reel,row.item.name[j],left);
+              if(stopped)return;
+            }
+            const age=time-plan.locks[plan.focus];
+            if(age>=0&&!row.landed){
+              row.landed=true;
+              revealRow(row,i);
+              if(stopped)return;
+            }
+            row.scene?.draw(age,slow);
+          }
+          if(time>=plans.at(-1).end)resolve();
+          else frame=requestAnimationFrame(draw);
+        }catch(error){reject(error);}
       }
-      draw(start);
-    }
-    await Promise.all(landing);
-    cancelAnimationFrame(frame);
+      draw(received);
+    });
   }
   return {settle,stop};
 }

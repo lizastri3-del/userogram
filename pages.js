@@ -321,13 +321,13 @@ export function rollControls(v,remaining,busy=false,guide='') {
   return `<div class="ug-modes">
       <div role="group" aria-label="Ников за крутку">${[1,2,3,4].map(n=>`<button data-action="count" data-count="${n}" ${disabled}
         aria-pressed="${n===count}" aria-label="×${n}${n>v.shop.multi?n===2?' · За первый этап дерева':' · Открыть в магазине':''}">×${n}${n>v.shop.multi?icon(n===2?'tree':'lock',13):''}</button>`).join('')}</div>
-    <button class="ug-side" data-action="auto" ${disabled} aria-description="Автоматическая крутка${prefs.autoSell?'. Автопродажа обычных повторов включена и при ручной крутке':''}">${icon('auto',21)}Авто${prefs.autoSell?'<small class="sale-enabled">Продажа вкл.</small>':''}</button>
+    <button class="ug-side" data-action="auto" ${disabled} aria-description="Автоматическая крутка${prefs.autoSell?'. Автопродажа повторов без свойств до «Редкого» включена и при ручной крутке':''}">${icon('auto',21)}Авто${prefs.autoSell?'<small class="sale-enabled">Продажа вкл.</small>':''}</button>
     <button class="ug-side" data-action="${speed?'speed':'shop-section'}" data-section="energy" data-offer="fast" ${disabled}
       aria-description="Быстрая крутка${speed?'':' · Открыть в магазине'}" ${speed?`aria-pressed="${fast}"`:''}>
       ${icon('fast',21)}<span>Турбо${speed?'':icon('lock',13)}</span>
     </button></div>
     ${prefs.autoSell?`<button class="roll-sale-state" data-action="sale-settings" aria-haspopup="dialog" ${disabled}>${icon('auto',18)}
-      <span>Автопродажа обычных повторов<small>Действует и при ручной крутке</small></span>
+      <span>Автопродажа повторов<small>Без свойств до «Редкого» включительно</small></span>
       <b>Вкл.</b>${icon('right',15)}</button>`:''}
     <button data-action="${action}" class="roll-main primary" ${action==='wait-roll'?'disabled aria-busy="true"':''} ${action==='roll'&&!full&&!low?`aria-description="Крутить ×${count}, ${spoken}"`:''}>
       <strong>${label}</strong>${sub?`<span class="cost">${sub}</span>`:''}

@@ -11,6 +11,16 @@
 .tree-sky .galaxy:before{opacity:1;background-size:89px 81px,131px 117px,61px 93px;mask-image:none}
 .tree-bar,.tree-detail h2,.tree-dust,.tree-max{display:flex;align-items:center}
 .tree-bar{padding:0 12px 0 18px;gap:9px;min-width:0}
+.tree-with-progress{grid-template-rows:auto auto 1fr}
+.tree-progress{
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;
+  margin:3px 12px 0;padding:6px 10px;gap:4px;border-radius:12px;
+  background:#ffffff0d;color:var(--light);font-size:14px;line-height:1.2;
+}
+.tree-progress>span{display:flex;align-items:center;gap:5px;white-space:nowrap}
+.tree-progress b{color:var(--text)}
+.tree-progress strong{color:var(--accent)}
+.tree-progress .tree-dust,.tree-progress>span:last-child{color:var(--gold)}
 .tree-bar h1{font-size:clamp(18px,5vw,25px);margin-right:auto;white-space:nowrap}
 .tree-bar button[data-action=tree-info]{gap:9px;font-size:15px;min-width:44px;min-height:44px;padding:0 10px;border-radius:16px;background:#ffffff09;color:var(--light)}
 .tree-dust{gap:5px;font-weight:800;white-space:nowrap}
@@ -122,6 +132,11 @@
 .tree-example .coins {font:inherit;font-weight:800}
 @container screen (height < 600px) or (width < 350px){
   .tree-page.scroll-box {grid-template-rows:minmax(184px,1fr) auto}
+  .tree-with-progress{padding:0 0 10px;min-height:196px}
+  .tree-page.scroll-box:has(.tree-with-progress){grid-template-rows:minmax(196px,1fr) auto}
+  .tree-progress{margin:0 5px;padding:4px 6px;font-size:12px;letter-spacing:-.02em}
+  .tree-progress>span,.tree-progress .tree-dust{gap:3px}
+  .tree-progress .tree-dust svg{width:14px;height:14px}
   .tree-detail h2 {font-size:15px;letter-spacing:-.03em}
   .tree-detail h2 :is(small,b) {font-size:11px}
   .tree-detail .tree-required,.tree-example {gap:4px;padding:6px 8px;font-size:12px}

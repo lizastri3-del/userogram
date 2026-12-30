@@ -1,8 +1,8 @@
 // Деньги — сотые монеты, удача внутри расчётов — целые проценты,
 // шаг вероятности длины — одна стомиллионная. В сохранении только данные JSON.
 import { wordInfo, wordsFor, WORD_COUNT } from './words.js';
-import { safeBalance } from './currency.js';
-import { addDust, applyTree, treeView } from './tree.js';
+import { UNIT, balance, credit, safeBalance } from './currency.js';
+import { addDust, applyTree, treeView, buybackRate } from './tree.js';
 import { rankings } from './rankings.js';
 import { journalView, claimBadge, claimReadyBadges, rememberCollection } from './journal.js';
 import { ordersView, validateOrder } from './orders.js';
@@ -23,7 +23,7 @@ const ROLL_COST = 100;
 const INITIAL_CAPACITY = 40;
 const TOTAL = 100_000_000;
 // Базовые миллионные доли. На каждую единицу удачи сверх ×1 переносим
-// 60 521 долю от длин 6–12 к 1–5. Даже при ×4,92 все веса положительны.
+// 60 521 долю от длин 6–12 к 1–5. При ×11,50 все веса ещё положительны.
 const WEIGHTS = [1, 20, 500, 10_000, 50_000, 100_000, 120_000, 130_000, 140_000, 145_000, 150_000, 154_479];
 const SHIFT = [...WEIGHTS.slice(0,5), -5_000, -6_000, -7_000, -8_000, -9_000, -11_000, -14_521];
 const PRICES = [300_000, 40_000, 5_000, 800, 200, 100, 65, 40, 36, 32, 28, 25];
@@ -53,9 +53,14 @@ const QUESTS = [
 const TRANSLIT = new Set(['kot','lis','mir','nebo','svet','zima','vesna']);
 export const priceFor = (name,issue) => PRICES[name.length - 1] + (wordInfo(name,issue)?.bonus || 0);
 const boosted = (value, percent) => Math.floor(value * (100 + percent) / 100);
-// Сотые доли процента. Навык «Слова» по-прежнему прибавляет до 2 п. п.
-const wordRate = (luck, bonuses) => 300 + 100 * bonuses.words + (luck - 100);
-const patternRate = luck => 2 * (luck - 100);
+// Сохраняем исходную шкалу шансов вплоть до ×10, в том числе с усилителем.
+// Дальше прирост плавно замедляется: иначе вес длины 12 станет отрицательным.
+// Сама удача и её предел растут и дальше. Розыгрыш и подсказки используют
+// одни и те же целые веса для всех длин, слов и узоров.
+const chancePoints = luck => luck <= 1000 ? luck :
+  1000 + 150 * (luck - 1000) / (150 + luck - 1000);
+const wordRate = (luck, bonuses) => 300 + 100 * bonuses.words + Math.round(chancePoints(luck) - 100);
+const patternRate = luck => Math.round(2 * (chancePoints(luck) - 100));
 
 function check(ok, message) {
   if (!ok) throw new Error(message);
@@ -64,6 +69,23 @@ function check(ok, message) {
 function checkCredit(p, amount) {
   check(Number.isSafeInteger(amount) && safeBalance(p.coins,p.change) &&
     safeBalance(p.coins + amount,p.change), 'Достигнут лимит игровых ₽.');
+}
+
+// Выкуп округляется до целого игрового ₽ отдельно для каждого выпуска.
+// Бонус заказа прибавляется после округления и не увеличивается деревом.
+function buybackRubles(p,base,premium=0) {
+  const rubles=base*UNIT, rate=buybackRate(p.tree?.stage);
+  const bonus=Math.floor(rubles/100)*rate + Math.round((rubles%100)*rate/100);
+  const amount=rubles+bonus+premium*UNIT;
+  check(Number.isSafeInteger(base) && base>=0 && Number.isSafeInteger(rubles) &&
+    Number.isSafeInteger(amount) && amount>=0, 'Достигнут лимит игровых ₽.');
+  return amount;
+}
+
+function checkPayout(p,rubles,spent=0) {
+  const next=balance(p)-spent*UNIT+rubles;
+  check(Number.isSafeInteger(rubles) && rubles>=0 && Number.isSafeInteger(next) &&
+    next>=0, 'Достигнут лимит игровых ₽.');
 }
 
 function secureFloat() {
@@ -292,7 +314,9 @@ function takePattern({used, returned}, length, random) {
 }
 
 function weightsFor(pools, luck) {
-  const weights = WEIGHTS.map((base,i) => base * 100 + SHIFT[i] * (luck - 100));
+  const shift = chancePoints(luck) - 100;
+  const weights = WEIGHTS.map((base,i) => base * 100 + Math.round(SHIFT[i] * shift));
+  if(luck > 1000)weights[11] += TOTAL - weights.reduce((sum,n)=>sum+n,0);
   let longest = -1;
   let excess = 0;
   for (let i = 0; i < weights.length; i++) {
@@ -315,7 +339,7 @@ function planRoll(state, count, luck, bonuses, random, spare) {
     const weights = weightsFor(pools, luck);
     // При целой удаче все границы кратны 100: сохраняем старый порядок
     // 100 подбилетов на миллионную долю. Дробной удаче нужны ещё 4 разряда.
-    const whole = luck % 100 === 0;
+    const whole = luck <= 1000 && luck % 100 === 0;
     const drawId = draw(random, whole ? TOTAL : TOTAL * 10_000, spare);
     let ticket = whole ? Math.floor(drawId/100)*100 : Math.floor(drawId/10_000);
     const feature = whole ? drawId % 100 * 100 : drawId % 10_000;
@@ -398,11 +422,20 @@ function current(state, name) {
 const paidTo = (item,id) => item.owner===null && id!==undefined &&
   Object.hasOwn(item,'paidTo') && item.paidTo===id;
 function issuePrice(name,item,id) {
-  if(paidTo(item,id) && item.paid!=null)return item.paid;
+  if(paidTo(item,id) && item.paid!=null)return item.paidRubles==null?item.paid:item.paidRubles/UNIT;
   if(item.value!=null)return item.value;
   // Архив до словаря: закрытие без записанной суммы не получает новую надбавку.
   if(item.owner===null && item.paid==null)return PRICES[name.length-1];
   return priceFor(name,item);
+}
+// Получатель видит свой выкуп, включая оценку лота перед покупкой.
+// Рейтинг, пассивный доход и цена сделки по-прежнему используют свою базу.
+function quoteIssue(state,id,name,item) {
+  const base=issuePrice(name,item,id);
+  if(item.owner===null || (item.owner!==id && !item.listingId) ||
+      !(state.players[id].tree?.stage>1))return {price:base};
+  const priceRubles=buybackRubles(state.players[id],base);
+  return {price:priceRubles/UNIT,basePrice:base,priceRubles};
 }
 const valuation = (state,name) => issuePrice(name,current(state,name));
 const earnings = (state,p,now) => incomeAt(p,p.owned.reduce((total,name)=>total+valuation(state,name),0),now);
@@ -439,7 +472,7 @@ function itemFor(state, id, name, edition = state.names[name].issues.length) {
     closed: item.owner === null,
     paidToMe: paidTo(item,id),
     foundAt: record.issues[0].issuedAt, issuedAt: item.issuedAt,
-    price: issuePrice(name,item,id),
+    ...quoteIssue(state,id,name,item),
     ...(item.design && {legacyPremium:true}),
     ...(item.guaranteed && {guaranteed:true}),
     ...(mutationOf(item) && {mutation:item.mutation}),
@@ -609,7 +642,7 @@ export function getCatalog(state,id,f) {
       mutation:f.mutation ? item.mutation : undefined,
       traits:f.trait?traitsFor(state,name):[],
       luck:f.sort==='luck'?itemLuck(state,name):0,
-      price:!market && (f.sort==='low'||f.sort==='high') ? issuePrice(name,item,id):0};
+      price:!market && (f.sort==='low'||f.sort==='high') ? quoteIssue(state,id,name,item).price:0};
   }).reverse();
   const matches=filterItems(rows,market,f,p.trades);
   const offset=pageOffset(matches.length);
@@ -683,7 +716,7 @@ function closeIssue(state, p, name, premium=0,reason='') {
   if (name.length <= 3) pool.used.splice(pool.used.indexOf(value), 1);
   else pool.returned.push(value);
   const item = current(state, name);
-  const price = reason ? 0 : issuePrice(name,item)+premium;
+  const rubles = reason ? 0 : buybackRubles(p,issuePrice(name,item),premium);
   if(reason)item.closedBy=reason;
   else item.paidTo = item.owner;
   item.owner = null;
@@ -691,10 +724,13 @@ function closeIssue(state, p, name, premium=0,reason='') {
   item.favorite = false;
   p.owned.splice(p.owned.indexOf(name), 1);
   if(!reason){
-    item.paid=price;
-    p.coins += price;
+    // paid сохраняет формат старых клиентов. Точное начисление и остаток
+    // на балансе всегда рассчитываем в целых ₽.
+    item.paid=rubles/UNIT;
+    if(rubles%UNIT)item.paidRubles=rubles;
+    credit(p,rubles);
   }
-  return price;
+  return rubles/UNIT;
 }
 
 function priced(name,now,design,minimum,grade) {
@@ -723,11 +759,11 @@ function prepareFinds(state,id,results,now,autoSell,spent=0) {
   recordFinds(world,id,found,now,draft);
   const sales=autoSell?found.filter(item=>item.edition>1 && item.name.length>=6 &&
     !item.traits.length && item.grade<=1 && !item.design && !item.mutation):[];
-  const sold=sales.reduce((sum,item)=>sum+item.price,0);
-  checkCredit(p,sold-spent);
+  const rubles=sales.reduce((sum,item)=>sum+buybackRubles(p,item.price),0);
+  checkPayout(p,rubles,spent);
   seasonProgress(draft,now,{rolls,words,sales:sales.length,originals:first,
     repeats:found.filter(i=>i.traits.includes('Повтор')).length});
-  return {draft,community:world.community,sales,sold};
+  return {draft,community:world.community,sales,sold:rubles/UNIT};
 }
 
 function finishSpin(state,id,results,now,{draft,community,sales,sold}) {
@@ -1008,8 +1044,8 @@ function roll(state, id, { count, autoSell = false }, now, random) {
   const { pools, picks } = planRoll(state, count, luckFor(state, p, now,bonuses), bonuses, random);
   const sales = autoSell ? picks.filter(({name}) => Object.hasOwn(state.names,name) &&
     name.length >= 6 && !traitsFor(state,name).length) : [];
-  const sold = sales.reduce((sum,{name}) => sum + priceFor(name), 0);
-  checkCredit(p, sold - (free ? 0 : count * ROLL_COST));
+  const rubles = sales.reduce((sum,{name}) => sum + buybackRubles(p,priceFor(name)), 0);
+  checkPayout(p,rubles,free ? 0 : count * ROLL_COST);
   const draft={...p,history:{length:p.history.length+count}};
   addDust(draft, picks.filter(({name})=>wordInfo(name)).length * 2);
   treeView(draft);
@@ -1023,7 +1059,7 @@ function roll(state, id, { count, autoSell = false }, now, random) {
   progressQuests(state, p, refs, now);
   if (sales.length) rememberCollection(state, p);
   for (const {name} of sales) closeIssue(state, p, name);
-  return { items: refs.map(r => itemFor(state, id, r.name, r.edition)), sold };
+  return { items: refs.map(r => itemFor(state, id, r.name, r.edition)), sold:rubles/UNIT };
 }
 
 function sell(state, id, { items, confirmOriginal = false, bulk = false, confirmValuable = false }, now) {
@@ -1042,20 +1078,20 @@ function sell(state, id, { items, confirmOriginal = false, bulk = false, confirm
       'Подтверди сдачу коротких ников, английских слов и других ценных выпусков.');
     check(ref.edition !== 1 || confirmOriginal, 'Подтверди сдачу: оригинал исчезнет навсегда.');
     names.add(name);
-    total += valuation(state,name);
+    total += buybackRubles(p,valuation(state,name));
   }
-  checkCredit(p, total);
+  checkPayout(p,total);
   if(now!==undefined)seasonProgress(p,now,{sales:names.size});
   rememberCollection(state,p);
   for (const name of names) closeIssue(state, p, name);
-  return { sold: total };
+  return { sold: total/UNIT };
 }
 
 function deliver(state,id,action,now) {
   const name=transferable(state,id,action);
   const p=state.players[id];
   const bonus=validateOrder(p,itemFor(state,id,name),action,now);
-  checkCredit(p,valuation(state,name)+bonus);
+  checkPayout(p,buybackRubles(p,valuation(state,name),bonus));
   seasonProgress(p,now,{orders:1,sales:1});
   rememberCollection(state,p);
   const sold=closeIssue(state,p,name,bonus);

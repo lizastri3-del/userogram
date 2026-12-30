@@ -151,7 +151,7 @@
 #stage .ug-roll-field .ug-roll-spark:nth-child(3n) {color:var(--prism)}
 #stage .ug-roll-field .ug-roll-pulse {
   position:absolute;inset:-2.2em auto auto -2.2em;width:4.4em;height:4.4em;
-  background:url('assets/nova.webp?v=2.6.5') 0 0/400% 300% no-repeat;
+  background:url('assets/nova.webp?v=2.6.6') 0 0/400% 300% no-repeat;
   opacity:0;mix-blend-mode:screen;pointer-events:none;
 }
 #stage .uc-lit:has(.ug-sky[data-frugal]) .ug-roll-pulse {display:none}

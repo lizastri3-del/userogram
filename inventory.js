@@ -1,5 +1,5 @@
 import { handle, itemAttrs, saleShortcut, protectionLabel } from './pages.js';
-import { icon, money, coins, escape as esc, lengthText, luck } from './icons.js';
+import { icon, money, coins, escape as esc, lengthText, luck, saleTotal } from './icons.js';
 import { mutationOf } from './mutations.js';
 import { grades, gradeOf, traitText } from './editions.js';
 import { mutationBadge } from './mutation-art.js';
@@ -100,7 +100,7 @@ export function marketRange(from,to){
 
 export function filterChips(f) {
   const sorting={short:'Сначала короткие',high:'Сначала дорогие',low:'Сначала дешёвые',luck:'По удаче'};
-  const labels={quick:({rare:'Импульс и выше',repeat:'Повторные выпуски'})[f.quick],
+  const labels={quick:({rare:'Редкий и выше',repeat:'Повторные выпуски'})[f.quick],
     minimum:f.minimum&&`От ${money(f.minimum)}`,maximum:f.maximum&&`До ${money(f.maximum)}`,
     length:f.length&&lengthText(f.length),original:f.original&&'Оригиналы',trait:f.trait,
     mutation:f.mutation&&(mutationOf(f)?.label||'С мутацией'),sort:sorting[f.sort]};
@@ -147,7 +147,7 @@ export function pagination({total,offset,items}) {
 export function multiFooter(v,f,selected) {
   const available=visibleItems(v,false,f).filter(bulkEligible);
   const chosen=v.owned.filter(i=>selected.has(i.name) && bulkEligible(i));
-  const total=chosen.reduce((sum,i)=>sum+i.price,0);
+  const total=saleTotal(chosen);
   const risky=chosen.filter(valuable).length;
   const originals=chosen.filter(i=>i.edition===1).length;
   const hidden=chosen.length-available.filter(i=>selected.has(i.name)).length;
@@ -156,7 +156,7 @@ export function multiFooter(v,f,selected) {
   return `<div class="selection-tools">
       <button data-action="select-all" ${additions.length&&space?'':'disabled'}>Добавить найденные (${Math.min(space,additions.length)})</button>
       <button data-action="select-only" ${available.length&&hidden?'':'disabled'}>Оставить только найденные</button>
-      <button data-action="select-common" title="Добавить обычные, включая оригиналы" ${space&&additions.some(ordinary)?'':'disabled'}>Обычные</button>
+      <button data-action="select-common" title="Добавить обычные и редкие без свойств, включая оригиналы" ${space&&additions.some(ordinary)?'':'disabled'}>Без свойств</button>
       <button data-action="select-none" ${selected.size?'':'disabled'}>Сбросить</button>
     </div>
     <div class="selection-total" aria-live="polite">

@@ -1,4 +1,4 @@
-import { icon, escape as esc, lengthText, date, luck, percent } from './icons.js';
+import { icon, escape as esc, lengthText, date, luck, percent, saleTotal } from './icons.js';
 import { newsUnread, gameNow, showHint } from './local.js';
 import { ownerAvailable } from './owner-ui.js';
 import { releases } from './releases.js';
@@ -61,7 +61,7 @@ function showcase(v,preview) {
 
   const pins=pinned(v), renderCard=preview?guestCard:cardButton;
   const originals=v.owned.filter(i=>i.edition===1).length;
-  const total=v.owned.reduce((sum,i)=>sum+i.price,0);
+  const total=saleTotal(v.owned);
   const place=v.rankings?.players?.place;
   return `${identity(v,preview)}
     ${preview?privacyLink():`<button class="pf-storage" data-action="world">${icon('info',17)}
@@ -206,6 +206,7 @@ function details(v,i) {
   const traits=`
     ${row('Ник','@'+esc(i.name))}
     ${row('Редкость',esc(grade.label))}
+    ${i.basePrice!=null?row('Базовый выкуп',price(i.basePrice))+row(`Дерево +${v.tree.buyback}%`,'+'+rub(i.priceRubles-i.basePrice*UNIT)):''}
     ${i.guaranteed?row('Бонус прежней награды','Учтён в цене'):''}
     ${row('Длина ника',lengthText(i.name.length))}
     ${row('Свойства',esc(i.traits?.join(' · ') || traitText(i)))}

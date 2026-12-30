@@ -124,13 +124,17 @@ function contestBody(c) {
     </div>`;
 }
 
-function weekly(v) {
+function weekly(v,sashaWeek) {
   const c = v.community, place = placeOf(c);
   return `<div class="cm-week">
     <button class="cm-summary" data-action="contest">${icon('crown',24)}
       <span>Ник недели<small>${deadline(c)}</small></span>Приз и условия ${icon('right',16)}
     </button>
     ${claim(c)}
+    ${c.best&&c.week===sashaWeek?`<div class="ug-sasha" data-frame="win">
+      <span class="fn-picture" aria-hidden="true"></span>
+      <span><b>Саша</b>Вот твой рекорд недели по цене находки: @${esc(c.best.name)}!</span>
+    </div>`:''}
     ${c.best ? `<div class="cm-personal">
       <span>Твой лучший ник · ${place ? `${place}-е место` : 'вне топ-30'}</span>
       <div class="cm-line">${nick(c.best)}<b>${price(c.best.price)}</b></div>
@@ -186,7 +190,7 @@ function feed(v,tab) {
     <div class="cm-filters">
     <div class="cm-tabs segments" role="group" aria-label="Фильтр находок">${Object.entries(tabs).map(([key,title]) =>
       `<button class="${key===tab?'chosen':''}" data-action="feed-tab" data-tab="${key}" aria-pressed="${key===tab}">${title}</button>`).join('')}</div>
-    ${tab==='rare'?`<small class="cm-threshold">От Импульса · ${windowText}<span>Все уровни, кроме Бита</span></small>`:''}
+    ${tab==='rare'?`<small class="cm-threshold">Редкий и выше · ${windowText}<span>Все редкости, кроме «Обычный»</span></small>`:''}
     </div>
     ${items.map(x=>findRow(x,v)).join('') || empty(c.feed.length ? 'В этой категории пока нет находок.' : 'Пока нет находок. Сюда попадают ники из круток.')}
   </div>`;
@@ -302,7 +306,7 @@ export function communitySheet(key,v,data={}) {
   switch (key) {
     case 'feed': return ['Лента находок',feed(v,data.tab),'<button class="cm-new" data-action="feed-new" hidden></button>'];
     case 'contest': return ['Конкурс «Ник недели»',contest(v.community)];
-    case 'weekly': return ['Рейтинг недели',weekly(v)];
+    case 'weekly': return ['Рейтинг недели',weekly(v,data.sashaWeek)];
     case 'events': return ['Глобальные события',events(v.community)];
     case 'contribute': return ['Внести вклад',contribute(v,data.id)];
     default: throw Error('Раздел сообщества не найден.');

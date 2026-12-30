@@ -25,7 +25,7 @@ function goal(rows, me) {
 function progress(me, { rows }, bonuses, position, rules) {
   const target = goal(rows, me);
   const parts = [
-    ['Выкуп коллекции', me.value],
+    ['Базовая цена коллекции', me.value],
     [`Завершённые этапы · ${me.stage - 1}`, (me.stage - 1) * bonuses.stage],
     [`Первооткрытия · ${me.discoveries}`, me.discoveries * bonuses.discovery],
     [`Оригиналы · ${me.originals}`, me.originals * bonuses.original],
@@ -69,13 +69,13 @@ export function rankingsSheet(v, tab = 'players') {
   const { stage, discovery, original } = v.rankings.bonuses;
   const scope = v.online === true ? 'Рейтинг этого мира' : 'Рейтинг на этом устройстве';
   const rules = players
-    ? `${price(1)} выкупа = 1 очко. +${esc(stage)} за каждый этап после первого, +${esc(discovery)} за первооткрытие, +${esc(original)} за оригинал в коллекции. При равенстве выше старший профиль.`
-    : `${tab === 'words' ? 'Английские слова' : 'Ники'} в коллекциях по цене выкупа. При равной цене выше более ранний выпуск.`;
+    ? `${price(1)} базового выкупа = 1 очко. +${esc(stage)} за каждый этап после первого, +${esc(discovery)} за первооткрытие, +${esc(original)} за оригинал в коллекции. При равенстве выше старший профиль.`
+    : `${tab === 'words' ? 'Английские слова' : 'Ники'} в коллекциях по базовой цене выкупа. При равной цене выше более ранний выпуск.`;
   const empty = tab === 'words' ? 'Английских слов в коллекциях пока нет.' : 'Рейтинг пока пуст.';
   const position = place ? `${players ? 'Твоё место' : 'Твоё лучшее место'} · ${esc(place)} из ${esc(total)}`
     : players ? '' : tab === 'words' ? 'У тебя пока нет слов' : 'У тебя пока нет ников';
   const heading = position ? `<strong class="rg-position">${icon('target', 17)}${position}</strong>` : '';
-  const explanation = `<p class="rg-rules">${rules} Цена на рынке не влияет.</p>`;
+  const explanation = `<p class="rg-rules">${rules} Цена на рынке и бонус дерева к выкупу не влияют на рейтинг.</p>`;
   return ['Рейтинг', `<section class="rg">
     <small class="rg-scope">${icon('chart', 16)}${scope}</small>
     <div class="rg-tabs" role="group" aria-label="Категории рейтинга">

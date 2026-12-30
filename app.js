@@ -4,7 +4,7 @@ import { listPage, listItems, visibleItems, bulkEligible, ordinary, multiFooter,
 import { PAGE_SIZE, filtered, query, quickSale, valuable } from './catalog.js';
 import { treePage } from './tree-ui.js';
 import { wordLookup, badgeTitle } from './journal-ui.js';
-import { connect, commit, refresh, pendingPrize, seenPrize, prefs, update, learn, showHint, sync, gameNow, loadCatalog, markNewsRead, markFeedRead, newContest, seenContest, invoice, inspect, recover, reducedMotion, systemMotion, inspectDevice } from './local.js';
+import { connect, commit, refresh, pendingPrize, seenPrize, prefs, update, learn, showHint, sync, gameNow, loadCatalog, markNewsRead, markFeedRead, newContest, seenContest, invoice, inspect, recover, reducedMotion, systemMotion, inspectDevice, visitSasha } from './local.js';
 import { themeAvailable, sheetContent, proceeds, examples, themes, wheelPrizes } from './sheets.js';
 import { setupTelegram, backButton, haptic, fullscreen, share, showInvoice, canPay, gameLink } from './telegram.js';
 import { createWheel } from './wheel.js';
@@ -79,9 +79,41 @@ const findItem=r=>{
 };
 function clearNotice(){
   clearTimeout(noticeTimer);
+  $('.ug-sasha',hud)?.remove();
   notice.classList.remove('visible');
   if(notice.parentNode===hud)$('#status').after(notice);
   $('.sheet-toast',sheet)?.classList.remove('visible');
+}
+const firstMutationLines={
+  echo:'Эхо! Скажи ещё раз.',
+  constellation:'Звёзды сложились!',
+  discharge:'Вот это искра!',
+  mirror:'Ник и его двойник!',
+  code:'Вижу нули и единицы!',
+  split:'Буквы раздвоились!',
+  ripple:'Пошли круги!',
+  meteor:'Загадай желание!',
+  bloom:'Ник расцвёл!',
+  pulse:'Слышу пульс!',
+  portal:'А что за порталом?',
+  singularity:'Свет свернулся в кольцо!'
+};
+
+// Короткий комментарий на месте подписи профиля. Сама кнопка остаётся
+// доступна, а время выдачи, баланс и область ника не меняются.
+function sashaSays(event,line){
+  const profile=$('.ug-profile',hud);
+  if(!profile||sheet.open||document.hidden||inactive||autoLeft||controller||
+    notice.classList.contains('visible')||!visitSasha(event))return false;
+  clearNotice();
+  const callout=document.createElement('span');
+  callout.className='ug-sasha';
+  callout.dataset.frame='win';
+  callout.setAttribute('role','status');
+  callout.innerHTML=`<span class="fn-picture" aria-hidden="true"></span><span><b>Саша</b>${esc(line)}</span>`;
+  profile.append(callout);
+  noticeTimer=setTimeout(()=>callout.remove(),4200);
+  return true;
 }
 function toast(text,warning=false,{receipt=false}={}) {
   clearNotice();
@@ -504,6 +536,18 @@ function readVisibleFeed() {
   $('.top-tools [data-action=feed]',main)?.removeAttribute('aria-description');
 }
 function openSheet(key,data={},push=true,scroll=0) {
+  if(push&&prefs.hints&&!guide&&!autoLeft&&!document.hidden&&!inactive){
+    if(key==='orders'&&!data.scope&&!data.id&&!data.updated){
+      // Выбираем один из настоящих заказов с подходящими никами.
+      // На экранах продажи ничего не подменяем.
+      const {entries,day}=view.orders;
+      const eligible=entries.filter(o=>!o.done&&o.matches.length);
+      if(eligible.length&&visitSasha('order'))
+        data={...data,sashaOrder:eligible[day%eligible.length].id,sashaDay:day};
+    }
+    if(key==='weekly'&&view.community.best&&view.community.endsAt-gameNow()<=2*86_400_000&&
+        view.community.endsAt>gameNow()&&visitSasha('week'))data={...data,sashaWeek:view.community.week};
+  }
   const [title,content,footer='']=sheetContent(key,data,view,filters[page]);
   const wasOpen=sheet.open;
   const changed=wasOpen&&sheet.dataset.sheet!==key;
@@ -1009,6 +1053,7 @@ function celebrateResult(items) {
   });
 }
 function hide() {
+  $('.ug-sasha',hud)?.remove();
   clearGlow();
   forgetPanel();
   stopAuto();
@@ -1106,6 +1151,8 @@ async function spin(sample=-1,imperial=null) {
   const fast=!demo&&prefs.fast&&view.shop.fastUntil>gameNow();
   const {units}=spinCost(view,count,gameNow());
   const keysBefore=view.journal.keys;
+  const discoveriesBefore=view.mutationCounts;
+  const manual=!demo&&!autoLeft&&!guide;
   const dustBefore=view.tree.dust;
   if(!demo){
     if(imperial && (imperial.revision!==revision || !view.imperial))
@@ -1155,7 +1202,10 @@ async function spin(sample=-1,imperial=null) {
     if(keyboardSeries)$('.roll-main[data-action=stop]')?.focus({preventScroll:true});
     if(!reducedMotion()&&stage.animate){
       tick('start');
-      activeRoll=beginRoll(stage,demo?1:count,{signal,fast,tick,light:prefs.classicRoll});
+      // Первые шесть примеров показывают шесть классических темпов.
+      // При повторном просмотре пример сохраняет свой ритм.
+      activeRoll=beginRoll(stage,demo?1:count,{signal,fast,tick,light:prefs.classicRoll,
+        variant:demo?(sample<6?sample:0):undefined});
     }
     if(demo){
       items=[examples[sample]];
@@ -1219,6 +1269,7 @@ async function spin(sample=-1,imperial=null) {
       Math.max(0,Math.ceil(nextRoll-performance.now()))+(fast?420:620));
     if(celebrate)celebrateResult(items);
     finishReveal(origin,fast);
+    let newTheme;
     if(!demo&&items.length&&!signal.aborted&&keysBefore&&view.journal.keys) {
       const count=(keys,id)=>Object.keys(keys[id]||{}).length;
       const unlocked=themes.find(t=>t.set&&count(keysBefore,t.set)<t.goal&&themeAvailable(t,view));
@@ -1229,10 +1280,18 @@ async function spin(sample=-1,imperial=null) {
           keyButton.animate([{transform:'scale(1)'},{transform:'scale(1.13)',color:'var(--accent)'},{transform:'scale(1)'}],
             {duration:rollTime(320),delay:rollTime(150),easing:'ease-out'});
         }
-        if(unlocked&&!sheet.open&&!sold)toast(`Открыта тема «${unlocked.label}». Бонусы → Клавиши.`);
+        if(unlocked&&!sheet.open&&!sold)newTheme=unlocked;
       }
     }
     if(sold)showReceipt(`Автопродажа · +${money(sold)}`);
+    else if(newTheme){
+      if(!manual||!sashaSays('theme',`Тема «${newTheme.label}» открыта!`))
+        toast(`Открыта тема «${newTheme.label}». Бонусы → Клавиши.`);
+    }else if(manual&&!signal.aborted&&page==='roll'&&discoveriesBefore&&
+        items.length===view.last.length&&items.every((item,i)=>match(view.last[i],item))){
+      const first=items.find(i=>mutationOf(i)&&discoveriesBefore[i.mutation]===0&&view.mutationCounts?.[i.mutation]>0);
+      if(first)sashaSays('mutation:'+first.mutation,firstMutationLines[first.mutation]);
+    }
     if(needsRefresh&&!sheet.open)syncView();
   }
 }
@@ -1302,8 +1361,8 @@ async function openPayment() {
 }
 async function shareGame(item,invite=false) {
   const mutation=mutationOf(item);
-  const text=item?`Моя находка в Юзерограме: @${item.name} · ${grades[gradeOf(item)].label}${mutation?' · Мутация «'+mutation.label+'»':''}.`:
-    'Собирай со мной редкие игровые @ники в Юзерограме!';
+  const text=item?`Моя находка в юзерограме: @${item.name} · ${grades[gradeOf(item)].label}${mutation?' · Мутация «'+mutation.label+'»':''}.`:
+    'Собирай со мной редкие игровые @ники в юзерограме!';
   const fallback=await share(text,invite?view.network.code:'');
   if(fallback){
     openSheet('share-link',fallback);
@@ -1623,22 +1682,26 @@ async function handleClick(button) {
       const node=view.tree.nodes.find(n=>n.id===d.id);
       if(!node||node.locked||node.level===node.max)return;
       treeNode=d.id;
-      await mutate({type:'skill',id:d.id,level:node.level,stage:view.tree.stage},'','equip');
+      const upgraded=await mutate({type:'skill',id:d.id,level:node.level,stage:view.tree.stage,
+        ...(view.tree.stageCost!=null&&{cost:node.cost})},'','equip');
+      if(!upgraded)return;
       if(prefs.haptic)haptic();
       if(view.tree.ready)toast('Дерево заполнено. Нажми на звезду в центре!');
+      else if(view.tree.filled===view.tree.total-1)sashaSays('tree','Ещё один ромб!');
       return;
     }
     case 'ascend':return openSheet('ascend',{stage:view.tree.stage});
     case 'confirm-ascend':{
       treeNode=null;
+      const gain=view.tree.luckGain;
       const result=await mutate({type:'ascend',stage:data.stage},'','reward');
       if(result){
         if(prefs.haptic)haptic();
         $('.tree-page')?.classList.add('new-stage');
         if(result.stage===2&&view.shop.treeMulti){
           openSheet('double-info');
-          $('#status').textContent=`Этап 2 · +${money(result.reward)} · ×2 навсегда`;
-        }else showReceipt(`Этап ${result.stage} · +${money(result.reward)}`);
+          $('#status').textContent=`Этап 2 · +${money(result.reward)} · ×2 навсегда${view.tree.buyback?' · Выкуп +5%':''}${gain?` · Удача +${gain} п. п.`:''}`;
+        }else showReceipt(`Этап ${result.stage} · +${money(result.reward)}${view.tree.buyback?` · Выкуп +${view.tree.buyback}%`:''}${gain?` · Удача +${gain} п. п.`:''}`);
       }
       return;
     }
@@ -1966,7 +2029,7 @@ const openTelegram=`<a class="bot-link primary" href="${gameLink}" target="_blan
 function telegramGate(){
   const art=$('.ug-launch',main);
   main.innerHTML=`<section class="login-panel ug-world" aria-labelledby="gate-title">
-    <span class="ug-world-badge">Общий мир</span><h1 id="gate-title">Юзерограм</h1>
+    <span class="ug-world-badge">Общий мир</span><h1 id="gate-title">юзерограм</h1>
     <p>Открывай редкие ники, собирай коллекцию и торгуй с другими игроками.</p>
     ${openTelegram}<small>Прогресс привязан к твоему аккаунту Telegram.</small>
   </section>`;
@@ -2035,7 +2098,7 @@ async function enter() {
           <path d="M78 40 65 26m8 31-18-6m41-22-3-12M292 160l17 4m-24 10 10 12"/>
         </g>
         <path d="M36 67q0 12 11 13-11 0-11 13 0-13-11-13 11-1 11-13m241 113q0 13 13 15-13 1-13 15-1-14-13-15 12-2 13-15" fill="#f6f6ed"/>
-      </svg></div><h2>Юзерограм</h2><p>Загружаем твою коллекцию…</p><div class="ug-progress" aria-hidden="true"></div></section>`;
+      </svg></div><h2>юзерограм</h2><p>Загружаем твою коллекцию…</p><div class="ug-progress" aria-hidden="true"></div></section>`;
   try {
     if(!launchData())return telegramGate();
     view=await connect();

@@ -45,7 +45,7 @@ export function card(item, {size='full', sample=false}={}) {
   const trait = item ? traitText(item) : 'Новый ник';
   const issued = visible && item.price!=null;
   const value = sample ? 'Пример' : issued && (!item.closed || item.paidToMe) ? price(item.price) : '';
-  const label = issued || sample ? grades[grade].label : 'Юзерограм';
+  const label = issued || sample ? grades[grade].label : 'юзерограм';
   return `<span class="uc-card uc-${mode} uc-${face}${mutation?' uc-mutated':''}" style="--ink:${visible?grades[grade].color:'#7effe2'}">
     ${art[grade]}${mutation ? mutationArt(item) : ''}
     ${full ? `<span class="uc-label">${gem}${esc(label)}</span>` : ''}

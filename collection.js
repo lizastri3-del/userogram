@@ -2,7 +2,7 @@ import { card } from './cards.js';
 import { showHint } from './local.js';
 import { price, rub } from './currency.js';
 import { gradeOf, grades } from './editions.js';
-import { escape as esc, icon } from './icons.js';
+import { escape as esc, icon, saleTotal } from './icons.js';
 import { filtered, PAGE_SIZE, quickSale, salesByIssue } from './catalog.js';
 import { bulkEligible, catalogRow, filterChips, listItems, multiFooter, ordinary, valuable, visibleItems } from './inventory.js';
 import { avatar, gameArt } from './game-art.js';
@@ -10,7 +10,7 @@ import { meltDust } from './rewards.js';
 import { itemAttrs } from './pages.js';
 import { mutationOf } from './mutations.js';
 
-const value = items => price(items.reduce((sum,item) => sum + item.price, 0));
+const value = items => price(saleTotal(items));
 
 function summary(v) {
   const {amount=0,perHour=0,limit=0}=v.passive??{};
@@ -134,7 +134,7 @@ export function furnaceSheet(key,v,data={},now=v.community?.now??0) {
     </div>
     <p>Переплавь ники в звёздную пыль без продажи. Выпуски закроются навсегда.</p>
     <div class="fn-tools">
-      <button class="secondary" data-action="furnace-common" ${common.length?'':'disabled'}>Обычные без оригиналов · ${common.length}</button>
+      <button class="secondary" data-action="furnace-common" ${common.length?'':'disabled'}>Без свойств до «Редкого» · ${common.length}</button>
       <button data-action="furnace-clear" ${picked.length?'':'disabled'}>Сбросить</button>
     </div>
     <div class="fn-list">${v.owned.map(i=>furnaceRow(i,fusion,selected)).join('')}</div>
@@ -160,7 +160,7 @@ export function gradeSheet(v,f) {
       <span>Продать всё · ${available.length}</span><b>${value(available)}</b>
     </button>
     <button data-action="sell-common" aria-haspopup="dialog" ${common.length?'':'disabled'}>
-      <span>Обычные от 6 символов · ${common.length}</span><b>${value(common)}</b>
+      <span>Обычные и редкие без свойств · ${common.length}</span><b>${value(common)}</b>
     </button>
     <p>Избранные и закреплённые ники, ники в слотах и на рынке защищены от массовой продажи.</p>
   </div>`];

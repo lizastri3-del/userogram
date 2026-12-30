@@ -21,6 +21,14 @@ const barDust = n => n<100000 ? dust(n) :
 const full = node => node.level >= node.max;
 const nodeTitle = node => node.id==='quests'?'Задания у колеса':node.title;
 
+function stageProgress(t) {
+  if (t.buyback == null) return '';
+  return `<div class="tree-progress" aria-live="polite">
+    <span>Выкуп ${t.buyback===t.nextBuyback?`<strong>+${t.buyback}%</strong> · макс.`:`<b>+${t.buyback}%</b> → <strong>+${t.nextBuyback}%</strong>`}</span>
+    <span>${t.ready?'Нажми «Перейти»':`До перехода ${barDust(t.remainingCost)}`}</span>
+  </div>`;
+}
+
 function map(t, selected) {
   const links = t.nodes.map((node,i)=>{
     const from = i%2 ? points[i-1] : center;
@@ -76,9 +84,10 @@ function questBonus(t,node,quests) {
 }
 
 function detail(t,node,wordRate,quests) {
+  const gain=t.luckGain??(t.stage<=10?1:0);
   if (!node) return `<div class="tree-detail tree-next">
     <h2>Этап ${t.stage+1} ${coins(t.reward)}</h2>
-    <p>${t.stage===1?'<strong>×2 навсегда</strong> · Два ника за нажатие. ':''}${t.stage<=10?'+1 п. п. к удаче и её пределу навсегда.':'Награда за завершение этапа.'}</p>
+    <p>${t.stage===1?'<strong>×2 навсегда</strong> · ':''}${gain?`+${gain} п. п. к удаче и её пределу навсегда.`:'Награда за завершение этапа.'}${t.extraReward?` В сумме доплата ${coins(t.extraReward)}.`:''}</p>
     ${t.ready?`<button class="primary" data-action="ascend">Перейти на этап ${t.stage+1} ${icon('right',18)}</button>`:
       `<button class="secondary" data-action="tree-info">${icon('lock',17)}Прокачай все узлы · ${t.filled}/${t.total}</button>`}
   </div>`;
@@ -110,7 +119,7 @@ export function treePage(v,selectedId) {
     t.nodes.find(n=>n.id===selectedId) ?? t.nodes.filter(n=>!n.locked&&!full(n)).sort((a,b)=>a.cost-b.cost)[0];
   const stars = [[8,22],[37,8],[77,49],[32,66],[55,73],[93,28],[22,81],[61,12],[80,89],[17,43]];
   return `<section class="tree-page scroll-box" aria-label="Рост">
-    <div class="tree-sky">
+    <div class="tree-sky${t.buyback!=null?' tree-with-progress':''}">
       <div class="galaxy" aria-hidden="true">${stars.map(([x,y],i)=>`<i class="glint" style="--gx:${x}%;--gy:${y}%;--gs:${3+i%5}px;--delay:-${i*.6}s"></i>`).join('')}</div>
       <div class="tree-bar">
         <h1>Этап ${t.stage}</h1>
@@ -119,32 +128,60 @@ export function treePage(v,selectedId) {
         <button data-action="tree-info" aria-label="Звёздная пыль: ${t.dust}. Как играть">${barDust(t.dust)}${icon('info',17)}</button>
         <button class="quiet speaker" data-action="rankings" aria-label="Рейтинг">${icon('medal',22)}</button>
       </div>
+      ${stageProgress(t)}
       ${map(t,selected)}
     </div>
     <div aria-live="polite">${detail(t,selected,v.wordRate,v.quests)}</div>
   </section>`;
 }
 
+function luckTerms(t) {
+  if(t.permanentLuck==null)return t.stage<=10?'<p>Базовая удача и её предел вырастут на 1 процентный пункт.</p>':'';
+  return `<p>Постоянная удача: <strong>+${t.permanentLuck} → +${t.permanentLuck+t.luckGain} п. п.</strong>
+    Базовая удача и её предел вырастут на ${t.luckGain} п. п. Временные уровни узлов считаются отдельно.</p>`;
+}
+function stageTerms(t) {
+  const missing = Math.max(0,t.remainingCost-t.dust);
+  return `<p>Все улучшения этапа ${t.stage} стоят <strong>${t.stageCost.toLocaleString('ru-RU')} пыли</strong>.
+    ${t.ready?'Все уровни куплены.':`Осталось потратить ${t.remainingCost.toLocaleString('ru-RU')}. ${missing?`Нужно собрать ещё ${missing.toLocaleString('ru-RU')}.`:'Пыли хватает.'}`}
+    Сам переход бесплатный.</p>
+    <p>Выкуп игрой: ${t.extraReward?`сохраняется максимум <strong>+${t.buyback}%</strong>. В награду уже входит доплата ${coins(t.extraReward)} за этот переход.`:
+      `сейчас <strong>+${t.buyback}%</strong>, после нажатия «Перейти» — <strong>+${t.nextBuyback}%</strong>.
+      Первые 10 переходов дают по 5 п. п. навсегда, до +50%. С 11-го за каждый переход в награду входит разовая доплата ${coins(500)}.`}</p>`;
+}
+
+function buybackInfo() {
+  return `<p>Игра дороже выкупает и ранее собранные, и новые ники. При +5%: <strong>${coins(100)} → ${coins(105)}</strong>.
+    Бонус действует при автоматической и групповой продаже. В заказах он увеличивает только базовую часть выплаты. Цена лота не меняется.</p>`;
+}
+
 export function treeSheet(key,v) {
   const t = v.tree;
+  const hasBuyback = t.buyback != null;
   const duo = `<div class="tree-duo"><b>×2</b><div><strong>${v.shop.treeMulti?'Режим ×2 открыт навсегда':'Крутка ×2 навсегда'}</strong>
     <span>Два ника за нажатие. Каждый расходует одну крутку и занимает место в коллекции.</span></div></div>`;
   if(key==='double-info'){
     const earned=v.shop.treeMulti;
+    const first=hasBuyback && (earned?treeView({history:[]}):t);
     return [earned?'Награда за первый этап':'Как открыть ×2',`${duo}
       ${earned?'<p>Первый этап дерева пройден. Режим останется доступен после перехода на следующие этапы и окончания покупок.</p>':`
         <div class="tree-goal"><span>Этап 1</span><strong>${t.filled} / ${t.total}</strong>
           <progress aria-label="Улучшения первого этапа" value="${t.filled}" max="${t.total}"></progress></div>
         <p>${t.ready?'Всё готово! Перейди на этап 2 через звезду в центре дерева.':'Заполни оба ромба у каждого навыка. Нажми на звезду в центре и перейди на этап 2.'}</p>
         <p class="note">Звёздную пыль для улучшений дают за крутки. За каждый ник — 1, за английское слово — ещё 2.</p>`}
+      ${hasBuyback?`<p>Все улучшения первого этапа стоят ${first.stageCost} пыли. Сам переход бесплатный.
+        ${earned?'За переход на этап 2 получено':'Нажми «Перейти», чтобы получить'}: ${coins(first.reward)}, ×2 навсегда,
+        +${first.luckGain??1} п. п. к удаче и её пределу, +${first.nextBuyback}% к выкупу игрой.
+        При каждом переходе сохраняются остаток пыли и ×2.</p>${buybackInfo()}`:''}
       ${earned?'<button class="primary wide" data-action="count" data-count="2" data-home="1">Выбрать ×2</button>':
         `<button class="primary wide" data-action="tree-open" data-id="${t.ready?'center':''}">К дереву улучшений ${icon('right',18)}</button>`}`];
   }
   const reward = `<div class="info-bar">${icon('sparkle')}Награда за переход <strong>${coins(t.reward)}</strong></div>`;
-  const reset = `<p class="note">Уровни узлов и их временные бонусы сбросятся. Ники, места в коллекции, слоты, баланс и остаток звёздной пыли сохранятся.</p>`;
+  const reset = `<p class="note">Уровни узлов и их временные бонусы сбросятся. Ники, места в коллекции, слоты, баланс и остаток звёздной пыли сохранятся. ${hasBuyback?'Режим ×2 останется навсегда.':''}</p>`;
   if (key==='ascend') return [`Перейти на этап ${t.stage+1}?`,`
     ${t.stage===1?duo:''}${reward}
-    ${t.stage<=10?'<p>Базовая удача и её предел навсегда вырастут на 1 процентный пункт каждый.</p>':''}
+    ${hasBuyback?stageTerms(t)+buybackInfo():''}
+    ${luckTerms(t)}
     ${reset}
     ${v.quests?.some(q=>!q.claimed&&q.progress>=q.goal)?'<p class="note">Награды за выполненные задания сохранят повышенную сумму до обновления заданий.</p>':''}
     <div class="pair"><button class="secondary wide" data-action="close">Отмена</button>
@@ -154,7 +191,9 @@ export function treeSheet(key,v) {
     <p>За каждый ник из крутки ты получаешь 1 пылинку, за английское слово — ещё 2. За находки до появления словаря начислено по 1 пылинке.</p>
     <p>Выбери узел и потрать пыль на улучшение. Ромбы под значком показывают уровни. Заполни оба, чтобы открыть следующий узел ветви.</p>
     <div class="kv"><span>Этап ${t.stage}</span><b>${t.filled} / ${t.total}</b></div>
-    <p>Когда все узлы заполнены, нажми на центральную звезду. Первые 10 переходов навсегда добавляют по 1 процентному пункту к базовой удаче и её пределу.</p>
+    ${hasBuyback?`<p>Цена полных этапов с 1-го по 5-й: 60, 90, 126, 168 и 216 пыли.</p>${stageTerms(t)}${buybackInfo()}`:''}
+    ${luckTerms(t)}
+    <p>Когда все узлы заполнены, нажми на центральную звезду. ${t.permanentLuck!=null?'Первые 10 переходов дают по 2 процентных пункта к удаче и её пределу. С 11-го каждый даёт ещё по 1 пункту навсегда.':'Первые 10 переходов добавляют по 1 процентному пункту к удаче и её пределу.'}</p>
     ${duo}${t.stage===1?'<p>Перейди на этап 2, чтобы получить ×2.</p>':''}${reward}${reset}
     <button class="secondary wide" data-action="close">Понятно</button>`];
 }

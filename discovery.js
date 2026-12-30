@@ -16,10 +16,9 @@ export function highlights(items) {
 // Две отметки для рисунка. Берём выкуп из ответа игры, без рыночной
 // наценки, округления и повторного расчёта дневных бонусов.
 export function priceBand(item) {
-  if(!item?.name || item.closed || item.listed || item.paidToMe || item.mine===false ||
-      !Number.isSafeInteger(item.price) || item.price<=0) return 0;
-  const rubles=item.price*UNIT;
-  if(!Number.isSafeInteger(rubles))return 0;
+  if(!item?.name || item.closed || item.listed || item.paidToMe || item.mine===false || item.price<=0)return 0;
+  const rubles=item.priceRubles??(Number.isSafeInteger(item.price)?item.price*UNIT:0);
+  if(!Number.isSafeInteger(rubles)||rubles/UNIT!==item.price)return 0;
   return rubles>=1_000_000 ? 2 : rubles>=100_000 ? 1 : 0;
 }
 

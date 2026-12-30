@@ -28,7 +28,7 @@ function stale(){
   return Object.assign(Error('Профиль изменился. Проверь данные ещё раз.'),{stale:true});
 }
 function world(){
-  if(!session)throw Object.assign(Error('Открой Юзерограм через Telegram.'),{reconnect:true});
+  if(!session)throw Object.assign(Error('Открой юзерограм через Telegram.'),{reconnect:true});
   return session;
 }
 export const gameNow=()=>session?.now()??Date.now();
@@ -54,6 +54,23 @@ export function update(patch){
 }
 const lesson={sale:1,luck:2,income:4,mutation:8,first:16,guide:32};
 export const showHint=topic=>prefs.hints&&Object.hasOwn(lesson,topic)&&!(prefs.learned&lesson[topic]);
+
+// Саша заглядывает до двух раз за игровой день. Храним только день и
+// названия событий в настройках активного профиля, без данных коллекции.
+export function visitSasha(event){
+  if(!session||!prefs.hints||!event)return false;
+  const key=prefsKey()+':sasha',day=Math.floor(gameNow()/86_400_000);
+  let today=[];
+  try{
+    const saved=JSON.parse(load(key));
+    if(saved?.day===day&&Array.isArray(saved.events))today=saved.events;
+    if(event==='week'&&saved?.week===world().current().community.week)return false;
+    if(today.length>=2||today.includes(event))return false;
+    save(key,JSON.stringify({day,events:[...today,event],
+      week:event==='week'?world().current().community.week:saved?.week}));
+  }catch{return false;}
+  return true;
+}
 export function learn(topic){
   if(showHint(topic))update({learned:prefs.learned|lesson[topic]});
 }

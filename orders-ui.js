@@ -15,10 +15,14 @@ export function matchingOrders(entries, scope) {
   }));
 }
 
-function card({ id, title, details, bonus, done, matches }) {
+function card({ id, title, details, bonus, done, matches },choice) {
   const count = matches.length;
   const status = done ? 'Выполнено' : count ? `Выбрать ник · ${count}` : 'Нет подходящих ников';
   return `<button class="order-card" data-action="order-choose" data-id="${esc(id)}" ${count ? '' : 'disabled'}>
+    ${choice===id&&count&&!done?`<span class="ug-sasha" data-frame="hello">
+      <span class="fn-picture" aria-hidden="true"></span>
+      <span><b>Выбор Саши</b>Я бы взял этот заказ. У тебя есть подходящий ник!</span>
+    </span>`:''}
     <b>${esc(title)}</b><span class="order-bonus">+${coins(bonus)}</span>
     <span class="order-rule">${esc(details)}</span>
     <small>${status}${count ? icon('right', 15) : ''}</small>
@@ -33,7 +37,7 @@ export function ordersSheet(v, data = {}) {
     ${data.updated ? '<p class="note" role="status">Начался новый день. Условия заказов обновились.</p>' : ''}
     ${data.scope ? '<div class="info-bar">Только ники из списка продажи</div>' : ''}
     <p class="note">Игровые коллекционеры принимают по одному нику в сутки. Премия добавляется к выкупу. Новые заказы в 00:00 UTC.</p>
-    ${entries.map(card).join('')}
+    ${entries.map(entry=>card(entry,data.sashaDay===day?data.sashaOrder:null)).join('')}
     <p class="note">Подойдут ники из 6–12 символов без метки «Слово». Закреплённые в профиле, избранные, ники в слотах и на рынке не участвуют.</p>
     ${close}`];
 
@@ -57,7 +61,7 @@ export function ordersSheet(v, data = {}) {
   if (!item || data.day !== day) return ['Заказы', `<p class="note">Выбери ник заново.</p>${back}`];
   return ['Продать по заказу?', `
     <div class="kv"><span>${esc(title)}</span><b>@${esc(item.name)} · №${item.edition}</b></div>
-    <div class="kv"><span>Продажа игре</span>${coins(item.price)}</div>
+    <div class="kv"><span>Продажа игре${item.basePrice!=null?` (+${v.tree.buyback}%)`:''}</span>${coins(item.price)}</div>
     <div class="kv"><span>Премия за заказ</span><b>+${coins(bonus)}</b></div>
     <div class="kv"><span>Итого за заказ</span>${coins(item.price+bonus)}</div>
     ${beforeSale(v,[item])}

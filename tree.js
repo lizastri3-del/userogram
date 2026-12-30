@@ -7,6 +7,10 @@ const SKILLS = [
   ['freeMinutes', 'Бесплатная крутка', 'Время ожидания: −2 / −4 минуты.', 2],
 ];
 const MAX = 2;
+const REWARD_STEPS = 10;
+
+// Этап в сохранении — текущий. На первом ещё не было ни одного перехода.
+export const buybackRate = (stage = 1) => 5 * Math.min(stage - 1, REWARD_STEPS);
 
 function check(ok, message) {
   if (!ok) throw new Error(message);
@@ -19,30 +23,43 @@ export function treeView(p) {
     Number.isSafeInteger(bonus) && bonus >= 0 && Number.isSafeInteger(earned) &&
     Number.isSafeInteger(spent) && spent >= 0 && spent <= earned, 'Ошибка сохранения дерева навыков.');
 
-  const permanent = Math.min(stage - 1, 10);
+  const completed = Math.min(stage - 1, REWARD_STEPS);
+  const extraReward = stage > REWARD_STEPS ? 500 : 0;
+  // Три одинаковые ветви: 20, 30, 42, 56, 72… пыли на ветвь.
+  // Ограничитель выше достижимого этапа при MAX_SAFE_INTEGER пыли.
+  const tier = Math.min(stage, 1_000_000);
+  // Сохраняем прежний пункт за первые десять переходов. Новый пункт
+  // даём за каждый, включая старые сохранения. Уровни узлов временные.
+  const permanentLuck = tier - 1 + completed;
+  const luckGain = stage <= REWARD_STEPS ? 2 : 1;
+  const branchCost = (tier + 3) * (tier + 4);
+  const extra = branchCost / 2 - 6;
+  const price = (i, level) => 1 + i % 2 + 3 * level + Math.floor((extra + level) / 2);
   const bonuses = {};
-  let filled = 0;
+  let filled = 0, remainingCost = 0;
   const nodes = SKILLS.map(([id, title, description, step], i) => {
     const level = levels[id] ?? 0;
     const requires = i % 2 ? SKILLS[i - 1][0] : null;
     const locked = requires !== null && levels[requires] !== MAX;
     check(Number.isInteger(level) && level >= 0 && level <= MAX && !(locked && level),
       'Ошибка сохранения уровня навыка.');
-    // Ветка стоит 1 + 4 + 2 + 5. Поочерёдно дорожают второй и первый уровни.
-    const extra = Math.floor((permanent + level) / 2);
-    const cost = level === MAX ? 0 : 1 + i % 2 + 3 * level + extra;
+    // Уже купленные уровни не переоцениваются. spent берём из сохранения.
+    const cost = level === MAX ? 0 : price(i,level);
+    for(let n=level;n<MAX;n++)remainingCost+=price(i,n);
     filled += level;
     bonuses[id] = step * level;
     return {
       id, title, description, level, max: MAX, cost, requires, locked, branch: Math.floor(i / 2),
     };
   });
-  bonuses.luck += permanent;
-  bonuses.cap += permanent;
+  bonuses.luck += permanentLuck;
+  bonuses.cap += permanentLuck;
   const total = nodes.length * MAX;
   return {
     stage, dust: earned - spent, spent, filled, total, ready: filled === total,
-    nodes, bonuses, reward: (5 + permanent) * 100,
+    stageCost: 3 * branchCost, remainingCost,
+    buyback: buybackRate(stage), nextBuyback: buybackRate(stage + 1),
+    nodes, bonuses, permanentLuck, luckGain, extraReward, reward: (5 + completed) * 100 + extraReward,
   };
 }
 

@@ -1,6 +1,9 @@
 import { releases } from './releases.js';
 import { date, escape as esc, icon } from './icons.js';
 
+// Архив в releases.js сверяется с принятыми ботом выпусками побайтово.
+const caption = text => esc(text.replaceAll('Юзерограм','юзерограм'));
+
 function releaseCard({ version, date: day, title, changes }, index) {
   // Keep the release's calendar day in the player's local time zone.
   const label = date(`${day}T12:00:00`);
@@ -10,10 +13,10 @@ function releaseCard({ version, date: day, title, changes }, index) {
       <span class="news-meta">${index === 0 ? icon('sparkle', 17) : ''}Версия ${esc(version)}
         <time datetime="${esc(day)}">${esc(label)}</time>
       </span>
-      <strong>${esc(title)}</strong>${icon('down', 18)}
+      <strong>${caption(title)}</strong>${icon('down', 18)}
     </summary>
     ${retired?'<p class="news-retired">Архив: с версии 2.2.0 бонус за крутки отменён. Заработать ★ в игре нельзя.</p>':''}
-    <ul>${changes.map(change => `<li>${esc(change)}</li>`).join('')}</ul>
+    <ul>${changes.map(change => `<li>${caption(change)}</li>`).join('')}</ul>
   </details>`;
 }
 
