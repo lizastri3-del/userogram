@@ -214,7 +214,7 @@
   border-radius:18px;
   overflow:hidden;
   background:radial-gradient(ellipse,#e589454d,transparent 72%),linear-gradient(#1b173672,#180d29c9),
-    url('assets/nebula.webp?v=2.6.3') center / cover no-repeat,var(--card);
+    url('assets/nebula.webp?v=2.6.4') center / cover no-repeat,var(--card);
 }
 .fn-card,.fn-flash {position:absolute}
 .fn-card {width:100px;opacity:0}
@@ -226,7 +226,7 @@
 }
 .fn-flash::before {
   content:"";position:absolute;width:72px;height:72px;pointer-events:none;
-  background:url('assets/shards.webp?v=2.6.3') 0 100% / 200% 200% no-repeat;
+  background:url('assets/shards.webp?v=2.6.4') 0 100% / 200% 200% no-repeat;
 }
 .fn-flash .ic {visibility:hidden}
 .fn-flash::after {
@@ -242,7 +242,7 @@
   body:not(.reduced) .fn-play .fn-flash {animation:fn-burst .48s .34s ease-out both}
   body:not(.reduced) .fn-play::before {
     content:"";pointer-events:none;position:absolute;aspect-ratio:1;height:143%;
-    background:url('assets/nova.webp?v=2.6.3') 0 0 / 400% 300% no-repeat;
+    background:url('assets/nova.webp?v=2.6.4') 0 0 / 400% 300% no-repeat;
     mix-blend-mode:screen;filter:hue-rotate(184deg);
     opacity:0;animation:ug-nova .61s .34s steps(1,end) forwards;
   }

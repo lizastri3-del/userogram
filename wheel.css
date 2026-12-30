@@ -29,7 +29,7 @@
   inset:0;
   pointer-events:none;
   z-index:1;
-  background:url('assets/wheel.webp?v=2.6.3') center / contain no-repeat;
+  background:url('assets/wheel.webp?v=2.6.4') center / contain no-repeat;
 }
 .ugw.ugw-won::after {filter:drop-shadow(0 0 7px #78fbe980)}
 .ugw .ugw-pointer {z-index:2}
@@ -207,7 +207,7 @@ dialog.ugw-layer::backdrop {
   position: absolute;
   inset: 0;
   background: radial-gradient(ellipse at center, #14497188, #06132ade 65%, #03091bf7),
-    url('assets/nebula.webp?v=2.6.3') center / cover no-repeat, #06132a;
+    url('assets/nebula.webp?v=2.6.4') center / cover no-repeat, #06132a;
   will-change: opacity;
 }
 
