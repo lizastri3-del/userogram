@@ -2,9 +2,9 @@ import { card } from './cards.js';
 import { showHint } from './local.js';
 import { price, rub } from './currency.js';
 import { gradeOf, grades } from './editions.js';
-import { escape as esc, icon, lengthText } from './icons.js';
+import { escape as esc, icon } from './icons.js';
 import { filtered, PAGE_SIZE, quickSale, salesByIssue } from './catalog.js';
-import { bulkEligible, catalogRow, listItems, multiFooter, ordinary, valuable, visibleItems } from './inventory.js';
+import { bulkEligible, catalogRow, filterChips, listItems, multiFooter, ordinary, valuable, visibleItems } from './inventory.js';
 import { avatar, gameArt } from './game-art.js';
 import { meltDust } from './rewards.js';
 import { itemAttrs } from './pages.js';
@@ -30,50 +30,38 @@ function summary(v) {
     ${amount>0?`<button data-action="income" aria-label="Забрать доход ${rub(amount)}">Забрать</button>`:''}
   </div>`;
 }
-export function collectionItems(v,f,selected,remote) {
-  const chips=filterChips(f);
-  const conditions=chips?`<div class="active-filters">${chips}</div>`:'';
+export function collectionItems(v,f,selected,remote,listing=false) {
+  const conditions=filterChips(f);
   const items = remote?.items ?? visibleItems(v,false,f);
   if (!items.length) return conditions+listItems(v,false,f,selected,remote);
   const limit = f.limit ?? PAGE_SIZE;
   const more = !remote && items.length>limit;
   const proceeds=salesByIssue(v.trades);
   const saleView = f.tab===0 && !selected && !remote ? v : null;
-  return conditions+items.slice(0,limit).map(item=>catalogRow(item,{selected,proceeds,saleView})).join('') +
+  return conditions+items.slice(0,limit).map(item=>catalogRow(item,{selected,proceeds,saleView,listing,history:f.tab===1})).join('') +
     (more?'<button class="secondary wide" data-action="more">Показать ещё</button>':'');
 }
 
-function filterChips(f) {
-  const sorting={short:'Сначала короткие',high:'Цена ↓',low:'Цена ↑',luck:'Удача ↓'};
-  const labels={
-    quick:({rare:'Редкие и выше',repeat:'Повторные выпуски'})[f.quick],
-    length:f.length&&lengthText(f.length),original:f.original&&'Оригиналы',
-    trait:f.trait,mutation:f.mutation&&(mutationOf(f)?.label||'С мутацией'),
-    sort:sorting[f.sort]
-  };
-  return Object.entries(labels).filter(([,label])=>label).map(([key,label])=>
-    `<button data-action="remove-filter" data-key="${key}" aria-label="Убрать фильтр: ${esc(label)}"><span>${esc(label)}</span> ${icon('close',14)}</button>`).join('');
-}
-
-export function collectionPage(v,f,selected) {
+export function collectionPage(v,f,selected,listing=false) {
   const emptyOwned=!v.owned.length&&!f.tab&&!filtered(f)&&!f.quick&&!f.query&&!selected;
   const title=['Мои ники','История','Избранное'][f.tab];
   const active=!!(filtered(f)||f.quick||f.sort!=='new');
   return `${selected?'<div class="selection-layout">':''}<section class="collection scroll-box${emptyOwned?' empty-owned':''}">
-    <div class="collection-head">
+    ${listing?`<div class="collection-head"><h1>Мой лот</h1><button class="quiet" data-page="market">Отмена</button></div>
+      <p class="listing-guide">${icon('market',19)}Выбери ник → Выставить на рынок</p>`:`<div class="collection-head">
       <h1>${selected?'Выбор ников':`<button data-action="collection-views" aria-haspopup="dialog" aria-description="Перейти в другой раздел коллекции">${title}${icon('down',19)}</button>`}</h1>
       ${!f.tab&&v.owned.length?`<button class="quiet" data-action="select" aria-pressed="${!!selected}">${selected?'Отмена':'Выбрать'}</button>`:''}
       ${selected?'':`<button class="quiet" data-action="collection-more" aria-label="Ещё" aria-haspopup="dialog" title="Ещё">
         <svg width="22" height="22" viewBox="0 0 22 22" fill="currentColor" aria-hidden="true">
           <circle cx="4" cy="11" r="1.8"/><circle cx="11" cy="11" r="1.8"/><circle cx="18" cy="11" r="1.8"/>
         </svg></button>`}
-    </div>
-    ${selected||f.tab?'':summary(v)}
+    </div>`}
+    ${selected||f.tab||listing?'':summary(v)}
     ${emptyOwned?'':`<div class="collection-tools">
       <label class="search">${icon('search',18)}<input id="search" type="search" placeholder="Поиск ника" aria-label="Поиск ника" autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="24" value="${esc(f.query)}"></label>
       <button data-action="filters" class="filter-toggle ${active?'on':''}" aria-label="Фильтры и сортировка" aria-haspopup="dialog">${icon('settings',18)}Фильтры</button>
     </div>`}
-    <div id="items">${collectionItems(v,f,selected)}</div>
+    <div id="items">${collectionItems(v,f,selected,null,listing)}</div>
     <div class="catalog-pages" aria-live="polite"></div>
   </section>${selected?`<div class="multi-footer">${multiFooter(v,f,selected)}</div></div>`:''}`;
 }

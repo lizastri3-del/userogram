@@ -91,3 +91,21 @@
   .tree-detail{grid-template-columns:minmax(0,1fr) minmax(210px,35%);column-gap:22px}
   .tree-detail button,.tree-max{grid-column:2;grid-row:1/3;margin:0}
 }
+.tree-sky .tree-map {width:min(96%,550px)}
+.tree-sky .galaxy {background:radial-gradient(ellipse at 36% 34%,#39445486,transparent 58%),
+  radial-gradient(ellipse at 70% 61%,#3f433355,transparent 53%),linear-gradient(160deg,#171a23,#101217 90%)}
+.tree-node :is(.tree-mark,.tree-pips) {z-index:1}
+.tree-detail p strong,.tree-example strong .coins {color:var(--accent)}
+.tree-detail .tree-required {background:color-mix(in srgb,var(--gold) 8%,var(--panel));border:1px solid #ffd37535;color:var(--text);padding-inline:10px;font-size:14px}
+.tree-required span {text-wrap:balance}
+.tree-required strong,.tree-required .ic-lock {color:var(--gold)}
+.tree-required .ic-right {margin-left:auto}
+.tree-example {display:flex;align-items:center;gap:8px;white-space:nowrap;background:var(--card);border-radius:11px;padding:10px 12px;font-size:14px}
+.tree-example>span:first-child {color:var(--muted);margin-right:auto}
+.tree-example .coins {font:inherit;font-weight:800}
+@container screen (height < 600px) or (width < 350px){
+  .tree-page.scroll-box {grid-template-rows:minmax(184px,1fr) auto}
+  .tree-detail h2 {font-size:15px;letter-spacing:-.03em}
+  .tree-detail h2 :is(small,b) {font-size:11px}
+  .tree-detail .tree-required,.tree-example {gap:4px;padding:6px 8px;font-size:12px}
+}

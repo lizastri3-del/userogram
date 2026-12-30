@@ -5,7 +5,7 @@
 }
 .console:has(#stage:is([data-state="rolling"],[data-state="result"])) .galaxy {
   background-image:linear-gradient(180deg,#0c1830ba,#0a1429a8 42%,#0e192c 90%),
-    url('assets/nebula.webp?v=2.5.4');
+    url('assets/nebula.webp?v=2.6.0');
 }
 .play-controls .roll-main {transition:none}
 .play-controls .roll-main:not(:disabled):active {transform:none;filter:brightness(.93)}
@@ -215,13 +215,13 @@
   body:not(.reduced) .ug-celebrate .ug-find .name-focus::before {
     content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:inherit;
     box-shadow:0 0 0 1px var(--aura),0 0 29px -2px var(--aura);
-    opacity:0;animation:discovery-halo .62s cubic-bezier(.15,.55,.3,1) both;
+    opacity:0;animation:discovery-halo calc(.62s * var(--roll-pace,1)) cubic-bezier(.15,.55,.3,1) both;
   }
   body:not(.reduced) .ug-celebrate .ug-find .um-art {
-    animation:discovery-ink .6s ease-out;
+    animation:discovery-ink calc(.6s * var(--roll-pace,1)) ease-out;
   }
   body:not(.reduced) .ug-celebrate .ug-find:not(.arrived) .rarity {
-    animation:discovery-title .32s ease-out;
+    animation:discovery-title calc(.32s * var(--roll-pace,1)) ease-out;
   }
 }
 @keyframes discovery-halo {

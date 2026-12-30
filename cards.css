@@ -120,7 +120,7 @@
 .uc-strip {display:block;white-space:pre}
 @media (prefers-reduced-motion:no-preference) {
   body:not(.reduced) #stage.ug-celebrate .ug-result.ug-find .name-focus .uc-full {
-    --uc-pass:1080ms;
+    --uc-pass:calc(1080ms * var(--roll-pace,1));
   }
   body:not(.reduced) .uc-reveal .uc-lit .uc-full {--uc-pass:var(--uc-hold)}
 

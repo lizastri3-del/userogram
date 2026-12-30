@@ -6,6 +6,7 @@ import { grades, bonusOf } from './editions.js';
 import { itemAttrs, closedLabel } from './pages.js';
 import { price } from './currency.js';
 import { builderQuote } from './builder.js';
+import { canPay } from './telegram.js';
 import { meltDust } from './rewards.js';
 import { mutationOf } from './mutations.js';
 
@@ -40,6 +41,7 @@ function daily() {
     ${button('odds','Шансы и цены')}${button('quests','Календарь и задания')}`];
 }
 
+export const builderFull=v=>Array.isArray(v.owned)&&v.owned.length>=(v.baseCapacity??v.capacity);
 export function builderPreview(input,v) {
   let name,stars;
   try { ({name,stars}=builderQuote(input)); }
@@ -47,6 +49,11 @@ export function builderPreview(input,v) {
     return `<div class="ug-builder-face">${card(null)}</div>${note(input?esc(error.message):'Выбери от 6 до 12 знаков. Подойдут латинские буквы, цифры и одно подчёркивание внутри ника.')}`;
   }
   const afford=v.online && stars<=v.shop.stars;
+  if(builderFull(v))return `<div class="ug-builder-face">${card({name})}</div>
+    <div class="sh-full"><b>Нужно одно свободное место · ${v.owned.length}/${v.baseCapacity??v.capacity}</b>
+    ${note('Ник сохранится до выхода из игры.')}</div>
+    ${key('Цена выпуска',starPrice(stars))}
+    <div class="sh-build-actions">${button('storage','Освободить место','','primary')}${shop('storage','Расширить')}</div>`;
   return `<div class="ug-builder-face">${card({name})}</div>
     ${key('Цена',starPrice(stars))}${key('На балансе',starPrice(v.shop.stars))}
     ${afford?button('review-build','Проверить и выпустить','','primary'):
@@ -67,22 +74,43 @@ function network(v) {
       <b>${p.ready?icon('check',20):`${p.rolls} / 10`}</b></div>`).join('')}`];
 }
 
+const fmt=n=>n.toLocaleString('ru-RU')+' ★';
+export function topup(v,data,raw) {
+  const text=raw.trim();
+  const amount=/^(?:\d{1,4}|1[ \u00a0\u202f]\d{3})$/.test(text)?Number(text.replace(/\s/g,'')):0;
+  if(!amount||amount>1499)return {error:!text?'Введи сумму пополнения.':amount>1499?'Максимум за один раз — 1 499 ★.':'Введи целое число от 1 до 1 499.'};
+  const debt=v.shop.debt||0, paid=Math.min(debt,amount), net=amount-paid;
+  // Пока долг не погашен, часть следующего пополнения тоже не попадёт на баланс.
+  const missing=data.cost?Math.max(0,data.cost-v.shop.stars-net)+(debt-paid):0;
+  const row=(s,n,cls='')=>`<div class="sh-between ${cls}">${s}<b>${fmt(n)}</b></div>`;
+  const forecast=debt?row('В долг',paid)+row('На баланс',net)+(debt>paid?row('Остаток долга',debt-paid):''):
+    row('Баланс после пополнения',v.shop.stars+net);
+  return {amount,forecast:forecast+(missing?row('До покупки не хватает',missing,'sh-shortfall'):''),caption:`Пополнить на ${fmt(amount)}`};
+}
 function stars(v,data) {
-  const title='Telegram Stars';
+  const title='Пополнение игрового баланса';
   if(!v.online)return [title,`${note('Пополнение доступно в общем мире Telegram. На устройстве реальных списаний нет.')}
     ${button('world','Режим игры')}`];
   const debt=v.shop.debt||0;
-  const amount=Math.min(1499,Math.max(1,(data.amount||79)+debt));
+  const needed=Math.max(0,(data.cost||0)-v.shop.stars)+debt;
+  const amount=Math.min(1499,Math.max(1,needed||data.amount||79));
   const balance=`<div class="ug-gift ug-stars-wallet">
       <span>Баланс в игре<small>1 Telegram Star = 1 ★</small></span>
       <strong class="sh-amount" aria-live="polite"><span id="stars-balance">${v.shop.stars}</span> ${starMark()}</strong>
     </div>
-    ${debt?note(`После возврата осталось погасить ${starPrice(debt)}. Сначала спишем их из пополнения.`):''}`;
+    ${data.label?`<div class="sh-product"><b>Для: ${esc(data.label)} · ${fmt(data.cost)}</b><br>Товар нужно купить отдельно.</div>`:note('Товары покупаются отдельно.')}
+    ${debt?note(`Долг: ${fmt(debt)}. ${data.cost?`С учётом долга нужно ${fmt(needed)}.`:'Сначала погасим долг.'} Лимит за раз — 1 499 ★.`):''}`;
+  if(data.sent)return [title,balance+note('Проверяем зачисление. Баланс обновится после подтверждения.')+
+    button(data.label?'back':'close',data.label?'Вернуться к товару':'Готово','','primary')];
   if(!v.payments)return [title,balance+note('Пополнение временно недоступно. Помощь — /paysupport в чате с ботом.')];
+  if(!canPay())return [title,balance+note('Обнови Telegram, чтобы открыть счёт.')];
+  const info=topup(v,data,String(amount));
   return [title,`${balance}
     <label><span class="sh-between">Сумма пополнения <span>1–1 499 Stars</span></span>
-      <span class="sh-stars-input"><span aria-hidden="true">${starMark()}</span><input id="stars-amount" type="text" value="${amount}" inputmode="numeric" autocomplete="off"></span>
+      <span class="sh-stars-input"><span aria-hidden="true">${starMark()}</span><input id="stars-amount" type="text" value="${amount}" inputmode="numeric" autocomplete="off" aria-describedby="stars-error"></span>
     </label>
+    <div id="stars-error" role="alert"></div>
+    <div id="stars-forecast" aria-live="polite">${info.forecast}</div>
     <details class="ug-help" id="stars-conditions">
       <summary>Условия и возврат ${icon('down',16)}</summary>
       ${note('Разовый платёж. Звёзды поступят на игровой баланс после подтверждения Telegram. Товары покупаются отдельно. Вывести или перевести звёзды нельзя.')}
@@ -90,7 +118,7 @@ function stars(v,data) {
       ${note('Сохрани чек. По вопросам оплаты и возврата отправь /paysupport в чат с ботом.')}
     </details>
     <label class="checkbox"><input type="checkbox" id="stars-terms" autocomplete="off" aria-describedby="stars-conditions">Принимаю условия пополнения</label>
-    ${button('invoice','Оплатить','','primary')}`];
+    ${button('invoice',info.caption,'disabled','primary')}`];
 }
 
 export function extraSheet(keyName,v,data) {

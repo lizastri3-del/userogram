@@ -11,8 +11,20 @@
 .inventory .catalog-pages:not(:empty) {display:flex;justify-content:center;align-items:center;gap:14px;color:var(--light);font-size:13px;font-weight:700}
 .inventory .catalog-pages:empty {display:none}
 .catalog-pages button {min-width:52px;border-radius:14px;background:var(--panel);color:var(--accent)}
-.inventory .list[aria-busy=true] {opacity:.65}
+.inventory .list[aria-busy=true]:empty {opacity:.65}
 .inventory .list {container-type:inline-size}
+#sheet[data-sheet=filters] #range-info {font-size:13px;line-height:1.4;color:var(--light)}
+#sheet[data-sheet=filters] #range-info.invalid {color:var(--red)}
+#sheet[data-sheet=filters] .filter-actions button {line-height:1.2;font-size:14px}
+#sheet[data-sheet=filters] #rare-help {color:var(--muted)}
+#sheet[data-sheet=filters] #rare-help[hidden] {display:none}
+#items .active-filters+.empty {min-height:0;padding:12px 4px;gap:6px}
+#items .empty+[data-action=clear-all] {min-height:40px;color:var(--accent);margin:0}
+@media(max-height:550px){
+  #items .active-filters+.empty>svg {display:none}
+  #items .active-filters+.empty h2 {font-size:17px}
+  #items .active-filters+.empty p {font-size:13px}
+}
 
 .inventory .multi-footer {
   display: grid;

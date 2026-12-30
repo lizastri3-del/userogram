@@ -3,7 +3,8 @@ import { icon, money, coins, escape as esc, lengthText, luck } from './icons.js'
 import { mutationOf } from './mutations.js';
 import { grades, gradeOf, traitText } from './editions.js';
 import { mutationBadge } from './mutation-art.js';
-import { filterItems, query, filtered, PAGE_SIZE, ordinary, bulkEligible, valuable } from './catalog.js';
+import { filterItems, query, filtered, PAGE_SIZE, ordinary, bulkEligible, valuable, salesByIssue } from './catalog.js';
+import { UNIT, price } from './currency.js';
 export { ordinary, bulkEligible, valuable };
 
 const filters = (f,market) => `<div class="segments">${(market?['Все лоты','Мои лоты']:['Мои ники','История','Избранное']).map((tab,i)=>
@@ -23,20 +24,28 @@ export function visibleItems(v,market,f) {
   }
 }
 
-// The amount in history can be actual proceeds, not the current buyback price.
-export function catalogRow(item,{market=false,selected,proceeds,saleView}) {
+export function issueAmount(item,proceeds) {
+  if(item.closed)return item.paidToMe?{label:'Получено',amount:item.price}:{};
+  if(item.mine)return {label:'Выкуп сейчас',amount:item.price};
+  const amount=proceeds?.(item);
+  return amount==null?{}:{label:'После комиссии',amount};
+}
+
+export function catalogRow(item,{market=false,selected,proceeds,saleView,history=false,listing=false}) {
   const grade=grades[gradeOf(item)];
   const reason=protectionLabel(item);
-  const sold=!market&&!item.mine&&!item.closed;
-  const amount=market?item.ask:sold?proceeds?.(item):item.closed&&!item.paidToMe?null:item.price;
-  const status=market?'':item.closed&&item.paidToMe?'Получено':
-    sold&&amount?'Продано · после комиссии':reason;
+  const lot=!market&&!history&&item.mine&&item.listed;
+  const receipt=history?issueAmount(item,proceeds):null;
+  const amount=history?receipt.amount:market||lot?item.ask:item.price;
+  const status=market||(lot&&amount!=null)||(receipt?.label&&!item.mine)?'':reason;
   const selectable=selected&&!reason;
   const active=selectable&&selected.has(item.name);
-  const shortcut=saleView&&bulkEligible(item)?saleShortcut(item,saleView):'';
-  const protectedRow=saleView&&reason;
+  const shortcut=saleView&&bulkEligible(item)?listing?
+    `<button class="sale-shortcut" data-action="list-item" ${itemAttrs(item)} aria-haspopup="dialog" aria-label="Выставить на рынок @${esc(item.name)}">Выставить</button>`:
+    saleShortcut(item,saleView):'';
+  const protectedRow=saleView&&reason&&!lot;
   const mark=reason?icon('lock',17):`<i class="square">${active?icon('check',16):''}</i>`;
-  const action=selectable?'select-item':market?'lot':'detail';
+  const action=selectable?'select-item':market?'lot':listing&&bulkEligible(item)?'list-item':'detail';
   const title=market?'item-title':'collection-title';
   const meta=market?'list-price':'collection-meta';
   const word=item.word;
@@ -53,8 +62,10 @@ export function catalogRow(item,{market=false,selected,proceeds,saleView}) {
     <span class="cat-body ${market?'item-main':'collection-main'}">
       <span class="cat-line">
         <span class="cat-title ${title}">${handle(item)}${badge}${favorite}</span>
-        ${amount==null?'':`<span class="${meta}"${market?' title="Цена продавца"':''}>${coins(amount)}</span>`}
+        ${amount==null?'':`<span class="${meta}"${market?' title="Цена продавца"':''}>${lot?'На рынке · ':''}${coins(amount)}</span>`}
       </span>
+      ${history?`<small class="issue-caption">№${esc(item.edition)} · ${new Date(item.issuedAt).toLocaleDateString('ru-RU',{day:'numeric',month:'short'})}${receipt.label?`<b>${receipt.label}</b>`:''}</small>`:''}
+      ${lot?`<small class="issue-caption">Выкуп игрой ${coins(item.price)}</small>`:''}
       <small class="cat-spec">
         <b>${esc(grade.label)}</b>
         ${traits.map(t=>`<span>${esc(t)}</span>`).join('')}
@@ -72,14 +83,30 @@ export function catalogRow(item,{market=false,selected,proceeds,saleView}) {
   return shortcut?`<div class="collection-offer">${row}${shortcut}</div>`:row;
 }
 
-function marketFilters(f) {
+export function marketRange(from,to){
+  const parse=(input,round)=>{
+    const raw=input.replace(/\s/g,'');
+    if(!raw)return 0;
+    if(!/^\d{1,12}$/.test(raw)||Number(raw)<UNIT||Number(raw)>1e9*UNIT)return NaN;
+    return round(Number(raw)/UNIT);
+  };
+  const minimum=parse(from,Math.ceil),maximum=parse(to,Math.floor);
+  if(Number.isNaN(minimum)||Number.isNaN(maximum))
+    return {error:`Укажи целую цену от ${price(1)} до ${price(1e9)} или оставь поле пустым.`};
+  if(maximum&&minimum>maximum)return {error:`В этом диапазоне нет цены с шагом ${price(1)}.`};
+  const range=[minimum&&`От ${price(minimum)}`,maximum&&`До ${price(maximum)}`].filter(Boolean);
+  return {minimum,maximum,text:`${range.length?range.join(' · ')+' включительно. ':''}Шаг ${price(1)}. Минимум округляем вверх, максимум вниз.`};
+}
+
+export function filterChips(f) {
   const sorting={short:'Сначала короткие',high:'Сначала дорогие',low:'Сначала дешёвые',luck:'По удаче'};
-  const parts=[f.minimum&&`От ${money(f.minimum)}`,f.maximum&&`До ${money(f.maximum)}`,
-    f.length&&lengthText(f.length),f.original&&'Оригиналы',f.trait,
-    f.mutation&&(mutationOf(f)?.label||'С мутацией'),sorting[f.sort]].filter(Boolean);
-  if(!parts.length)return '';
-  return `<div class="active-filters"><button data-action="clear-filters" aria-label="Сбросить фильтры и поиск">
-    <span>${esc(parts.join(' · '))}</span>${icon('close',15)}</button></div>`;
+  const labels={quick:({rare:'Импульс и выше',repeat:'Повторные выпуски'})[f.quick],
+    minimum:f.minimum&&`От ${money(f.minimum)}`,maximum:f.maximum&&`До ${money(f.maximum)}`,
+    length:f.length&&lengthText(f.length),original:f.original&&'Оригиналы',trait:f.trait,
+    mutation:f.mutation&&(mutationOf(f)?.label||'С мутацией'),sort:sorting[f.sort]};
+  const chips=Object.entries(labels).filter(([,label])=>label).map(([key,label])=>
+    `<button data-action="remove-filter" data-key="${key}" aria-label="Убрать фильтр: ${esc(label)}"><span>${esc(label)}</span>${icon('close',14)}</button>`).join('');
+  return chips?`<div class="active-filters">${chips}</div>`:'';
 }
 
 function catalogEmpty(v,market,f) {
@@ -88,9 +115,10 @@ function catalogEmpty(v,market,f) {
     <h2>${title}</h2><p>${description}</p>
     ${action?`<button class="secondary" data-action="${action}">${label}</button>`:''}
   </div>`;
-  if(filtered(f)||(!market&&f.tab!==1&&['rare','repeat'].includes(f.quick)))
-    return empty('settings','Нет совпадений','Измени условия поиска или сбрось фильтры.','clear-filters','Сбросить фильтры');
-  if(query(f))return empty('search','Ник не найден','Проверь написание ника.','clear-filters','Очистить поиск');
+  if(filtered(f)||f.quick||f.sort!=='new')
+    return empty('settings','Нет совпадений','Измени запрос или сними фильтры.','clear-filters','Сбросить фильтры')+
+      (f.query?'<button class="text-btn wide" data-action="clear-all">Очистить всё</button>':'');
+  if(query(f))return empty('search','Ник не найден','Проверь написание ника.','clear-all','Очистить поиск');
   if(market&&!v.online)return empty('market','Рынок игроков','Торговля доступна в общем мире Telegram. Здесь можно продавать ники игре и выполнять заказы.','orders','Заказы коллекционеров');
   if(market)return empty('market',f.tab?'У тебя пока нет лотов':'Лотов пока нет',
     'Открой ник в коллекции и нажми «Выставить на рынок».','storage','В коллекцию');
@@ -100,9 +128,12 @@ function catalogEmpty(v,market,f) {
 }
 export function listItems(v,market,f,selected,remote) {
   const visible=remote?.items ?? visibleItems(v,market,f);
-if(!visible.length)return catalogEmpty(v,market,f);
-  const rows=visible.slice(0,f.limit).map(item=>catalogRow(item,{market,selected})).join('');
-  const html=market?marketFilters(f)+rows:rows;
+  const conditions=market?filterChips(f):'';
+  if(!visible.length)return conditions+catalogEmpty(v,market,f);
+  const history=!market&&f.tab===1;
+  const proceeds=history?salesByIssue(v.trades):null;
+  const rows=visible.slice(0,f.limit).map(item=>catalogRow(item,{market,selected,history,proceeds})).join('');
+  const html=conditions+rows;
   if(remote)return html;
   return html+(visible.length>f.limit?`<button class="secondary wide" data-action="more">Показать ещё</button>`:'');
 }
@@ -121,9 +152,12 @@ export function multiFooter(v,f,selected) {
   const risky=chosen.filter(valuable).length;
   const originals=chosen.filter(i=>i.edition===1).length;
   const hidden=chosen.length-available.filter(i=>selected.has(i.name)).length;
+  const additions=available.filter(i=>!selected.has(i.name));
+  const space=140-chosen.length;
   return `<div class="selection-tools">
-      <button data-action="select-all" aria-label="Все (${available.length}) · выбрать доступные по фильтру" ${available.length?'':'disabled'}>Все (${available.length})</button>
-      <button data-action="select-common" title="6–12 знаков без слов, свойств и мутаций, до уровня «Импульс» включительно. Включая оригиналы" ${available.some(ordinary)?'':'disabled'}>Обычные</button>
+      <button data-action="select-all" ${additions.length&&space?'':'disabled'}>Добавить найденные (${Math.min(space,additions.length)})</button>
+      <button data-action="select-only" ${available.length&&hidden?'':'disabled'}>Оставить только найденные</button>
+      <button data-action="select-common" title="Добавить обычные, включая оригиналы" ${space&&additions.some(ordinary)?'':'disabled'}>Обычные</button>
       <button data-action="select-none" ${selected.size?'':'disabled'}>Сбросить</button>
     </div>
     <div class="selection-total" aria-live="polite">

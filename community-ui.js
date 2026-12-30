@@ -67,28 +67,31 @@ function latest(item,v) {
 
 function eventStatus(c) {
   const running = c.events.filter(event => event.until > c.now);
-  if (running.length) return running.map(event => esc(event.title)).join(' · ');
+  if (running.length) return running.map(event => event.title).join(' · ');
   const next = c.events.filter(e => e.amount && !e.until)
     .sort((a,b) => b.amount/b.goal - a.amount/a.goal)[0];
-  if (next) return `${esc(next.title)} · собрано ${rub(next.amount)}`;
+  if (next) return `${next.title} · собрано ${rub(next.amount)}`;
   return c.contribution ? `Твой вклад · ${rub(c.contribution)}` : 'Сбор на бонусы для всех игроков';
 }
 
 export function communityPage(v) {
   const c = v.community, players = v.rankings?.players;
   const link = (action,shape,title,caption) =>
-    `<button class="cm-route" data-action="${action}">${icon(shape,22)}
-      <span>${title}<small>${caption}</small></span>${icon('right',17)}</button>`;
+    `<button class="cm-route" data-action="${action}" aria-description="${esc(caption)}">${icon(shape,18)}${title}</button>`;
   const standing = players?.place ? `Твоё место: ${players.place} из ${players.total}` : 'Игроки, ники и слова';
   return `<section class="cm-page scroll-box">
     <header class="cm-heading"><h1>Игроки</h1>
       <button data-action="network">${icon('people',18)}Друзья${v.network.ready ?
         `<span aria-label="Наград: ${v.network.ready}">${v.network.ready}</span>` : ''}</button>
     </header>
+    <div class="cm-routes">
+      ${link('rankings','chart','Общий рейтинг',standing)}
+      ${link('events','sparkle','События',eventStatus(c))}
+    </div>
     <section class="cm-feature" aria-label="Конкурс недели">
       <div class="cm-intro">
         <h2>Ник недели</h2>${closes(c)}${cup}
-        <p>За самый дорогой ник из круток —<br>${reward(c)}</p>
+        <p><span class="cm-condition">За самый дорогой ник из круток —<br></span>${reward(c)}</p>
       </div>
       <div class="cm-buttons">${c.claims.length ?
         `<button class="primary" data-action="contest">${icon('gift',18)}Забрать приз</button>${toRoll('secondary')}` :
@@ -102,8 +105,6 @@ export function communityPage(v) {
       ${c.feed.slice(0,3).map(item => latest(item,v)).join('') ||
         '<small>Здесь появятся ники из круток.</small>'}
     </button>
-    ${link('rankings','chart','Рейтинг игроков',standing)}
-    ${link('events','sparkle','Глобальные события',eventStatus(c))}
   </section>`;
 }
 
@@ -153,7 +154,7 @@ function ago(ms) {
 function findRow(item,view,rank) {
   const mutation=mutationOf(item), tone=mutation||grades[item.grade];
   const age=ago(view.community.now-item.issuedAt);
-  return `<div class="cm-find${item.mine?' cm-mine':''}" style="--tone:${tone.color}">
+  return `<div class="cm-find${item.mine?' cm-mine':''}" data-find="${esc(item.name)}:${esc(item.edition)}" style="--tone:${tone.color}">
     <div class="cm-person">${portrait(item,38,view)}${rank?`<b>#${rank}</b>`:''}</div>
     <div class="cm-entry">
       <div class="cm-quote">
@@ -168,17 +169,71 @@ function findRow(item,view,rank) {
     </div>
   </div>`;
 }
+export function publicFind(v) {
+  const item=v.community?.feed?.find(x=>x.mine);
+  if(!item)return '';
+  const guest={...item,mine:false,hidden:v.hidden,label:v.hidden?'Скрыто':v.label};
+  return `<div class="cm-sample"><strong>В ленте находок</strong>${findRow(guest,v)}</div>`;
+}
 function feed(v,tab) {
   const c = v.community;
   const tabs = {all:'Все',rare:'Редкие',mutations:'Мутации'};
   if (!Object.hasOwn(tabs,tab)) tab = 'all';
-  const items = c.feed.filter(x => tab==='rare' ? x.grade>=1 : 
+  const items = c.feed.filter(x => tab==='rare' ? x.grade>=1 :
     tab==='mutations'?mutationOf(x):true);
+  const n=c.feed.length;
+  const windowText=n===0?'в ленте пока нет находок':n%10===1&&n!==11?`в ленте ${n} находка`:`среди последних ${n} находок`;
   return `<div class="cm-feed${v.online?' cm-live':''}" role="region" aria-label="${live(v)}">
+    <div class="cm-filters">
     <div class="cm-tabs segments" role="group" aria-label="Фильтр находок">${Object.entries(tabs).map(([key,title]) =>
       `<button class="${key===tab?'chosen':''}" data-action="feed-tab" data-tab="${key}" aria-pressed="${key===tab}">${title}</button>`).join('')}</div>
+    ${tab==='rare'?`<small class="cm-threshold">От Импульса · ${windowText}<span>Все уровни, кроме Бита</span></small>`:''}
+    </div>
     ${items.map(x=>findRow(x,v)).join('') || empty(c.feed.length ? 'В этой категории пока нет находок.' : 'Пока нет находок. Сюда попадают ники из круток.')}
   </div>`;
+}
+
+// Храним только ключи выпусков и экранные координаты на время перерисовки.
+export function feedAnchor(sheet) {
+  const body=sheet.querySelector('.sheet-body');
+  if(body.scrollTop<=1)return;
+  const edge=body.querySelector('.cm-filters').getBoundingClientRect().bottom;
+  const bottom=body.getBoundingClientRect().bottom;
+  const rows=[...body.querySelectorAll('[data-find]')].map(el=>{
+    const rect=el.getBoundingClientRect();
+    return {key:el.dataset.find,top:rect.top,visible:rect.top>=edge-1&&rect.bottom<=bottom+1};
+  });
+  if(!rows.length)return;
+  const head=sheet.querySelector('.cm-new').dataset.head||rows[0].key;
+  const index=rows.findIndex(row=>row.visible);
+  const order=index<0?rows.sort((a,b)=>Math.abs(a.top-edge)-Math.abs(b.top-edge)):
+    rows.slice(index).concat(rows.slice(0,index).reverse());
+  return {order,head};
+}
+
+export function restoreFeed(sheet,anchor) {
+  const body=sheet.querySelector('.sheet-body');
+  const rows=new Map([...body.querySelectorAll('[data-find]')].map(el=>[el.dataset.find,el]));
+  if(!rows.size)return;
+  const button=sheet.querySelector('.cm-new');
+  const count=[...rows.keys()].indexOf(anchor.head);
+  if(count!==0){
+    button.dataset.head=anchor.head;
+    button.textContent=count<0?'↑ Новые находки':`↑ Новые · ${count}`;
+    button.hidden=false;
+  }
+  const saved=anchor.order.find(row=>rows.has(row.key));
+  if(!saved){body.scrollTop=body.scrollHeight;return;}
+  const target=body.scrollTop+rows.get(saved.key).getBoundingClientRect().top-saved.top;
+  // В конце полного окна вытесненные записи больше не создают высоту под якорем.
+  const missing=Math.ceil(target+body.clientHeight-body.scrollHeight);
+  if(missing>0){
+    const spacer=document.createElement('div');
+    spacer.className='cm-spacer';
+    spacer.style.height=`${missing}px`;
+    body.querySelector('.cm-feed').append(spacer);
+  }
+  body.scrollTop=target;
 }
 
 function claim(c) {
@@ -199,7 +254,7 @@ function eventCard(e,now,button=true) {
     <p>${esc(e.effect)}</p>
     <div class="cm-track"><div style="width:${percent}%;min-width:${percent?6:0}px"></div></div>
     <div class="cm-line"><span>${rub(e.amount)} / ${e.goal/1e6} млн ₽</span>
-    ${e.until ? '<b>Активно</b>' : button ? `<button data-action="contribute" data-id="${esc(e.key)}">Внести вклад ${icon('right',15)}</button>` : ''}</div>
+    ${e.until ? '<b>Активно</b>' : button ? `<button data-action="contribute" data-id="${esc(e.key)}" aria-label="Внести вклад: ${esc(e.title)}">Внести вклад ${icon('right',15)}</button>` : ''}</div>
     </div></div>`;
 }
 
@@ -211,25 +266,44 @@ function events(c) {
   </div>`;
 }
 
+export function validateContribution(sheet,v,id) {
+  const input=sheet.querySelector('#contribution');
+  const event=v.community.events.find(e=>e.key===id);
+  const raw=input.value.trim().replace(/[ \u00a0\u202f]/g,'');
+  const amount=Number(raw), available=balance(v);
+  let error='';
+  if(!event||event.until||event.amount>=event.goal)error='Сбор закрыт.';
+  else if(!available)error='На балансе нет игровых рублей.';
+  else if(!raw)error='Введи сумму вклада.';
+  else if(!/^[1-9]\d*$/.test(raw)||!Number.isSafeInteger(amount))error='Введи целую сумму больше нуля.';
+  else if(amount>event.goal-event.amount)error=`Осталось собрать ${rub(event.goal-event.amount)}.`;
+  else if(amount>available)error=`На балансе не хватает ${rub(amount-available)}.`;
+  sheet.querySelector('#cm-error').textContent=error;
+  input.setAttribute('aria-invalid',String(!!error));
+  sheet.querySelector('[data-action=event-confirm]').disabled=!!error;
+  return error?0:amount;
+}
+
 function contribute(v,id) {
   const c = v.community;
   const e = c.events.find(x=>x.key===id);
   const back = '<button class="secondary wide" data-action="events">К событиям</button>';
-  if (!e || e.until) return empty('Сбор закрыт.')+back;
+  if (!e || e.until || e.amount>=e.goal) return empty('Сбор закрыт.')+back;
   const left = e.goal-e.amount;
   const max = Math.min(balance(v),left);
   return `<div class="cm-payment">${eventCard(e,c.now,false)}
     <div class="cm-line">Осталось собрать <b>${rub(left)}</b></div>
     <div class="cm-line">Игровой баланс <b>${rub(balance(v))}</b></div>
-    <label for="contribution">Сумма вклада, ₽</label>
-    <input id="contribution" type="text" inputmode="numeric" autocomplete="off" min="1" max="${max}" placeholder="До ${rub(max)}">
-    <button class="primary wide" data-action="event-confirm" data-id="${esc(e.key)}"${max?'':' disabled'}>Внести вклад</button>
-    ${back}</div>`;
+    <label for="contribution">Сумма, ₽ <span>Доступно до ${rub(max)}</span></label>
+    <input id="contribution" type="text" inputmode="numeric" autocomplete="off" aria-describedby="cm-error" placeholder="До ${rub(max)}">
+    <small id="cm-error" aria-live="polite">${max?'':'На балансе нет игровых рублей.'}</small>
+    <button class="primary wide" data-action="event-confirm" data-id="${esc(e.key)}" aria-label="Внести вклад: ${esc(e.title)}" disabled>Внести вклад</button>
+    </div>`;
 }
 
 export function communitySheet(key,v,data={}) {
   switch (key) {
-    case 'feed': return ['Лента находок',feed(v,data.tab)];
+    case 'feed': return ['Лента находок',feed(v,data.tab),'<button class="cm-new" data-action="feed-new" hidden></button>'];
     case 'contest': return ['Конкурс «Ник недели»',contest(v.community,data.localSave,v.online&&v.deviceMove===null)];
     case 'weekly': return ['Рейтинг недели',weekly(v)];
     case 'events': return ['Глобальные события',events(v.community)];

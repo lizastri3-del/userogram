@@ -7,6 +7,59 @@
 .sh-stars-input{position:relative;display:block}
 .sh-stars-input .sh-star{position:absolute;top:50%;left:13px;transform:translateY(-50%);font-size:19px;pointer-events:none}
 #stars-amount{padding-left:45px;font-variant-numeric:tabular-nums;font-weight:750}
+#stars-amount[aria-invalid=true]{border-color:var(--red)}
+#stars-error{font-size:14px;color:var(--red)}
+#stars-error:empty,#stars-forecast:empty{display:none}
+#stars-forecast{display:grid;gap:6px;color:var(--light);font-variant-numeric:tabular-nums}
+#stars-forecast b{white-space:nowrap}
+#stars-forecast>:last-child{color:var(--accent)}
+#stars-forecast>.sh-shortfall{color:var(--gold)}
+#sheet[data-sheet=stars] .ug-stars-wallet{background:var(--card);color:var(--text);box-shadow:none}
+#sheet[data-sheet=stars] .ug-stars-wallet small{color:var(--muted)}
+#sheet[data-sheet=stars] [data-action=invoice]:disabled{opacity:1;color:var(--muted);background:var(--card)}
+.sh-product,.sh-full{font-size:14px;color:var(--light);line-height:1.45}
+.sh-full,.sh-sheet .sh-outcome,.sh-storage-page .sh-panel,.sh-vip-page>.sh-current+.sh-panel{
+  background:var(--card);border-radius:16px;padding:14px;border:none
+}
+.sh-build-actions{display:grid;grid-template-columns:1.4fr 1fr;gap:8px}
+.sh-return{margin:4px 0 10px;min-height:44px}
+#sheet .sh-build-actions button{font-size:14px;min-width:0;padding:7px}
+.sh-storage-page .sh-panel{display:grid;gap:12px;margin-top:12px}
+.sh-storage-page .sh-panel>*{margin:0;width:100%}
+.sh-storage-page .sh-panel .sh-buy{min-height:48px;font-size:15px}
+.sh-storage-page .sh-panel .sh-dark{background:var(--back);color:var(--accent)}
+.sh-sheet .sh-receipt{color:var(--accent);font-weight:750;font-size:15px}
+.sh-sheet details{width:100%;font-size:14px;color:var(--light)}
+.sh-sheet details summary{cursor:pointer;min-height:42px;padding:10px 0;border-block:1px solid var(--line)}
+.sh-sheet.sh-bundle .sh-queue{margin:0;width:100%}
+@media(max-height:540px){
+  #sheet:is([data-sheet=stars],[data-sheet=builder],[data-sheet=purchase]) .sheet-heading{min-height:48px;padding-block:2px;gap:3px}
+  #sheet:is([data-sheet=stars],[data-sheet=builder],[data-sheet=purchase]) .sheet-heading h2{font-size:17px;line-height:1.15}
+  #sheet:is([data-sheet=stars],[data-sheet=builder],[data-sheet=purchase]) .sheet-body{padding:9px 14px 12px;gap:7px;font-size:13px}
+  #sheet[data-sheet=stars] :is(label,.note,.sh-product,summary,#stars-error){font-size:12px;line-height:1.32}
+  #sheet[data-sheet=stars] .ug-stars-wallet{padding:5px 10px;font-size:13px}
+  #sheet[data-sheet=stars] .ug-stars-wallet strong{font-size:16px}
+  #sheet[data-sheet=stars] .ug-stars-wallet small{display:none}
+  #sheet[data-sheet=stars] :is(.checkbox,summary){min-height:34px;padding-block:4px}
+  #sheet[data-sheet=stars] #stars-amount{height:40px;min-height:40px;margin:0}
+  #sheet[data-sheet=stars] [data-action=invoice]{min-height:44px}
+  #stars-forecast{gap:3px}
+  #sheet .ug-builder-preview{gap:7px}
+  #sheet .ug-builder-face{width:75%}
+  #sheet .sh-full{padding:9px;font-size:13px}
+  #sheet .sh-full .note{font-size:12px}
+  #sheet .sh-sheet{gap:8px}
+  #sheet .sh-sheet :is(.sh-receipt,.sh-queue,.sh-outcome p,.sh-points){font-size:13px;line-height:1.35}
+  #sheet .sh-sheet :is(.sh-queue,.sh-outcome){padding:9px}
+  #sheet .sh-bundle .sh-outcome>b{display:none}
+  .sh-storage-page .sh-panel{gap:7px;padding:10px}
+  .sh-storage-page .sh-panel p{font-size:12px}
+  .sh-luck-page .sh-packs{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .sh-luck-page .sh-pack{grid-template-columns:1fr auto;gap:0 3px;padding-left:7px;background:var(--panel);border-radius:11px;border:0}
+  .sh-luck-page .sh-pack .sh-price{grid-area:1/2/3/3;min-height:47px;min-width:65px;margin-right:4px;padding:4px;font-size:14px}
+  .sh-luck-page .sh-pack b{align-self:end}
+  .sh-luck-page .sh-pack small{align-self:start}
+}
 
 [data-sheet=stars] .sh-between {display:flex;align-items:center;gap:10px;justify-content:space-between}
 /* Storefront and its two product dialogs. The wallet retains its own styles. */

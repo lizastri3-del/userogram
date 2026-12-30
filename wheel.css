@@ -29,7 +29,7 @@
   inset:0;
   pointer-events:none;
   z-index:1;
-  background:url('assets/wheel.webp?v=2.5.4') center / contain no-repeat;
+  background:url('assets/wheel.webp?v=2.6.0') center / contain no-repeat;
 }
 .ugw.ugw-won::after {filter:drop-shadow(0 0 7px #78fbe980)}
 .ugw .ugw-pointer {z-index:2}
@@ -207,7 +207,7 @@ dialog.ugw-layer::backdrop {
   position: absolute;
   inset: 0;
   background: radial-gradient(ellipse at center, #14497188, #06132ade 65%, #03091bf7),
-    url('assets/nebula.webp?v=2.5.4') center / cover no-repeat, #06132a;
+    url('assets/nebula.webp?v=2.6.0') center / cover no-repeat, #06132a;
   will-change: opacity;
 }
 
@@ -243,4 +243,83 @@ dialog.ugw-layer::backdrop {
 
 .ugw-layer .ugw-fast .ugw-prize {
   transition-duration: 125ms;
+}
+
+.wheel-page #tasks {display:flex;justify-content:space-between;align-items:center;gap:4px}
+.wheel-page #tasks h2 {font-size:17px}
+.wheel-page .wheel-jump {display:none}
+.wheel-page .wheel-jump span {color:var(--accent);line-height:1.6}
+.wheel-page .wheel-jump small {display:block;color:var(--light);font-weight:600}
+.wheel-page .wheel-jump i {width:40px}
+.wheel-page .wheel-jump .ic-right {margin-left:auto;color:var(--accent)}
+@container screen (height < 680px) {
+  .wheel-goal .daily {display:none}
+  .wheel-goal .wheel-jump {
+    display:flex;justify-content:start;text-align:left;width:100%;min-height:68px;gap:12px;
+    padding:8px 12px;border-radius:14px;border:1px solid color-mix(in srgb,var(--accent) 25%,transparent);
+    background:color-mix(in srgb,var(--accent) 7%,var(--panel));
+  }
+}
+@container screen (height >= 550px) and (width < 670px) {
+  .wheel-page #wheel-host {width:min(68%,200px)}
+  .wheel-page .daily {padding-block:12px}
+  .wheel-page .daily-details p {margin-block:2px 6px}
+  .wheel-page #tasks {margin:16px 0 10px}
+}
+.wheel-page .quest {gap:10px;padding:13px;min-height:98px}
+.wheel-page .quest:focus,.wheel-page .quest:focus-within {
+  border-color:var(--accent);outline:1px solid var(--accent);outline-offset:-1px;
+  background:color-mix(in srgb,var(--accent) 8%,var(--panel));
+}
+.wheel-page .quest:focus small,.wheel-page .quest:focus button:disabled .coins {color:var(--accent)}
+.wheel-page .quest .track i {background:var(--accent)}
+.wheel-page .quest button,.quest-paid {font-size:14px;padding:8px 10px;gap:3px;white-space:nowrap}
+.wheel-page .quest button:disabled .coins {color:var(--text)}
+.quest-paid {display:grid;justify-items:center;border-radius:13px;color:var(--light);background:#ffffff08}
+.quest-paid small {display:flex;align-items:center;gap:3px}
+.quest-paid .ic {color:var(--accent)}
+.wheel-page .daily-details p.ticket-day {display:block;font-size:13px;font-weight:700;color:var(--gold)}
+.wheel-page .daily-details [data-action=wheel] {padding-inline:6px;font-size:15px}
+.wheel-page .daily-details:has([data-action=wheel]:disabled) p {display:block}
+@container screen (height < 550px) and (width < 570px) {
+  .wheel-page #wheel-host {width:clamp(132px,100cqh - 330px,150px)}
+  .wheel-page .daily .days {margin:6px 0}
+  .wheel-page .daily-details p {margin:2px 0;font-size:13px}
+  .wheel-page #tasks {margin:13px 0 8px}
+}
+#sheet[data-sheet=roll-bonuses] .mission[data-action=roll-goal] {background:var(--card);border-radius:14px}
+#sheet .mission[data-action=roll-goal] .task-summary {gap:5px}
+#sheet .mission[data-action=roll-goal] .task-summary small {font-size:12px;color:var(--muted)}
+#sheet .mission[data-action=roll-goal] .task-count {color:var(--accent);white-space:nowrap}
+.wheel-guarantee {
+  display:flex;align-items:center;gap:12px;padding:14px 12px;border-radius:16px;font-size:14px;
+  background:linear-gradient(115deg,#3b2b3c,#29242d);border:1px solid #f1a6d83d;color:#f6f5ee;
+}
+.wheel-guarantee i {
+  display:grid;place-items:center;flex:none;width:52px;height:32px;transform:rotate(-14deg);
+  border:2px solid #fff3da;border-radius:5px;background:linear-gradient(#fff5c3,#ffa0ab);color:#993762;
+  mask:radial-gradient(circle at 0 50%,transparent 4px,#000 5px) left/51% 100% no-repeat,
+    radial-gradient(circle at 100% 50%,transparent 4px,#000 5px) right/51% 100% no-repeat;
+}
+.wheel-guarantee .ic {fill:currentColor;color:#993762}
+.wheel-guarantee small {font-size:13px;color:#ffc7ec;font-weight:700}
+.wheel-guarantee strong {display:block;font-size:16px;line-height:1.3}
+.wheel-guarantee b {font-size:24px;color:var(--accent);margin-left:auto}
+.wheel-odds summary {min-height:44px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-weight:700}
+.wheel-odds[open] .ic-down {rotate:180deg}
+.wheel-odds .kv {padding-block:8px}
+#sheet [data-action=wheel-start] {min-height:48px;font-size:15px;padding-inline:5px}
+#sheet[data-sheet=wheel-info]:has(.wheel-guarantee)::backdrop {backdrop-filter:none;background:#05060955}
+@media(max-width:350px){
+  .wheel-guarantee {padding:10px 8px;gap:8px;font-size:12px}
+  .wheel-guarantee i {width:40px;height:27px}
+  .wheel-guarantee strong {font-size:14px}
+  .wheel-guarantee b {font-size:20px}
+  .wheel-odds summary,#sheet [data-action=wheel-start] {font-size:14px}
+  #app .subpage.wheel-page .page-top h1 {font-size:20px}
+  .wheel-page #tasks h2 {font-size:15px}
+  .wheel-page #tasks small {font-size:11px}
+  .wheel-page .quest {gap:7px;padding:10px}
+  .wheel-page .quest button,.quest-paid {font-size:13px;padding:6px 8px}
+  .wheel-page .daily-details [data-action=wheel] {font-size:14px}
 }

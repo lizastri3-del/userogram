@@ -4,7 +4,7 @@ import { prefs, gameNow, memoryOnly, onlineAvailable, serverConfigured, reducedM
 import { balance, price, rub, UNIT } from './currency.js';
 import { autoCost, spinCost } from './energy.js';
 import { bonusOf, finishCard, grades, gradeOf } from './editions.js';
-import { profileSheet, tip } from './profile-ui.js';
+import { profileSheet, privacyToggle, tip } from './profile-ui.js';
 import { communitySheet } from './community-ui.js';
 import { passSheet } from './season-ui.js';
 import { purchaseSheet } from './shop-ui.js';
@@ -95,7 +95,7 @@ function guideExample(result) {
       <small>Без затрат энергии и записи в коллекцию</small>
     </div>
     ${guidePrompt(result?2:1,letter,false)}
-    ${result?`<button class="primary" data-action="guide-key"><kbd>${letter}</kbd> Новая клавиша</button>`:
+    ${result?`<button class="primary" data-action="guide-key">Открыть клавишу <kbd>${letter.toUpperCase()}</kbd></button>`:
       '<button class="primary" data-action="guide-roll">Крутить</button>'}
   </section>`];
 }
@@ -118,17 +118,18 @@ function keySheet(v,data) {
   const letters='abcdefghijklmnopqrstuvwxyz0123456789';
   const selected=data.letter?.length===1&&letters.includes(data.letter)?data.letter:'';
   const hit=keys[selected],n=Object.keys(keys).length;
+  const condition=set==='short'?', до 6 знаков':set==='mutated'?' с мутацией':'';
   const caption=selected?hit?`Клавишу <b>${selected}</b> открыл ник <b dir="ltr">@${esc(hit.name)}</b>`:
-    `Нужен ник на <b>${selected}</b>`:n===36?'Набор собран. При продаже ника клавиша остаётся.':boards[set][1];
+    `${data.guide?'Нужен ник на':'Ник на'} <b>${selected}</b>${condition}`:n===36?'Набор собран. При продаже ника клавиша остаётся.':boards[set][1];
   const row=letter=>`<button data-action="key-letter" data-letter="${letter}" class="${keys[letter]?'hit':''}"
     aria-pressed="${selected===letter}" aria-label="${letter} · ${keys[letter]?'открыта':'не открыта'}">${letter}</button>`;
-  const grid=`<div class="key-caption"><span aria-live="polite">${caption}</span><b>${n}/36</b></div>
-    <div class="key-grid">${[...letters].map(row).join('')}</div>`;
+  const answer=`<div class="key-caption"><span aria-live="polite">${caption}</span><b>${n}/${letters.length}</b></div>`;
+  const grid=`<div class="key-grid">${[...letters].map(row).join('')}</div>`;
   if(data.guide)return [example?'Клавиши · пример':'Бонусы → Клавиши',
-    `<section class="key-album">${grid}${guideTarget(n,example)}</section>`];
+    `<section class="key-album">${answer}${grid}${guideTarget(n,example)}</section>`];
   return ['Клавиши',`<section class="key-album">
-    <div class="segments" role="group" aria-label="Набор клавиш">${Object.entries(boards).map(([k,[title]])=>
-      `<button data-action="key-set" data-set="${k}" aria-pressed="${set===k}" class="${set===k?'chosen':''}">${title}</button>`).join('')}</div>
+    <div class="key-head"><div class="segments" role="group" aria-label="Набор клавиш">${Object.entries(boards).map(([k,[title]])=>
+      `<button data-action="key-set" data-set="${k}" aria-pressed="${set===k}" class="${set===k?'chosen':''}">${title}</button>`).join('')}</div>${answer}</div>
     ${grid}
     <h3>Темы за клавиши</h3>
     ${themes.filter(t=>t.set===set).map(t=>`<button class="key-prize" data-action="theme" data-theme="${t.id}" aria-pressed="${prefs.theme===t.id}" ${n<t.goal?'disabled':''}>
@@ -214,7 +215,7 @@ function reserves(v) {
     ${v.events.energy>gameNow()?keyValue('Energy Time · заряд за 40 с',timer(v.events.energy)):''}`;
 }
 const saleTerms='Только повторные выпуски на 6–12 знаков без слов, свойств и мутаций до уровня «Импульс» включительно. Оригиналы и мутации останутся у тебя.';
-const autoSale=(compact=false)=>toggle('autoSell','Автопродажа',compact?'Только обычные повторы':saleTerms);
+const autoSale=(compact=false)=>toggle('autoSell','Автопродажа',`${compact?'Только обычные повторы.':saleTerms} Действует и при ручной крутке.`);
 function rollOptions(v) {
   const {fastUntil,multi,multiUntil}=v.shop;
   const fast=fastUntil>gameNow();
@@ -265,13 +266,16 @@ function salesMenu(v,f){
     ${option('sell-all',byFilter?'Все по фильтру':'Все доступные','На всех страницах, включая ценные',available)}
     ${note('Сначала покажем список и сумму. Продажа произойдёт только после подтверждения.')}`];
 }
+function saleOrders(v,items) {
+  if(!v.orders.ready||v.orders.day!==Math.floor(gameNow()/86400000))return [];
+  return matchingOrders(v.orders.entries,items).filter(o=>!o.done&&o.matches.length)
+    .sort((a,b)=>b.bonus-a.bonus);
+}
 function orderOffer(v,items) {
-  if(!v.orders.ready)return '';
-  const best=matchingOrders(v.orders.entries,items).filter(o=>o.matches.length)
-    .sort((a,b)=>b.bonus-a.bonus)[0];
+  const [best]=saleOrders(v,items);
   if(!best)return '';
-  if(items.length>1)return `<button class="choice order-offer" data-action="orders">${icon('target',22)}
-    <span>Заказы · до +${coins(best.bonus)} за ник</span>${icon('right',16)}</button>`;
+  if(items.length>1)return `<button class="choice order-offer" data-action="compare-orders">${icon('target',22)}
+    <span>Есть подходящие заказы · Сравнить</span>${icon('right',16)}</button>`;
   return `<button class="choice order-offer" data-action="order-review" data-id="${esc(best.id)}" ${itemAttrs(items[0])}>${icon('target',22)}
     <span>Заказ «${esc(best.title)}» · ${coins(items[0].price+best.bonus)}
       <small>На ${coins(best.bonus)} больше, чем при продаже игре. Посмотреть заказ</small></span>${icon('right',16)}</button>`;
@@ -288,9 +292,10 @@ export function sheetContent(key,data,v,filter) {
     case 'keyboard':return keySheet(v,data);
     case 'roll-bonuses':{
       const day=Math.floor(now/86400000), daily=bonusOf(day);
+      const set=Object.hasOwn(boards,prefs.keySet)?prefs.keySet:'all';
       return ['Бонусы и улучшения',`
         ${questLine(v)}
-        ${link('keyboard','keyboard','Клавиши',`${Object.keys(v.journal.keys?.[prefs.keySet]||{}).length} из 36`)}
+        ${link('keyboard','keyboard',`Клавиши · ${boards[set][0]}`,`${Object.keys(v.journal.keys?.[set]||{}).length}/36`)}
         ${data.compact?`<div class="ug-compact-links">
           ${link('mutations','sparkle','Мутации',mutationProgress(v))}
           ${link('luck','star','Удача',`×${luck(v.luck)}`)}
@@ -306,10 +311,10 @@ export function sheetContent(key,data,v,filter) {
         ${boosts(v)}`];
     }
     case 'owner':return ['Панель владельца',ownerAvailable(v,now)?ownerPanel(data):note('Открой игру заново из Telegram.')];
-    case 'profile':case 'profile-progress':case 'detail':case 'lot':case 'profile-preview':case 'titles':return profileSheet(key,v,data);
+    case 'privacy':case 'profile':case 'profile-progress':case 'detail':case 'lot':case 'profile-preview':case 'titles':return profileSheet(key,v,data);
     case 'feed':case 'contest':case 'weekly':case 'events':case 'contribute':return communitySheet(key,v,data);
     case 'pass':return passSheet(v);
-    case 'purchase':return purchaseSheet(v,data.sku);
+    case 'purchase':return purchaseSheet(v,data,gameNow());
     case 'collection-views':return ['Коллекция',`
       <div class="name-views">${[['Мои ники','stack'],['История','history'],['Избранное','star']].map(([title,glyph],index)=>
         `<button data-action="tab" data-index="${index}" aria-pressed="${filter.tab===index}">
@@ -335,7 +340,25 @@ export function sheetContent(key,data,v,filter) {
       ${btn('play-online','Обновить профиль','primary')}${btn('play-offline','Открыть местную игру')}`];
     case 'tree-info':case 'ascend':return treeSheet(key,v);
     case 'rankings':return rankingsSheet(v,data.tab);
-    case 'orders':return ordersSheet(v,data);
+    case 'compare-orders':{
+      const byName=new Map(data.scope.map(item=>[item.name,item]));
+      const offers=saleOrders(v,data.scope).map(order=>`
+        <h3>${esc(order.title)} · +${coins(order.bonus)}</h3>
+        ${order.matches.map(ref=>{
+          const item=byName.get(ref.name);
+          return `<button class="choice order-compare" data-action="order-review" data-id="${esc(order.id)}" ${itemAttrs(item)}>
+            <span>@${esc(item.name)} · №${esc(item.edition)}
+              <small>Выкуп ${coins(item.price)} · Итого за заказ ${coins(item.price+order.bonus)}</small>
+            </span>${icon('right',16)}</button>`;
+        }).join('')}`).join('');
+      return ['Сравнить с заказами',note('До 00:00 UTC. Один выпуск можно сдать только по одному заказу. Каждый заказ выполняется один раз.')+
+        (offers||note('Подходящих заказов больше нет.'))+btn('back','К выбору')];
+    }
+    case 'orders':{
+      const result=ordersSheet(v,data);
+      if(data.item&&data.day===v.orders.day)result[1]=note('Срок заказа — до 00:00 UTC.')+result[1];
+      return result;
+    }
     case 'journal':return journalSheet(v,data.tab,data.word);
     case 'album-topic':return albumTopic(v,data.category);
     case 'mutations':{
@@ -382,18 +405,33 @@ export function sheetContent(key,data,v,filter) {
       const pizza=priceFor('pizza'), premium=wordInfo('pizza').bonus;
       const plain=o=>finishCard({name:sample.slice(0,o.length),traits:[],price:o.price},now).value;
       const detailed=!!data.detailed;
+      const item=data.issue&&v.last.find(a=>a.name===data.issue.name&&a.edition===data.issue.edition);
+      const length=item?.name.length;
+      const current=v.odds.find(o=>o.length===length);
+      const original=current&&item.probability>0&&!['builder','reroll','device'].includes(item.source);
+      const nowChance=current&&percent(current.probability);
+      const then=original&&percent(item.probability);
+      const owner=item?.mine?'Ваш ник':'Результат';
+      const context=current?`<section class="odds-context">
+        <strong>${owner} · ${lengthText(length)}${item.paidToMe||item.mine?` · ${item.paidToMe?'Продано за':'Выкуп'} ${coins(item.price)}`:''}</strong>
+        <span>Шанс длины${then&&then!==nowChance?` · при выдаче <b>${esc(then)}</b>`:''} · сейчас <b>${esc(nowChance)}</b></span>
+      </section>`:'';
       return ['Шансы выпадения',`
       <div class="ug-switch" role="group" aria-label="Показать шансы">
         <button data-action="odds-format" data-format="simple" aria-pressed="${!detailed}">Просто</button>
         <button data-action="odds-format" data-format="detail" aria-pressed="${detailed}">Подробно</button>
       </div>
+      ${context}
       <div class="info-bar">${art('clover')} Твоя удача <strong>×${luck(v.luck)}</strong></div>
       ${boosts(v)}
-      ${note(detailed?'Шанс длины за одну попытку. Выкуп указан для простого ника без надбавок.':
-        'Шанс за одну попытку. «1 из 100» не гарантирует выигрыш за 100 попыток. ≈ означает «примерно».')}
-      <div class="odds-table${detailed?'':' ug-simple-odds'}"><div><small>Длина</small><small>Вероятность</small><small>Выкуп</small></div>
-        ${v.odds.map(o=>`<div><span>${lengthText(o.length)}${detailed&&o.length<=2?`<small>Свободно ${o.free}/${o.length===1?36:1296}</small>`:''}</span><b>${detailed?percent(o.probability):simpleOdds(o.probability)}</b>${coins(plain(o))}</div>`).join('')}
-      </div>
+      ${note('Шанс длины за одну попытку. Базовый выкуп без надбавок.'+(detailed?'':' «1 из 100» не гарантирует выигрыш за 100 попыток. ≈ означает «примерно».'))}
+      <table class="odds-table${detailed?'':' ug-simple-odds'}" aria-label="Шанс длины и базовый выкуп">
+        <thead><tr><th scope="col">Длина</th><th scope="col">Вероятность</th><th scope="col">Базовый<br>выкуп</th></tr></thead>
+        <tbody>${v.odds.map(o=>`<tr${o===current?' class="odds-match"':''}>
+          <th scope="row">${lengthText(o.length)}${o===current?`<small>${owner}</small>`:''}${detailed&&o.length<=2?`<small>Свободно ${o.free}/${o.length===1?36:1296}</small>`:''}</th>
+          <td>${detailed?percent(o.probability):simpleOdds(o.probability)}</td><td>${coins(plain(o))}</td>
+        </tr>`).join('')}</tbody>
+      </table>
       ${link('mutations','sparkle','Мутации · '+mutations.length+' видов',percent(mutationChance*factor))}
       ${keyValue('Поиск слова · 5–12 знаков',percent(v.wordRate/100))}
       ${keyValue('Поиск узора · 5–12 знаков',percent(v.patternRate/100))}
@@ -463,7 +501,7 @@ ${shop('energy','Энергия и режимы')}
         <div class="ug-funds">
           ${link('quests','flag','Задания')}
           <button class="sheet-link" data-page="wheel">${icon('gift')}<span>Колесо и награды</span>${icon('right',16)}</button>
-          ${link('journal','medal','Достижения',v.journal.ready||'')}
+          ${link('journal','medal','Достижения и титулы',v.journal.ready||'')}
           ${link('orders','target','Заказы коллекционеров',v.orders.ready||'')}
           ${link('storage','cards','Мои ники')}
         </div>${v.coins<500?commonSale(v):''}`];
@@ -526,6 +564,20 @@ ${shop('energy','Энергия и режимы')}
       <h2>${esc(data.upgrade.title)}</h2>${note(esc(data.upgrade.description))}
       ${keyValue('Баланс',rub(balance(v)))}${keyValue('Стоимость',coins(data.upgrade.price))}
       ${actionPair('Купить','confirm-upgrade')}`];
+    case 'sale-scope':{
+      const {items,found}=data;
+      const sum=list=>coins(list.reduce((total,item)=>total+item.price,0));
+      const hidden=items.length-found.length;
+      const risky=items.filter(valuable).length;
+      const query=filter?.query?.trim();
+      return ['Какие ники продать?',`
+        <div class="scope-summary"><b>${query?`Поиск: <bdi>${esc(query)}</bdi>`:'По фильтру'}</b><span>Найдено: ${found.length} из ${items.length}</span></div>
+        ${btn('sale-found',`<span>${found.length===1?'Только найденный':`Только найденные (${found.length})`} · ${sum(found)}
+          <small>Останется в коллекции из выбранных: ${hidden}</small></span>${icon('right',16)}`,'secondary',found.length?'':'disabled')}
+        ${btn('sale-everything',`<span>Все ${items.length}, включая скрытые (${hidden})<small>${sum(items)}${risky?` · Ценных: ${risky}`:''}</small></span>${icon('right',16)}`)}
+        ${note('Сначала проверь выбранные ники. Для продажи потребуется отдельное подтверждение.')}
+        ${btn('close','Отмена','text-btn')}`];
+    }
     case 'sell':case 'cashout': {
       const single=key==='sell';
       const items=single?[i]:data.items;
@@ -541,8 +593,8 @@ ${shop('energy','Энергия и режимы')}
       const risky=items.filter(valuable);
       const confirmRisk=(data.bulk||items.length>1)&&risky.length>0;
       const total=items.reduce((sum,a)=>sum+a.price,0);
-      if(key==='cashout' && items.length>=2){
-        const rows=items.map(item=>{
+      if(key==='cashout'){
+        const rows=(data.review?risky:items).map(item=>{
           const grade=grades[gradeOf(item)], mutation=mutationOf(item);
           const original=item.edition===1?`<span role="img" aria-label="Оригинал">${icon('medal',15)}</span>`:'';
           return `<div role="listitem" ${itemAttrs(item)} style="--rarity:${grade.color};--aura:${mutation?.color||grade.color}">
@@ -551,22 +603,21 @@ ${shop('energy','Энергия и режимы')}
             <small><span>${esc(grade.label)}</span>${mutation?' · '+esc(mutation.label):''}${valuable(item)?' · Ценный':''}</small>
           </div>`;
         }).join('');
-        const warning=originals
-          ? (originals===1?'Оригинал исчезнет навсегда. Первое открытие останется в истории.':
-            `Оригиналы (${originals}) исчезнут навсегда. Первые открытия останутся в истории.`)
-          : 'Ники вернутся в генератор.';
+        const plural=new Intl.PluralRules('ru').select(originals);
+        const warning=originals?`${originals} ${{one:'оригинал исчезнет',few:'оригинала исчезнут',many:'оригиналов исчезнут'}[plural]} навсегда.`:
+          items.length===1?'Выпуск закроется.':'Выпуски закроются.';
         const noun=({one:'ник',few:'ника',many:'ников'})[new Intl.PluralRules('ru').select(items.length)];
         return [`Продать игре ${items.length} ${noun}?`,`
+          ${data.review?`<b tabindex="-1" id="review-title">Только ценные · ${risky.length} из ${items.length}</b>`:orderOffer(v,items)}
           <div class="sell-list co-items" role="list">${rows}</div>
           ${data.skipped?`<small>Защищено: ${data.skipped}. Эти ники останутся в коллекции.</small>`:''}
-          ${orderOffer(v,items)}
           ${beforeSale(v,items)}
-          <p class="co-warning">${warning} Отменить продажу нельзя.</p>
-          ${confirmRisk?`<label class="checkbox risk"><input type="checkbox" id="sell-valuable" ${data.confirmValuable?'checked':''}>Подтверждаю продажу ценных ников&nbsp;(${risky.length})</label>`:''}
+          ${confirmRisk?`<label class="checkbox risk"><input type="checkbox" id="sell-valuable" ${data.confirmValuable?'checked':''}>${items.length===1?'Подтверждаю продажу ценного ника':`Подтверждаю продажу ценных ников (${risky.length} из ${items.length})`}</label>`:''}
           ${data.common>0&&data.common<items.length?btn('cashout-common',`Выбрать только обычные (${data.common})`,'text-btn'):''}`,
           `<div class="co-footer">
-            ${keyValue('Баланс сейчас',rub(balance(v)))}
-            <div class="sale-options">${btn('close','Отмена')}${btn('confirm-sale',`Продать за ${coins(total)}`,confirmRisk?'danger':'primary',confirmRisk&&!data.confirmValuable?'disabled':'')}</div>
+            ${confirmRisk?btn('review-risk',data.review?`Вернуть весь список (${items.length})`:risky.length===1?'Проверить ценный ник':`Проверить ${risky.length} ценных`,'text-btn'):''}
+            <p id="sale-loss" class="co-warning${originals?' irreversible':''}">${warning} Отменить нельзя.</p>
+            <div class="sale-options">${btn('close','Отмена')}${btn('confirm-sale',`Продать ${items.length} за ${coins(total)}`,originals||confirmRisk?'danger':'primary',`aria-describedby="sale-loss" ${confirmRisk&&(!data.confirmValuable||data.review)?'disabled':''}`)}</div>
           </div>`];
       }
       const list=`<div class="sell-list">${[...items].sort((a,b)=>b.price-a.price).map(a=>{
@@ -574,23 +625,16 @@ ${shop('energy','Энергия и режимы')}
         const title=costly?`<small>${esc(grades[gradeOf(a)].label)}${mutation?' · '+mutation.label:''}</small>`:'';
         return `<div class="${costly?'costly':''}"><span>${handle(a)}${title}</span>${a.edition===1?icon('medal',17):''}${coins(a.price)}</div>`;
       }).join('')}</div>`;
-      const warning=originals?`<div class="warning">${icon('shield',22)}<p>${originals===1?'Оригинал исчезнет навсегда.':`Оригиналы (${originals}) исчезнут навсегда.`} Первое открытие останется в истории.</p></div>`:'';
-      if(single)return ['Продать ник?',`${list}${warning}
+      const warning=originals?`<div id="sale-loss" class="warning">${icon('shield',22)}<p>Оригинал исчезнет навсегда. Отменить нельзя. Первое открытие останется в истории.</p></div>`:'';
+      return ['Продать ник?',`${orderOffer(v,items)}${list}
         ${risky.length?`<p class="risk">Ценный ник. ${mutationOf(i)?'Мутация останется в истории выпуска. ':''}Отменить продажу игре нельзя.</p>`:
           originals?'':note('Выпуск закроется, ник вернётся в генератор. Отменить продажу нельзя.')}
-        ${orderOffer(v,items)}
-        <div class="sale-options">${btn('close','Оставить')}${btn('confirm-sale',`Продать за ${coins(total)}`,risky.length?'danger':'primary')}</div>
         ${tip('sale','Сумма поступит на баланс сразу. «Оставить» вернёт тебя в игру с этим ником.')}
         ${v.online?`<button class="choice" data-action="sell-form">${icon('market',23)}<span>На рынок<small>Установи цену. Выпуск и метка сохранятся.</small></span>${icon('right',18)}</button>`:''}
-        ${beforeSale(v,items)}`];
-      return ['Продать игре?',`
-        <div class="cash-summary">Ников: ${items.length}${data.skipped?` · Защищено: ${data.skipped}`:''}${coins(total)}</div>
-        ${orderOffer(v,items)}
-        ${list}${warning||note('Ники вернутся в генератор. Отменить продажу нельзя.')}
-        ${confirmRisk?`<label class="checkbox risk"><input type="checkbox" id="sell-valuable" ${data.confirmValuable?'checked':''}>Подтверждаю продажу ценных ников (${risky.length}). Отменить её нельзя.</label>`:''}
-        ${data.common>0&&data.common<items.length?btn('cashout-common',`Выбрать только обычные (${data.common})`):''}
-        <div class="sale-options">${btn('close','Оставить')}${btn('confirm-sale',`Продать за ${coins(total)}`,confirmRisk?'danger':'primary',confirmRisk&&!data.confirmValuable?'disabled':'')}</div>
-        ${beforeSale(v,items)}`];
+        ${beforeSale(v,items)}
+        <div class="co-footer">${warning}
+          <div class="sale-options">${btn('close','Оставить')}${btn('confirm-sale',`Продать за ${coins(total)}`,originals||risky.length?'danger':'primary',originals?'aria-describedby="sale-loss"':'')}</div>
+        </div>`];
     }
     case 'sell-form':{
       if(!v.online || !bulkEligible(i))return sheetContent('sell',{item:i},v,filter);
@@ -617,25 +661,37 @@ ${shop('energy','Энергия и режимы')}
       const traits=allTraits;
       const options=(pairs,key)=>pairs.map(([value,t])=>`<option value="${esc(value)}" ${String(filter[key])===String(value)?'selected':''}>${esc(t)}</option>`).join('');
       const grouped=!data.market&&filter.tab!==1;
-      return ['Фильтры',`
-        ${grouped?`<label>Показать<select id="f-quick">${options([['','Все ники'],['rare','Редкие и выше'],['repeat','Повторные выпуски']],'quick')}</select></label>`:''}
+      return [data.market?'Фильтры рынка':'Фильтры',`
+        ${data.market?`<div class="pair range"><label>Цена от, ₽${priceField('f-min',filter.minimum)}</label>
+        <label>Цена до, ₽${priceField('f-max',filter.maximum,'Любая')}</label></div>
+        <p class="note" role="status" id="range-info"></p>`:''}
+        ${grouped?`<label>Показать<select id="f-quick">${options([['','Все ники'],['rare','Импульс и выше'],['repeat','Повторные выпуски']],'quick')}</select></label>
+          <small id="rare-help" ${filter.quick==='rare'?'':'hidden'}>Все уровни, кроме Бита.</small>`:''}
         <label>Длина<select id="f-length">${options([[0,'Любая'],...v.odds.map(a=>[a.length,lengthText(a.length)])],'length')}</select></label>
         <label>Порядок<select id="f-sort">${options([['new','Сначала новые'],['short','Сначала короткие'],['high','Сначала дорогие'],['low','Сначала дешёвые'],['luck','По удаче']],'sort')}</select></label>
         <label>Свойство<select id="f-trait">${options([['','Все свойства'],...traits.map(a=>[a,a])],'trait')}</select></label>
         <label>Мутация<select id="f-mutation">${options([['','Все ники'],['any','С любой мутацией'],...mutations.map(m=>[m.id,m.label])],'mutation')}</select></label>
-        ${data.market?`<div class="pair range"><label>Цена от, ₽${priceField('f-min',filter.minimum)}</label>
-        <label>Цена до, ₽${priceField('f-max',filter.maximum,'Любая')}</label></div>${priceHint()}`:''}
-        <label class="checkbox"><input type="checkbox" id="f-original" ${grouped&&filter.quick==='repeat'?'disabled':''} ${filter.original?'checked':''}>Только оригиналы</label>`,
-        `<div class="filter-actions">${btn('clear-filters','Сбросить')}${btn('apply-filters','Применить','primary')}</div>`];
+        <label class="checkbox"><input type="checkbox" id="f-original" ${grouped&&filter.quick==='repeat'?'disabled':''} ${filter.original?'checked':''}>Только оригиналы</label>
+        ${filter.query?btn('clear-all','Очистить всё','text-btn'):''}`,
+        `<div class="filter-actions">${btn('clear-filters','Сбросить фильтры')}${btn('apply-filters','Применить','primary')}</div>`];
     }
-    case 'wheel-info':return ['Призы колеса',`
-      ${note('Одна бесплатная попытка в день. Обновление в 00:00 UTC. Каждая седьмая крутка колеса даёт билет на оформление. Пропущенные дни не сбрасывают счётчик.')}
-      ${wheelPrizes(v).map(p=>keyValue(esc(p.label),percent(1/PRIZES.length))).join('')}
-      ${note('Вероятности указаны для обычного дня. Призы колеса не продаются за Stars.')}`];
+    case 'wheel-info':{
+      const ticket=w.ready&&w.day===7;
+      const odds=wheelPrizes(v).map(p=>keyValue(esc(p.label),percent(1/PRIZES.length))).join('');
+      const rules=note('Одна бесплатная попытка в день с 00:00 UTC. Каждая седьмая даёт билет на оформление. Пропуск дня не сбрасывает счётчик. Призы колеса не продаются за Stars.');
+      return ['Призы колеса',ticket?`
+        <div class="wheel-guarantee"><i aria-hidden="true">${icon('star',24)}</i>
+          <div><small>Попытка 7/7</small><strong>Билет на оформление</strong>Гарантирован</div><b>100%</b></div>
+        <details class="wheel-odds"><summary>Шансы в остальные дни ${icon('down',16)}</summary>${odds}${rules}</details>
+        <button class="primary wide" data-action="wheel-start">${icon('dice',19)}Крутить бесплатно · Билет 100%</button>`:`
+        <h3>${w.ready?'Попытка':'Следующая попытка'} ${w.ready?w.day:w.day%7+1}/7</h3>${rules}
+        <strong>Шансы в обычный день</strong>${odds}`];
+    }
     case 'prize': {
       const p=PRIZES[data.index];
       return ['Награда',`<div class="prize">${art(p.type==='coins'?'coin':p.type==='boost'?'clover':'gift',94)}
-        <h2>${p.type==='coins'?money(data.amount??p.value):esc(p.label)}</h2><p>${p.type==='coins'?'Выигрыш уже на балансе.':p.type==='boost'?'Бонус учтён в твоей удаче.':'Теперь можно выбрать особую тему в профиле.'}</p></div>
+        <h2>${p.type==='coins'?money(data.amount??p.value):esc(p.label)}</h2><p>${p.type==='coins'?'Выигрыш уже на балансе.':p.type==='boost'?'Бонус учтён в твоей удаче.':'Теперь можно выбрать особую тему в профиле.'}</p>
+        ${!w.ready&&w.day===7?'<p>Следующая попытка · 1/7</p>':''}</div>
         ${btn('close','Отлично','primary')}`];
     }
     case 'themes':return ['Оформление',`
@@ -655,13 +711,13 @@ ${shop('energy','Энергия и режимы')}
       ${note('Выбор сохраняется сразу. Оформление не меняет шансы.'+(v.payments?'':' Реальные списания отключены.'))}
       ${btn('close','Готово','primary')}`];
     case 'settings':return ['Настройки',`
+      ${privacyToggle(v)}
       ${toggle('sound','Звук')}${toggle('haptic','Вибрация')}
       ${systemMotion.matches?'<button role="switch" aria-checked="true" class="toggle" data-key="reduced" disabled><span>Меньше движения<small>Включено в настройках устройства</small></span><i></i></button>':toggle('reduced','Меньше движения','Показывать ники сразу, без прокрутки и вспышек')}
       ${link('mode','dice','Режим крутки',`${countFor(v)} ${countFor(v)===1?'ник':'ника'} · ${costText(spinCost(v,countFor(v),now))}`)}
       ${link('themes','palette','Оформление')}
       ${rollOptions(v)}
       ${toggle('hints','Подсказки','Пояснения рядом с новыми действиями')}
-      ${toggle('privacy','Скрыть имя','Скрывает имя из Telegram в рейтинге, ленте, истории и на рынке',v.hidden)}
       ${canExpand()?link('fullscreen','expand','Полноэкранный режим'):''}
       ${btn('close','Готово','primary')}`];
     case 'examples':return ['Анимации круток',`${note('Энергия и игровые ₽ не тратятся. Примеры не попадают в коллекцию. Шансы в примерах условные.')}

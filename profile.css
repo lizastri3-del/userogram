@@ -121,8 +121,25 @@
 .pf-title strong,.pf-title[aria-pressed=true],.pf-new {color:var(--accent)}
 .pf-title strong {font-size:15px}
 .pf-title:disabled {opacity:.78}
-.pf-tools {grid-template-columns:1.56fr 1fr;margin:6px 0}
-.pf-root .pf-preview {color:var(--accent)}
+.pf-tools {grid-template-columns:1.55fr 1fr;gap:0;align-items:center;background:var(--sub);border-radius:12px}
+.pf-root .pf-privacy,.pf-root .pf-preview {min-height:46px;font-size:13px;gap:5px;padding:6px}
+.pf-privacy,.pf-preview .ic,.pf-identity .pf-goal b {color:var(--accent)}
+.pf-tools .pf-privacy {border-left:1px solid var(--line)}
+.pf-visibility {padding:2px 14px;border-radius:14px;background:var(--card)}
+.pf-visibility .pf-row {padding:11px 0}
+.pf-visibility .pf-row+.pf-row {border-top:1px solid var(--line)}
+.pf-visibility b {min-width:0}
+.pf-guest {display:grid;align-items:center;gap:6px;border-radius:12px;padding:13px 3px;text-align:center;
+  background:linear-gradient(140deg,color-mix(in srgb,var(--tone) 12%,var(--card)),var(--card))}
+.pf-guest bdi {font:700 clamp(12px,3.8vw,16px)/1.35 "JetBrains Mono",monospace;letter-spacing:-.04em}
+.pf-guest>span:first-of-type {font-weight:750;color:var(--tone);font-size:12px}
+.pf-guest-full {grid-template-columns:1fr auto;text-align:left;padding:18px;gap:16px;
+  background:linear-gradient(100deg,#191833e6,#26275457),url('assets/nebula.webp?v=2.6.0') center/cover}
+.pf-guest-full bdi {grid-column:1/-1;font-size:clamp(23px,8vw,35px)}
+.pf-guest-full>span:first-of-type {font-size:14px}
+#sheet[data-sheet=profile-preview] .pf-root>.pf-privacy {justify-self:start;background:var(--sub);padding-inline:12px;border-radius:12px}
+#sheet[data-sheet=profile-preview] .pf-pins>div {grid-template-columns:repeat(auto-fit,minmax(86px,1fr))}
+#sheet[data-sheet=profile-preview] .pf-pins.present-long>div {grid-template-columns:repeat(auto-fit,minmax(124px,1fr))}
 .pf-preview svg {flex:none}
 .pf-root .pf-groups{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
 .pf-root .pf-groups button,.pf-root .pf-storage{min-height:44px;padding:7px;gap:7px;font-size:14px}
@@ -187,8 +204,25 @@
   .pf-tools .pf-btn,.pf-root .pf-groups button,.pf-root .pf-storage{font-size:13px;padding:6px;gap:5px}
   .pf-title strong {font-size:13px}
   .pf-metrics .pf-row {padding:10px}
+  .pf-root .pf-tools button {font-size:12px;padding:5px;gap:4px}
+  #sheet[data-sheet=profile-preview] #sheet-title {font-size:16px}
+  .pf-guest-full {padding:12px;gap:10px}
 }
 @media (max-height:560px) {
+  #sheet:is([data-sheet=privacy],[data-sheet=profile-preview],[data-sheet=profile]) .pf-root {gap:8px}
+  #sheet[data-sheet=privacy] .sheet-heading{min-height:50px;padding-block:2px}
+  #sheet[data-sheet=privacy] .sheet-body{padding-block:6px}
+  #sheet[data-sheet=privacy] .pf-root{gap:6px}
+  #sheet[data-sheet=privacy] .pf-identity{gap:9px}
+  #sheet[data-sheet=privacy] .ug-avatar{width:42px!important;height:42px!important;font-size:42px!important}
+  #sheet[data-sheet=privacy] .toggle{padding:7px 10px}
+  #sheet[data-sheet=privacy] .cm-sample{padding-top:7px}
+  #sheet[data-sheet=privacy] .cm-sample>strong{font-size:13px;padding-bottom:5px}
+  #sheet[data-sheet=privacy] .cm-find{padding-block:5px}
+  #sheet[data-sheet=privacy] .pf-visibility .pf-row{padding-block:5px}
+  #sheet[data-sheet=privacy] .primary{min-height:44px}
+  .pf-visibility .pf-row {padding:6px 0}
+  .pf-identity {margin-bottom:0}
   .pf-face {margin-bottom:12px}
   .pf-detail>.pf-btn,.pf-fold summary,.pf-root .pf-shortcuts button {min-height:45px}
   .pf-detail>.pf-btn {margin-bottom:8px}

@@ -124,7 +124,8 @@
 .season-page .season-batch {background:#23291e;padding:10px var(--inset)}
 .season-page .season-batch b {color:var(--text);text-wrap:balance}
 .season-batch summary span {min-width:0}
-.season-batch .primary[aria-busy] {grid-column:1/-1}
+.season-batch summary b span {white-space:nowrap}
+.season-batch .primary[aria-busy] {max-width:135px}
 
 /* A single perforated ticket groups the two independently collected bonuses. */
 .season-ticket {background:var(--panel);border-radius:16px}
@@ -249,4 +250,128 @@
   .daily-offer {margin:2px 0}
   .daily-offer strong {font-size:19px}
   .season-page .season-tabs {margin-top:4px}
+}
+
+.season-compact,.season-open .pass-short,.season-calendar .daily-short {display:none}
+.season-heading h1 {margin-right:auto}
+.season-heading .wheel-short {font-size:13px;gap:4px;color:var(--light)}
+.wheel-short b {font-size:12px;padding:2px 6px;border-radius:6px;color:#ffad8b;background:#ff986921}
+.season-hero {display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:8px}
+.season-hero>.season-line,.season-hero>.season-progress {grid-column:1/-1}
+.season-alerts,.season-paid,.season-alerts button,.journal-jump>span {display:flex;align-items:center}
+.season-alerts {gap:6px;margin-bottom:9px}
+.season-alerts button,.season-paid {
+  gap:9px;min-height:50px;padding:7px 12px;border-radius:14px;line-height:1.35;
+  background:color-mix(in srgb,var(--accent) 7%,var(--panel));
+  border:1px solid color-mix(in srgb,var(--accent) 25%,transparent);color:var(--accent);
+}
+.season-alerts button {text-align:left;justify-content:start;flex:1}
+.season-alerts button .ic-right {margin-left:auto}
+.season-alerts i,.wheel-jump i {
+  width:30px;aspect-ratio:1;flex:none;border-radius:50%;border:2px solid #dfded9;
+  background:radial-gradient(circle,#fff6bb 12%,#353d48 14% 27%,transparent 29%),
+    repeating-conic-gradient(from -22.5deg,#fff9 0 2deg,transparent 2deg 45deg),
+    conic-gradient(from -22.5deg,#59b6ed 45deg,#9980ef 0 90deg,#e88087 0 135deg,#bd8be8 0 180deg,#ffc871 0 225deg,#427ddd 0 270deg,#d469a4 0 315deg,#56c9aa 0);
+}
+.season-alerts button:only-child::before {content:"";width:7px;height:7px;border-radius:50%;background:#ff9869}
+/* Позиция строки измеряется сразу после смены сводки и раскрытия календаря. */
+.season-paid,.season-calendar.daily-inline,.daily-inline .daily-offer>div,
+.daily-inline .daily-offer strong,.daily-inline details summary {transition-property:none}
+.season-paid {margin-bottom:10px;font-weight:700;flex-wrap:wrap;gap:4px 8px}
+.season-paid b {margin-left:auto;white-space:nowrap}
+.season-paid>div {width:100%;display:flex;gap:6px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:7px;color:var(--light);font-size:13px}
+.season-paid .ic {padding:3px;border-radius:50%;background:var(--accent);color:var(--back);stroke-width:3}
+.season-paid:focus-visible,.season-task:focus-visible {outline:2px solid var(--accent);outline-offset:-2px}
+.season-links small {display:block;color:var(--accent);margin-top:3px}
+.season-page .season-tabs button {white-space:nowrap}
+.season-page .task-link {background:var(--panel);padding:0 10px}
+.season-page .task-goal h3 {font-size:16px;letter-spacing:-.02em}
+.season-page .task-count {white-space:nowrap}
+.season-task[data-task=badges-originals],.season-page .journal-jump {
+  padding:13px;border-radius:16px;margin:10px 0;background:var(--panel);border:1px solid var(--line);
+}
+.season-task[data-task=badges-originals] .task-link {background:var(--card)}
+.season-task[data-task=badges-originals] .task-count {color:var(--accent)}
+.season-page .journal-jump {
+  display:grid;width:100%;text-align:left;justify-content:stretch;gap:4px;line-height:1.4;
+  background:color-mix(in srgb,var(--gold) 6%,var(--panel));border-color:#ffd37535;
+}
+.journal-jump>span {color:var(--light);font-weight:550;gap:6px}
+.journal-jump>span:first-child {padding-bottom:9px;color:var(--gold);font-size:15px;font-weight:800;border-bottom:1px solid #ffd37526}
+.journal-jump strong {font-size:16px;margin-top:5px}
+.journal-jump>span:last-child {margin-top:6px}
+.journal-jump b {margin-left:auto;color:var(--gold);font-weight:800;white-space:nowrap}
+.journal-jump b .coins {color:inherit}
+.season-pass .season-ready:focus {outline:2px solid var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--panel))}
+.season-pass .season-prize:not(.season-ready)>span {color:var(--muted)}
+.season-pass .season-prize.season-ready>b {color:var(--accent)}
+.season-pass .season-prize.season-ready.season-vip>b {color:var(--gold)}
+.season-pass .season-row {min-height:calc(100% / 6)}
+.season-pass .season-row .season-prize {min-height:90px;padding:7px 4px;gap:4px;border-radius:15px}
+#sheet[data-sheet=pass] .sheet-toast.visible {position:static;transform:none;align-self:center;max-width:100%;margin-bottom:4px;padding-block:6px}
+.season-pass .season-row:focus-visible {outline:2px solid var(--accent);outline-offset:-3px;border-radius:14px}
+.season-jump .primary {flex:1.3}
+.season-pass .season-jump button {gap:4px;white-space:nowrap}
+@media(max-width:350px){
+  .season-pass .season-jump {gap:5px}
+  .season-pass .season-jump button {font-size:12px;padding-inline:3px}
+}
+@media(max-height:550px){
+  .season-pass .season-row {min-height:calc(100% / 3)}
+  .season-pass .season-row .season-prize {min-height:84px;padding:5px 3px}
+}
+@container screen (width < 380px) {
+  .season-alerts button,.season-paid {font-size:13px;padding:6px 9px;gap:6px}
+  .season-alerts:has(button+button) button {font-size:12px;padding:6px;gap:4px}
+  .season-alerts:has(button+button) .ic-right {display:none}
+  .season-alerts:has(button+button) i {width:23px}
+  .season-page .season-tabs:has(.season-dot) button {font-size:12px;padding-inline:0;gap:2px}
+  .season-page .season-tabs .season-dot {width:16px;font-size:11px}
+  .season-page .task-goal h3,.journal-jump>span:first-child,.journal-jump strong {font-size:14px}
+  .season-task[data-task=badges-originals],.season-page .journal-jump {padding:10px 11px;font-size:13px;margin:8px 0}
+}
+@container screen (height < 620px) {
+  .season-page .season-heading {min-height:38px;margin-bottom:2px}
+  .season-page .season-heading button {min-height:38px}
+  .season-alerts,.season-paid,.season-page .season-batch {margin-bottom:6px}
+  .season-alerts button,.season-paid {min-height:43px;padding-block:5px}
+  .season-page .season-batch {padding:4px 8px 4px 10px}
+  .season-page .season-hero {container-type:inline-size;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:4px;padding:3px 9px}
+  .season-hero>.season-line,.season-hero>.season-progress,.season-feature,
+  .season-open :is(.pass-caption,b,.ic-right),.season-calendar>.season-line,.season-calendar .daily-long,
+  .season-calendar details:not([open]) .daily-steps {display:none}
+  .season-hero .season-compact {display:block;min-width:0}
+  .season-compact summary,.season-compact>div {display:flex;align-items:center;gap:5px;font-size:13px}
+  .season-compact summary {cursor:pointer;font-weight:800;list-style:none;min-height:44px;white-space:nowrap}
+  .season-compact summary .ug-art {min-width:0;flex-shrink:1;height:auto}
+  .season-compact[open] .ic-down {transform:rotate(180deg)}
+  .season-compact>div {margin:5px 0 8px;gap:10px}
+  .season-compact[open]>div {width:100cqw}
+  .season-compact small {display:block;color:var(--muted)}
+  .season-hero .season-open {font-size:13px;gap:5px}
+  .season-open .pass-short {display:inline}
+  .season-page .season-calendar {padding:6px 12px 0}
+  .season-calendar .daily-offer {margin:0}
+  .season-calendar .daily-offer strong {font-size:18px}
+  .season-calendar .daily-short {display:inline-flex;align-items:center;gap:5px}
+  .season-calendar details summary {min-height:32px;flex-wrap:wrap}
+  .season-calendar summary>.ic-down {margin-left:auto}
+  .season-calendar:has(.season-done) .daily-offer strong {font-size:16px}
+  .season-calendar:has(.season-done) .daily-offer>div>div {display:inline}
+  .season-calendar:has(.season-done) .daily-offer>div>div+div::before {content:" · "}
+  .season-calendar:has(.season-done)>.season-line {display:flex;position:absolute;top:10px;right:var(--inset)}
+  .season-calendar>.season-line h2 {display:none}
+  .season-calendar details[open] .daily-steps {order:1;flex:1 0 100%;max-width:none;padding:0}
+  .daily-inline:not(:has(details[open])) {padding-block:5px}
+  .daily-inline details:not([open]) summary {position:absolute;left:12px;top:3px;min-height:26px}
+  .daily-inline:not(:has(details[open])) .daily-offer>div {padding-top:22px}
+  .daily-inline:not(:has(details[open])) .daily-offer strong {display:inline;font-size:15px}
+  .daily-inline:not(:has(details[open])) .daily-offer>div>div {display:inline}
+  .daily-inline:not(:has(details[open])) .daily-offer>div>div::before {content:" · "}
+  .season-page .season-tabs button {min-height:39px}
+  .season-page .season-hint {margin:6px 0 0}
+  .season-task {padding:9px 1px 7px}
+  .season-task .season-meter {margin:7px 0 6px}
+  .season-heading .quiet,.season-heading .wheel-short {font-size:12px;padding:0 2px;gap:4px;min-height:38px}
+  #app .season-page .season-heading h1 {font-size:20px}
 }

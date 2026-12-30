@@ -23,14 +23,17 @@ function meter(value, goal) {
   return `<div class="jr-meter"><span aria-hidden="true"><i style="width:${width}%"></i></span>${value} / ${goal}</div>`;
 }
 
+export const badgeTitle = b => b.id==='first' ? `Первые ${b.goal} открытий` : b.title;
+
 function badgeCard(b) {
+  const title=esc(badgeTitle(b));
   return `<article data-task="${esc(b.id)}" class="jr-card${b.ready ? ' jr-ready' : ''}">
-    <div class="jr-line"><h3>${esc(b.title)}</h3>
+    <div class="jr-line"><h3>${title}</h3>
       ${b.claimed ? `<span class="jr-done">${icon('check', 16)} Получено</span>` : coins(b.reward)}
     </div>
     <p>${esc(b.description)}</p>
     ${b.claimed ? '' : b.ready
-      ? `<button type="button" data-action="badge" data-id="${esc(b.id)}" aria-label="Получить награду: ${esc(b.title)}">Получить награду</button>`
+      ? `<button type="button" data-action="badge" data-id="${esc(b.id)}" aria-label="Получить награду: ${title}">Получить награду</button>`
       : meter(b.progress, b.goal)}
   </article>`;
 }
@@ -141,7 +144,7 @@ export function journalSheet(v, tab = 'badges', input = '') {
   const album = tab === 'album';
   return ['Мой журнал', `<section class="jr">
     <div class="jr-tabs" role="group" aria-label="Раздел журнала">
-      <button type="button" data-action="journal-tab" data-tab="badges" aria-pressed="${!album}">Достижения${journal.ready ? ` · ${journal.ready}` : ''}</button>
+      <button type="button" data-action="journal-tab" data-tab="badges" aria-pressed="${!album}">Достижения и титулы${journal.ready ? ` · ${journal.ready}` : ''}</button>
       <button type="button" data-action="journal-tab" data-tab="album" aria-pressed="${album}">Альбом слов</button>
     </div>
     ${album ? albumView(v,input) : achievements(journal)}

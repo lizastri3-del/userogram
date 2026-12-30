@@ -1,4 +1,5 @@
 import { icon, coins, percent, escape as esc } from './icons.js';
+import { treeView } from './tree.js';
 
 // Coordinates shared by the SVG connections and the HTML buttons.
 const center = [50, 49];
@@ -15,6 +16,7 @@ const glyphs = [
 const glyph = i => `<svg class="tree-symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${glyphs[i]}"/></svg>`;
 const dust = n => `<span class="tree-dust">${icon('sparkle',18)}${n.toLocaleString('ru-RU')}</span>`;
 const full = node => node.level >= node.max;
+const nodeTitle = node => node.id==='quests'?'Задания у колеса':node.title;
 
 function map(t, selected) {
   const links = t.nodes.map((node,i)=>{
@@ -29,7 +31,7 @@ function map(t, selected) {
   const buttons = t.nodes.map((node,i)=>{
     const [x,y] = points[i];
     const state = node.locked?'sealed':full(node)?'complete':node.cost<=t.dust?'available':'';
-    const label = `${esc(node.title)}, уровень ${node.level} из ${node.max}${node.locked?', закрыто':''}`;
+    const label = `${esc(nodeTitle(node))}, уровень ${node.level} из ${node.max}${node.locked?', закрыто':''}`;
     return `<button class="tree-node tree-b${node.branch} ${state}" style="left:${x}%;top:${y}%"
       data-action="tree-node" data-id="${esc(node.id)}" aria-label="${label}" aria-pressed="${node===selected}">
       ${glyph(i)}<span class="tree-pips" aria-hidden="true">${Array.from({length:node.max},(_,j)=>`<i class="${j<node.level?'filled':''}"></i>`).join('')}</span>
@@ -50,7 +52,27 @@ function map(t, selected) {
   </div>`;
 }
 
-function detail(t,node,wordRate) {
+function questBonus(t,node,quests) {
+  const current=t.bonuses.quests;
+  const next=full(node)?current:treeView({history:[],tree:{levels:{quests:node.level+1}}}).bonuses.quests;
+  // У уже выполненной цели сумма могла сохраниться с прошлого этапа.
+  const pending=quests.filter(q=>!q.claimed&&q.progress<q.goal);
+  const q=pending.find(q=>q.id==='repeat')||pending[0]||quests.find(q=>!q.claimed)||quests[0];
+  const text=`<p><strong>+${next}% к ₽</strong> за ${quests.length} задания у колеса. Сезонные награды и XP не меняются.</p>`;
+  if(!q)return text;
+  const label={repeat:'За повтор',rolls:`За ${q.goal} крутки`,first:'За открытия',week:'За неделю'}[q.id]||q.title;
+  // В профиле уже целые игровые единицы после округления вниз. Сначала
+  // восстанавливаем базу, затем считаем новый процент до перевода в ₽.
+  const base=Math.ceil(q.reward*100/(100+current));
+  const after=Math.floor(base*(100+next)/100);
+  return `${text}<div class="tree-example" data-quest="${esc(q.id)}">
+    <span>${esc(label)}</span>${coins(q.reward)}
+    ${!pending.length?`<strong>${q.claimed?'Получено':'К выдаче'}</strong>`:
+      full(node)?'':`${icon('right',16)}<strong>${coins(after)}</strong>`}
+  </div>`;
+}
+
+function detail(t,node,wordRate,quests) {
   if (!node) return `<div class="tree-detail tree-next">
     <h2>Этап ${t.stage+1} ${coins(t.reward)}</h2>
     <p>${t.stage<=10?'Навсегда: +1 п. п. к удаче и её пределу.':'Награда за завершение этапа.'}</p>
@@ -62,7 +84,8 @@ function detail(t,node,wordRate) {
   const required = t.nodes.find(n=>n.id===node.requires);
   let action;
   if (node.locked && required) {
-    action = `<button class="secondary" data-action="tree-node" data-id="${esc(required.id)}">${icon('lock',16)}Сначала: ${esc(required.title)} ${required.max}/${required.max}${icon('right',15)}</button>`;
+    action = `<button class="secondary tree-required" data-action="tree-node" data-id="${esc(required.id)}">${icon('lock',16)}
+      <span>${esc(nodeTitle(required))}: ${required.level}/${required.max} · <strong>нужен ур. ${required.max}</strong></span>${icon('right',15)}</button>`;
   } else if (full(node)) {
     action = `<div class="tree-max">${icon('check',18)}Максимальный уровень</div>`;
   } else {
@@ -71,9 +94,10 @@ function detail(t,node,wordRate) {
       ${short>0?`Не хватает ${short} · Цена`:'Улучшить за'} ${dust(node.cost)}
     </button>`;
   }
+  const description=node.id==='wheel'?'К выигрышу в ₽ на колесе: +10% / +20%.':node.id==='freeMinutes'?'Восстановление заряда и ожидание бесплатной крутки: −2 / −4 минуты.':esc(node.description);
   return `<div class="tree-detail tree-b${node.branch}">
-    <h2><span>${esc(node.title)} <small>${node.level}/${node.max}</small></span><b>${node.id==='luck'?'База':'Сейчас'} ${values[t.nodes.indexOf(node)]}</b></h2>
-    <p>${node.id==='wheel'?'К выигрышу в ₽ на колесе: +10% / +20%.':node.id==='freeMinutes'?'Восстановление заряда и ожидание бесплатной крутки: −2 / −4 минуты.':esc(node.description)}</p>${action}
+    <h2><span>${esc(nodeTitle(node))} <small>${node.level}/${node.max}</small></span><b>${node.id==='luck'?'База':'Сейчас'} ${values[t.nodes.indexOf(node)]}</b></h2>
+    ${node.id==='quests'?questBonus(t,node,quests):`<p>${description}</p>`}${action}
   </div>`;
 }
 
@@ -92,7 +116,7 @@ export function treePage(v,selectedId) {
       </div>
       ${map(t,selected)}
     </div>
-    <div aria-live="polite">${detail(t,selected,v.wordRate)}</div>
+    <div aria-live="polite">${detail(t,selected,v.wordRate,v.quests)}</div>
   </section>`;
 }
 

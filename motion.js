@@ -4,6 +4,10 @@ import { mutationOf } from './mutations.js';
 import { lightOf } from './spectacle.js';
 
 export const rarity=item=>grades[gradeOf(item)];
+// Масштабируем только анимации выдачи. Часы игры и задержка сети не меняются.
+export const rollTime=ms=>ms*11/10;
+// С версии 2.5.0 бывшая «Легендарная» ступень носит имя «Частота».
+export const protectedRoll=items=>items.some(item=>gradeOf(item)>=3);
 const ease='cubic-bezier(.22,.75,.22,1)';
 const pose=(zoom,y=0)=>`translate3d(0,${y}px,0) scale(${zoom})`;
 const alphabet='abcdefghjkmnpqrstuvwxyz234567890';
@@ -16,9 +20,10 @@ export function beginRoll(stage,count,{fast,signal,tick,light}) {
   const launch=fast?75:repeat?125:200;
   const period=fast?330:470, brake=fast?240:470, snap=fast?55:80;
   const motions=new Set();
-  let stopped=false,skipped=false;
-  function run(node,frames,options){
-    const motion=node.animate(frames,options);
+  let stopped=false,skipState='pending';
+  function run(node,frames,{duration,delay=0,...options}){
+    // Петля и торможение должны иметь одну скорость в точке перехода.
+    const motion=node.animate(frames,{...options,duration:rollTime(duration),delay:rollTime(delay)});
     motions.add(motion);
     return motion;
   }
@@ -31,8 +36,7 @@ export function beginRoll(stage,count,{fast,signal,tick,light}) {
     outgoing?.remove();
     dust.remove();
     grid.querySelectorAll('.uc-leaving').forEach(slot=>slot.remove());
-    // A skip may precede the response or a final storage sync. Never leave a
-    // stopped strip of decorative letters looking like the confirmed name.
+    // При отмене не оставляем декоративные буквы на месте результата.
     for(const {item,reels} of rows)reels.forEach(({slot},i)=>{
       if(!slot.classList.contains('uc-locked'))slot.textContent=item?.name[i]??'•';
     });
@@ -196,7 +200,11 @@ export function beginRoll(stage,count,{fast,signal,tick,light}) {
   }
 
   async function settle(items){
-    if(!stopped)await done(entry);
+    if(stopped)return;
+    const queued=skipState==='queued';
+    skipState=protectedRoll(items)?'locked':'ready';
+    if(queued&&skipState==='ready')return skip();
+    await done(entry);
     if(stopped)return;
     fit(items);
     // Read every loop on the same document frame, before changing any text.
@@ -210,16 +218,21 @@ export function beginRoll(stage,count,{fast,signal,tick,light}) {
     if(!stopped)tick('reveal');
   }
   function skip(){
-    skipped=true;
+    if(stopped)return;
+    // До ответа оставляем барабаны в движении. Ранний запрос выполнится
+    // только после проверки всех ников, включая последний в серии.
+    if(skipState==='pending')skipState='queued';
+    if(skipState!=='ready')return;
+    skipState='skipped';
     stop();
   }
-  return {settle,stop,skip,get skipped(){return skipped;}};
+  return {settle,stop,skip,get skipState(){return skipState;},get skipped(){return skipState==='skipped';}};
 }
 export function finishReveal(origin,fast){
   if(!origin?.length)return;
   const stage=document.getElementById('stage');
   if(!stage)return;
-  const duration=fast?160:280, gap=fast?14:32;
+  const duration=rollTime(fast?160:280), gap=rollTime(fast?14:32);
   const names=[...stage.querySelectorAll('.name-focus .uc-name,.ug-series-row .nickname')];
   const ends=names.map(node=>node.getBoundingClientRect());
   stage.querySelector('.ug-batch')?.animate([{backgroundColor:'transparent',boxShadow:'none'},{}],

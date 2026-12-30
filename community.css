@@ -25,7 +25,7 @@
   display:block;padding:clamp(17px,3cqh,32px) 30% clamp(17px,3cqh,32px) clamp(16px,4cqw,32px);
   margin-bottom:8px;position:relative;font-size:14px;text-align:left;border-radius:18px;
   background:linear-gradient(105deg,#131d38 12%,#111a35c9 52%,#15204366),
-    url('assets/nebula.webp?v=2.5.4') center 40% / cover,var(--panel);
+    url('assets/nebula.webp?v=2.6.0') center 40% / cover,var(--panel);
 }
 .cm-feature .ug-art{position:absolute;right:2%;top:50%;transform:translateY(-50%);width:min(30%,160px);height:auto}
 .cm-prize .ic,.cm-summary .ic-crown{color:var(--gold)}
@@ -39,7 +39,6 @@
 .cm-feature b{color:var(--gold);margin-top:16px}
 .sheet-body>:is(.cm-feed,.cm-week,.cm-contest,.cm-events,.cm-payment){flex:none}
 #sheet:has(.cm-feed) #sheet-title:after{content:none;float:right;line-height:2.6;letter-spacing:.05em;text-transform:none}
-#sheet:has(.cm-live) #sheet-title:after{content:"● LIVE"}
 .cm-tabs{margin-bottom:10px}
 .cm-feed,.cm-week {container:finds / inline-size}
 .cm-find {
@@ -109,3 +108,65 @@
 .cm-page .cm-feature {background:var(--card);padding:18px 30% 18px 18px}
 .cm-feature .ug-art {right:3%;width:min(24%,104px)}
 .cm-feature b {margin-top:10px;color:var(--accent)}
+
+.cm-routes{display:flex;align-items:center;background:var(--panel);border-radius:13px;margin-bottom:12px}
+.cm-routes .cm-route{display:flex;width:auto;flex:auto;min-height:48px;gap:7px;border:0;padding:6px;font-size:14px}
+.cm-routes .cm-route>.ic:first-child{color:var(--accent)}
+.cm-routes button+button{border-left:1px solid var(--line)}
+.cm-return{align-self:flex-start;gap:4px;padding-inline:16px;color:var(--accent);font-size:14px;flex:none}
+#sheet[data-sheet=weekly] .sheet-body{padding-top:4px}
+.cm-week .cm-personal{border-radius:12px;padding:12px;background:color-mix(in srgb,var(--accent) 6%,transparent);border:1px solid color-mix(in srgb,var(--accent) 20%,transparent)}
+.cm-sample{container:finds / inline-size;background:var(--card);border-radius:14px;padding:12px 14px 0}
+.cm-sample>strong{display:block;font-size:14px;border-bottom:1px solid var(--line);padding-bottom:8px}
+.cm-scope{display:inline-block;margin-left:5px;vertical-align:middle;white-space:nowrap;font-size:11px;letter-spacing:.02em;
+  padding:4px 7px;border-radius:7px;color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.cm-filters{position:sticky;top:0;background:var(--panel);z-index:2;padding:2px 0}
+.cm-filters .cm-tabs{margin:0}
+.cm-threshold{display:block;text-align:center;font-size:13px;margin:9px 0 4px;color:var(--light)}
+.cm-threshold span{display:block;color:var(--muted);font-size:12px}
+#sheet[data-sheet=feed] .sheet-body{overflow-anchor:none}
+.cm-new[hidden]{display:none}
+#sheet .cm-new:not([hidden]){display:flex;flex:none;margin:6px auto;
+  padding:6px 17px;border-radius:24px;color:var(--accent);background:var(--card);
+  border:1px solid color-mix(in srgb,var(--accent) 34%,transparent);box-shadow:0 3px 12px #0005;font-size:14px}
+.cm-payment label{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap}
+.cm-payment label span{font-size:12px;color:var(--muted)}
+.cm-payment #cm-error{color:var(--red);font-size:13px}
+.cm-payment #cm-error:empty{display:none}
+.cm-payment input[aria-invalid=true]{border-color:var(--red);outline-color:var(--red)}
+.cm-payment .cm-track>div{background:var(--accent)}
+@container screen (height < 680px){
+  .cm-stream .cm-recent~.cm-recent{display:none}
+}
+@container screen (height < 510px){
+  .cm-page .cm-heading{margin-bottom:4px}
+  .cm-page .cm-heading :is(h1,button){min-height:34px}
+  .cm-routes{margin-bottom:7px}
+  .cm-routes .cm-route{font-size:13px;min-height:40px}
+  .cm-page.scroll-box .cm-feature{padding:10px 12px 0}
+  .cm-page .cm-intro h2{font-size:20px;margin-bottom:3px}
+  .cm-page .cm-intro .cm-cup{width:53px;top:-3px}
+  .cm-page .cm-intro p{margin:8px 0;font-size:13px}
+  .cm-page .cm-intro p:first-letter{text-transform:uppercase}
+  .cm-page .cm-condition,.cm-page .cm-lead{display:none}
+  .cm-page .cm-podium{margin-top:8px;padding:7px 0;min-height:38px}
+  .cm-page .cm-line{font-size:14px}
+  .cm-page .cm-stream{padding:8px 0 0}
+  .cm-page .cm-recent{padding-block:3px}
+}
+@media(max-width:380px){
+  #sheet[data-sheet=feed] #sheet-title{font-size:16px}
+  .cm-scope{font-size:10px;padding:3px 5px}
+  .cm-routes .cm-route{font-size:13px;gap:4px}
+}
+@media(max-height:560px){
+  #sheet[data-sheet=contribute] .sheet-body{padding-block:10px}
+  #sheet .cm-payment{gap:9px;padding-bottom:0}
+  #sheet .cm-payment .cm-event{margin:0;padding:10px}
+  #sheet .cm-payment .cm-event>.ic{display:none}
+  #sheet .cm-payment .cm-event p{margin:6px 0}
+  #sheet .cm-payment label{margin:2px 0 0}
+  #sheet .cm-payment input{padding:10px 12px}
+  .cm-feed .cm-find{padding-block:10px}
+  .cm-week .cm-find{padding-block:7px}
+}
