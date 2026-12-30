@@ -53,7 +53,8 @@ let treeNode=null, fetching=false, syncAgain=false, connecting=false;
 let catalog=null, catalogTimer, catalogGeneration=0, sessionGeneration=0, retryingMarket=false;
 let day,prev,refreshed;
 const current=()=>modals.at(-1);
-const liveSheet=()=>['rankings','trades','feed','weekly','contest','events','network'].includes(current()?.key);
+const liveSheet=()=>['rankings','trades','feed','weekly','contest','events','network'].includes(current()?.key)||
+  (current()?.key==='stars'&&view.online&&!current().pending);
 // Эти окна можно перерисовать при смене дня и истечении усилений.
 // Для них не нужен постоянный опрос сервера, как для ленты.
 const refreshableSheet=()=>liveSheet()||['daily-bonus','odds','luck','pass','mode'].includes(current()?.key);
@@ -490,7 +491,10 @@ async function syncView() {
     const search=document.activeElement?.id==='search'?$('#search'):null;
     const cursor=search?.selectionStart;
     render(!changedMarket);
-    if(refreshableSheet()){
+    if(target?.key==='stars'&&target===current()&&previous.payments===latest.payments&&previous.shop.debt===latest.shop.debt){
+      // Обновление баланса не должно сбивать ввод суммы, фокус и согласие.
+      if(previous.shop.stars!==latest.shop.stars)$('#stars-balance',sheet).textContent=latest.shop.stars;
+    }else if(refreshableSheet()){
       current().data.loading=false;
       redrawSheet();
     }
@@ -1028,9 +1032,11 @@ async function handleClick(button) {
     case 'shop-buy':return openSheet('purchase',{sku:d.sku});
     case 'confirm-purchase':return mutate({type:'purchase',sku:d.sku},'','coin');
     case 'frame':return mutate({type:'frame',id:d.frame},'','equip');
-    case 'stars':return openSheet('stars',{amount:Number(d.amount)||0});
+    case 'stars':
+      openSheet('stars',{amount:Number(d.amount)||0});
+      if(view.online)return syncView();
+      return;
     case 'invoice':return openPayment();
-    case 'check-wallet':closeSheet();await syncView();if(view?.online&&!sheet.open)openSheet('stars');return;
     case 'tasks-tab':taskTab=d.tab;render(true);return;
     case 'calendar':return mutate({type:a,day:view.season.day},'','reward');
     case 'claim-tasks':return collectTasks(button);
@@ -1406,7 +1412,7 @@ async function enter(device=false) {
   filters={market:emptyFilter(),names:emptyFilter()};
   backButton(false);
   hud.replaceChildren();navbar.replaceChildren();
-  main.innerHTML=`<section class="login-panel" role="status"><img src="assets/mark.webp?v=2.4.4" alt=""><h2>Юзерограм</h2><p>Загружаем твою коллекцию…</p></section>`;
+  main.innerHTML=`<section class="login-panel" role="status"><img src="assets/mark.webp?v=2.4.5" alt=""><h2>Юзерограм</h2><p>Загружаем твою коллекцию…</p></section>`;
   try {
     view=await connect(device);
     // У миров разные часы. Остаток ожидания LIVE прежней сессии не переносим.
@@ -1418,7 +1424,7 @@ async function enter(device=false) {
     if(!view.online&&storageWarning())toast(storageWarning(),true);
   }catch(e){
     view=null;
-    main.innerHTML=`<section class="login-panel"><img src="assets/mark.webp?v=2.4.4" alt=""><h2>Не удалось открыть игру</h2><p>${esc(e.message)}</p>
+    main.innerHTML=`<section class="login-panel"><img src="assets/mark.webp?v=2.4.5" alt=""><h2>Не удалось открыть игру</h2><p>${esc(e.message)}</p>
       <button class="primary" data-action="${device?'play-offline':'play-online'}">Повторить</button>
       ${!device&&e.reconnect?'<button class="secondary" data-action="play-offline">Играть на устройстве</button><small>У местной игры отдельное сохранение.</small>':''}</section>`;
   }finally{connecting=false;}

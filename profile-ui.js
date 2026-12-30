@@ -6,7 +6,7 @@ import { avatar } from './game-art.js';
 import { card } from './cards.js';
 import { grades, gradeOf, traitText } from './editions.js';
 import { price, rub, balance, UNIT } from './currency.js';
-import { itemAttrs, nameBadge, luckAfter } from './pages.js';
+import { itemAttrs, nameBadge, luckEffect } from './pages.js';
 import { mutationProgress } from './mutation-ui.js';
 import { mutationOf } from './mutations.js';
 
@@ -111,29 +111,27 @@ function titles(v) {
 // В weightsFor движка все доступные длины 1–5 пропорциональны удаче.
 // Вес занятых длин уходит самой длинной свободной. Когда длиннее пяти
 // ничего не осталось, сумма вероятностей коротких всегда равна единице.
-export function luckPreview(v,i) {
-  const next=luckAfter(v,i);
+export function luckPreview(v,i,next=luckEffect(v,i).next) {
   const short=v.odds.filter(o=>o.length<=5).reduce((sum,o)=>sum+o.probability,0);
   const long=v.odds.some(o=>o.length>5&&o.probability>0);
   return {next,short,afterShort:long?short*next/v.luck:short,
     word:v.wordRate/100,afterWord:(v.wordRate+next-v.luck)/100};
 }
 function equipControl(v,i,act){
-  const next=luckAfter(v,i);
-  const active=v.owned.filter(a=>a.equipped);
-  const replacement=!i.equipped&&active.length>=v.slots&&active.reduce((a,b)=>a.luck<b.luck?a:b);
-  const label=i.equipped?'Снять с удачи':next>v.luck?'Повысить удачу':replacement?'Заменить ник':'Применить для удачи';
+  const {next,replacement,change}=luckEffect(v,i);
+  if(replacement&&change<=0)return '';
+  const label=i.equipped?'Снять с удачи':change>0?'Повысить удачу':'Применить для удачи';
   const compare=(a,b)=>a===b?a:`${a} → ${b}`;
-  const changes=v.odds&&Number.isFinite(v.wordRate)?luckPreview(v,i):null;
+  const changes=v.odds&&Number.isFinite(v.wordRate)?luckPreview(v,i,next):null;
   const rates=changes?`<div class="pf-forecast">
     ${row('Ник из 1–5 знаков',compare(percent(changes.short),percent(changes.afterShort)))}
     ${row('Поиск слова',compare(percent(changes.word),percent(changes.afterWord)))}
     ${note('Шансы за одну попытку. Поиск слова работает при длине 5–12 знаков.')}
   </div>`:'';
   return `${act('equip',`${icon('sparkle',18)}<span>${label}</span><b>${compare('×'+luck(v.luck),'×'+luck(next))}</b>`,'pf-btn secondary pf-equip')}
-    ${replacement?note(`Заменит @${esc(replacement.name)}. ${next<v.luck?'Удача снизится.':''}`):''}
-    ${next===v.luck?note('Итоговая удача останется прежней.'):''}
-    ${!i.equipped&&next>v.luck?tip('luck','Примени ник, чтобы чаще получать короткие ники. Для продажи его можно снять.'):''}
+    ${replacement?note(`Вместо @${esc(replacement.name)}`):''}
+    ${!change?note('Удача не изменится.'):''}
+    ${!i.equipped&&change>0?tip('luck','Примени ник, чтобы чаще получать короткие ники. Для продажи его можно снять.'):''}
     ${rates?fold('Как изменятся шансы',rates):''}`;
 }
 

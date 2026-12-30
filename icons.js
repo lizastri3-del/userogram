@@ -49,7 +49,9 @@ export const art = (name,size=22) => `<img class="art art-${name}" src="assets/$
 export const escape = value => String(value??'').replace(/[<>"'&]/g,s=>({'<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','&':'&amp;'}[s]));
 export const money = price;
 export const coins = n => `<span class="coins">${money(n)}</span>`;
-export const percent = n => (100*n).toLocaleString('ru-RU',{maximumFractionDigits:6})+'%';
+const chanceNumber = new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2});
+// Редкий, но возможный исход не должен выглядеть как невозможный.
+export const percent = n => n>0&&n<.0001 ? '<0,01%' : chanceNumber.format(100*n)+'%';
 export const luck = n => Number(n).toLocaleString('ru-RU',{maximumFractionDigits:2});
 export const lengthText = n => n+' '+(n===1?'символ':n<5?'символа':'символов');
 export const date = t => new Date(t).toLocaleDateString('ru-RU',{day:'numeric',month:'short',year:'numeric'});

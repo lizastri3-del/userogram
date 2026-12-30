@@ -1,5 +1,6 @@
 import { isDiscovery } from './discovery.js';
 import { framePressure, mountSky } from './spectacle.js';
+import { percent } from './icons.js';
 
 // Время от начала набора, позиции с единицы. Вторая крутка: 12,1–19,2 в записи.
 const scenes = [
@@ -20,7 +21,7 @@ const waveDuration = 720;
 const tones = ['#7ecaff', '#92aaff', '#b69bff', '#bd95ed', '#8ca7ff',
   '#6ddcd4', '#78c6f5', '#93b4e0', '#a8bdd9'];
 const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
-const number = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 6 });
+const number = new Intl.NumberFormat('ru-RU');
 
 function pattern({ traits = [] }) {
   if (traits.some(t => /последоват|sequence/i.test(t))) return 'sequence';
@@ -81,8 +82,8 @@ function chance(p, progress) {
     const n = 1 + Math.round((denominator - 1) * progress);
     return n > 1 ? `1 из ${number.format(n)}` : '';
   }
-  const percent = progress === 1 ? 100 * p : Math.round(1000 * p * progress) / 10;
-  return percent ? `${number.format(percent)}%` : '';
+  const value = progress === 1 ? p : Math.round(1000 * p * progress) / 1000;
+  return value ? percent(value) : '';
 }
 
 function schedule(length, scene) {

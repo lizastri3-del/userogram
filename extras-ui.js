@@ -67,24 +67,29 @@ function network(v) {
 }
 
 function stars(v,data) {
+  const title='Telegram Stars';
+  if(!v.online)return [title,`${note('Пополнение доступно в общем мире Telegram. На устройстве реальных списаний нет.')}
+    ${button('world','Режим игры')}`];
   const debt=v.shop.debt||0;
   const amount=Math.min(1499,Math.max(1,(data.amount||79)+debt));
-  return ['Telegram Stars',`<div class="ug-gift ug-stars-wallet">${gameArt('star',65)}<span>${v.online?`${v.shop.stars} ★<small>Оплачено в игре</small>`:'Telegram Stars<small>Для покупок в игре</small>'}</span></div>
-    ${note('★ можно получить только за оплату через Telegram Stars. Крутки, задания и сезон не дают звёзд.')}
-    ${note('Оплаченный остаток действует только в Юзерограме. Его можно потратить в магазине и конструкторе. Вывод и перевод другим игрокам недоступны.')}
-    ${debt?note(`После возврата осталось погасить ${debt} ★. Следующее пополнение сначала покроет этот остаток.`):''}
-    ${v.online&&v.payments?`
-      <label>Сумма в Telegram Stars (от 1 до 1 499)<span class="sh-stars-input"><span aria-hidden="true">${starMark()}</span><input id="stars-amount" type="text" value="${amount}" inputmode="numeric" autocomplete="off"></span></label>
-      <div id="stars-conditions">
-        <b>Условия пополнения</b>
-        ${note('1 Telegram Star = 1 ★. Оплата разовая. После подтверждения Telegram сумма зачисляется в общий мир этого аккаунта. Покупка товара оформляется отдельно.')}
-        ${note('По вопросам оплаты и возврата отправь /paysupport в чат с ботом. Сохрани квитанцию. При возврате ★ вычитаются из баланса. Если их уже потратили, разница погашается при следующем пополнении.')}
-      </div>
-      <label class="checkbox"><input type="checkbox" id="stars-terms" autocomplete="off" aria-describedby="stars-conditions">Я прочитал и принимаю условия пополнения</label>
-      ${button('invoice','Открыть счёт в Telegram','','primary')}${button('check-wallet','Проверить баланс')}`:
-      v.online?`${note('Пополнение за Telegram Stars пока отключено. Реальных списаний нет. По вопросам оплаты и возврата — /paysupport в чате с ботом.')}${button('check-wallet','Проверить баланс')}`:
-      `${note('На устройстве пополнение недоступно. Реальных списаний нет. Для покупок за ★ открой общий мир в Telegram. У него отдельная коллекция.')}${button('world','Режим игры')}`}
-    ${button('back','Назад')}`];
+  const balance=`<div class="ug-gift ug-stars-wallet">
+      <span>Баланс в игре<small>1 Telegram Star = 1 ★</small></span>
+      <strong class="sh-amount" aria-live="polite"><span id="stars-balance">${v.shop.stars}</span> ${starMark()}</strong>
+    </div>
+    ${debt?note(`После возврата осталось погасить ${starPrice(debt)}. Сначала спишем их из пополнения.`):''}`;
+  if(!v.payments)return [title,balance+note('Пополнение временно недоступно. Помощь — /paysupport в чате с ботом.')];
+  return [title,`${balance}
+    <label><span class="sh-between">Сумма пополнения <span>1–1 499 Stars</span></span>
+      <span class="sh-stars-input"><span aria-hidden="true">${starMark()}</span><input id="stars-amount" type="text" value="${amount}" inputmode="numeric" autocomplete="off"></span>
+    </label>
+    <details class="ug-help" id="stars-conditions">
+      <summary>Условия и возврат ${icon('down',16)}</summary>
+      ${note('Разовый платёж. Звёзды поступят на игровой баланс после подтверждения Telegram. Товары покупаются отдельно. Вывести или перевести звёзды нельзя.')}
+      ${note('При возврате спишем зачисленные звёзды. Если их не хватит, остаток вычтем из следующего пополнения.')}
+      ${note('Сохрани чек. По вопросам оплаты и возврата отправь /paysupport в чат с ботом.')}
+    </details>
+    <label class="checkbox"><input type="checkbox" id="stars-terms" autocomplete="off" aria-describedby="stars-conditions">Принимаю условия пополнения</label>
+    ${button('invoice','Оплатить','','primary')}`];
 }
 
 export function extraSheet(keyName,v,data) {

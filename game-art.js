@@ -167,7 +167,7 @@ export function gameArt(id,size=40) {
 
 // Один рисунок для остатка, цены, пополнения и отдельной крупной звезды.
 export const starMark=()=>`<span class="sh-star">★${gameArt('star',18)}</span>`;
-export const starPrice=amount=>`${amount} ${starMark()}`;
+export const starPrice=amount=>`<span class="sh-amount">${amount} ${starMark()}</span>`;
 export function avatar(label,frame='',size=40,view) {
   const n=pixels(size);
   const name=String(label??'');

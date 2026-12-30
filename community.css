@@ -14,7 +14,9 @@
 .cm-summary small{display:block;line-height:1.4;overflow-wrap:anywhere}
 .cm-link small,.cm-summary small{color:var(--muted);font-size:13px;font-weight:500;margin-top:3px}
 .cm-kicker,.cm-link i,#sheet:has(.cm-feed) #sheet-title:after{color:var(--accent);font-size:13px;font-weight:750;font-style:normal}
-.cm-link i{margin-left:5px}
+.cm-link .live-badge{margin-left:5px;color:#05292b;font-size:11px;padding:4px 7px;vertical-align:middle}
+.cm-page .cm-link:has(.live-badge){border-radius:16px;margin-bottom:10px;background:linear-gradient(105deg,#124743,#14263a);box-shadow:inset 0 0 0 1px #58eac27a}
+.cm-link:has(.live-badge) small{color:#c3e6e1}
 .cm-prize{
   background:radial-gradient(ellipse at 85% 20%,color-mix(in srgb,var(--blue) 20%,transparent),transparent 65%),linear-gradient(130deg,var(--card),var(--sub));
   border:1px solid var(--line);border-radius:18px
@@ -23,7 +25,7 @@
   display:block;padding:clamp(17px,3cqh,32px) 30% clamp(17px,3cqh,32px) clamp(16px,4cqw,32px);
   margin-bottom:8px;position:relative;font-size:14px;text-align:left;border-radius:18px;
   background:linear-gradient(105deg,#131d38 12%,#111a35c9 52%,#15204366),
-    url('assets/nebula.webp?v=2.4.4') center 40% / cover,var(--panel);
+    url('assets/nebula.webp?v=2.4.5') center 40% / cover,var(--panel);
 }
 .cm-feature .ug-art{position:absolute;right:2%;top:50%;transform:translateY(-50%);width:min(30%,160px);height:auto}
 .cm-prize .ic,.cm-summary .ic-crown{color:var(--gold)}

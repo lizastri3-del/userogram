@@ -83,19 +83,21 @@ function initial(v) {
       <div class="beam"></div>
       <div class="orbit"><i></i><i></i><i></i></div>
       <i class="key k1">a</i><i class="key k2">7</i><i class="key k3">x</i>
-      <img class="emblem" width="280" height="280" alt="" draggable="false" src="assets/orbit.webp?v=2.4.4">
+      <img class="emblem" width="280" height="280" alt="" draggable="false" src="assets/orbit.webp?v=2.4.5">
       <i class="glint" style="--gx:27%;--gy:16%;--delay:-1s"></i>
       <i class="glint" style="--gx:71%;--gy:69%;--delay:-3s"></i>
     </div>
     <div class="welcome"><h1>${v.rolls?'Найди новый ник':'Найди свой первый ник'}</h1><p>${prefs.hints&&!v.rolls?'Крути, чтобы найти ник. Используй его для удачи или продай игре.':'Лови короткие ники и английские слова'}</p></div>
   </div>`;
 }
-export function luckAfter(v,item){
+export function luckEffect(v,item){
   const other=v.owned.filter(a=>a.equipped&&a.name!==item.name);
-  const replace=other.length>=v.slots?Math.min(...other.map(a=>a.luck)):0;
+  const replacement=!item.equipped&&other.length>=v.slots
+    ?other.reduce((a,b)=>a.luck<b.luck?a:b):null;
   const base=(v.wheel.boostUntil>gameNow()?1.2:1)+v.tree.bonuses.luck/100;
-  const total=base+other.reduce((sum,a)=>sum+a.luck,0)+(item.equipped?0:item.luck-replace);
-  return Math.min((150+v.tree.bonuses.cap)/100,Math.round(total*100)/100)*(v.shop?.luck||1);
+  const total=base+other.reduce((sum,a)=>sum+a.luck,0)+(item.equipped?0:item.luck-(replacement?.luck??0));
+  const next=Math.min((150+v.tree.bonuses.cap)/100,Math.round(total*100)/100)*(v.shop?.luck||1);
+  return {next,replacement,change:Math.round(next*100)-Math.round(v.luck*100)};
 }
 export const closedLabel=i=>i.paidToMe?'Продано игре · +'+money(i.price):'Выпуск закрыт';
 export function protectionLabel(item){
@@ -109,14 +111,17 @@ function resultTitle(item,grade,mutation) {
   const note=design?` · Выкуп ×${design}`:item.word?` · ${esc(item.word.label)} слово`:'';
   return `<button class="rarity" data-action="rarities">${icon('gem',16)}${esc(grade.label)}${note}${icon('right',14)}</button>`;
 }
+function resultEquip(item,v,attrs) {
+  const {next,replacement,change}=luckEffect(v,item);
+  if(replacement)return '';
+  const label=item.equipped?'Снять с удачи':change>0?'Повысить удачу':'Для удачи';
+  const forecast=change===0?`Без изменений · ×${luck(next)}`:`${change>0?'↑':'↓'} ×${luck(v.luck)} → ×${luck(next)}`;
+  return `<button data-action="equip" ${attrs} aria-description="${change<0?'Удача снизится':change>0?'Удача вырастет':'Удача не изменится'}"><span>${label}</span> <small class="${change<0?'decrease':change>0?'increase':'unchanged'}">${forecast}</small></button>`;
+}
 function singleResult(item,v) {
-  const grade=grades[gradeOf(item)], next=luckAfter(v,item);
+  const grade=grades[gradeOf(item)];
   const mutation=mutationOf(item), special=isDiscovery(item);
   const holding=item.mine&&!item.listed&&!item.closed;
-  const replacement=!item.equipped&&v.owned.filter(i=>i.equipped).length>=v.slots;
-  const change=Math.round(next*100)-Math.round(v.luck*100);
-  const equip=item.equipped?'Снять с удачи':replacement?'Заменить ник':change>0?'Повысить удачу':'Для удачи';
-  const forecast=change===0?`Без изменений · ×${luck(next)}`:`${change>0?'↑':'↓'} ×${luck(v.luck)} → ×${luck(next)}`;
   const source=item.source==='device'?'С устройства':item.source==='builder'?'Свой ник':item.source==='reroll'?'Перекрутка':'';
   const chance=source||(item.probability>0
     ?item.probability<=.05?`1 из ${Math.round(1/item.probability).toLocaleString('ru-RU')}`:percent(item.probability)
@@ -134,7 +139,7 @@ function singleResult(item,v) {
     </button>
     <div class="name-meta">${nameBadge(item)}${saved}<button data-action="odds" aria-description="${lengthChance?`Вероятность получить ник такой длины (${lengthText(item.name.length)}). `:''}Открыть шансы и цены">${lengthChance?'<span class="length-chance">Шанс длины</span>':''}${chance}</button></div>
     <div class="result-actions ug-actions">${holding?`
-      <button data-action="equip" ${attrs} aria-description="${replacement?'Заменит ник с наименьшим бонусом. ':''}${change<0?'Удача снизится':change>0?'Удача вырастет':'Удача не изменится'}"><span>${equip}</span> <small class="${change<0?'decrease':change>0?'increase':'unchanged'}">${forecast}</small></button>
+      ${resultEquip(item,v,attrs)}
       <button data-action="${value?'quick-sale':'sell'}" ${attrs}>${value?'Продать сразу':'Продать'} ${coins(item.price)}</button>`:
       `<button class="wide ug-receipt" data-action="detail" ${attrs}>${icon(item.listed?'market':'check',17)}${item.listed?'На рынке · '+money(item.ask):item.closed?closedLabel(item):'Продано игроку'} ${icon('right',16)}</button>`}
     </div>
@@ -234,7 +239,12 @@ export function questLine(v) {
 export function playPage(v,remaining=0) {
   const latest=v.online&&v.community.feed[0];
   const guarantee=v.imperial?'Imperial Edition · ×10':v.shop.freeSpins.length?`Бонус дня · ${grades[v.shop.freeSpins[0]].label}+`:'';
-  const feed=latest?`<div class="ug-feed"><button data-action="feed"><b>LIVE</b><span dir="auto">${esc(latest.label)}</span><bdi dir="ltr">@${esc(latest.name)}</bdi><strong>${money(latest.price)}</strong>${icon('right',15)}</button></div>`:'';
+  const feed=v.online?`<div class="ug-feed"><button data-action="feed" aria-haspopup="dialog" aria-description="Открыть ленту находок">
+      <b class="live-badge">LIVE</b>
+      ${latest?`<span dir="auto">${esc(latest.label)}</span>
+        <bdi dir="ltr">@${esc(latest.name)}</bdi><strong>${money(latest.price)}</strong>`:'<span class="live-title">Лента находок</span>'}
+      ${icon('right',17)}
+    </button></div>`:'';
   return `<section class="play-page">
     <div class="console">
       <div class="galaxy" aria-hidden="true">${stars()}</div>

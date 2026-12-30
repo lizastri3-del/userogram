@@ -18,8 +18,12 @@ export function communityPage(v) {
   const running = c.events.filter(e => e.until);
   const link = (action,picture,title,caption) => `<button class="cm-link sheet-link" data-action="${action}">
     ${picture}<span><strong>${title}</strong><small>${caption}</small></span>${icon('right',17)}</button>`;
+  const feed=link('feed',first ? portrait(first,32,v) : icon('gem',24),
+    `Лента находок${v.online?' <i class="live-badge">LIVE</i>':''}`,
+    first ? `@${esc(first.name)} · ${price(first.price)}` : 'Пока нет находок');
   return `<section class="cm-page scroll-box">
     <h1>Сообщество</h1>
+    ${v.online?feed:''}
     <button class="cm-feature" data-action="contest">${gameArt('imperial',150)}
       <span class="cm-kicker">Конкурс</span><strong>Ник недели</strong>
       <span>Imperial Edition + ${rub(c.prize)}</span>
@@ -27,8 +31,7 @@ export function communityPage(v) {
     ${link('weekly',icon('medal',24),'Рейтинг недели',c.best ? `Твой лучший ник · @${esc(c.best.name)}` : 'ТОП-30 находок')}
     ${link('rankings',icon('chart',24),'Рейтинг игроков','Игроки, ники и слова')}
     ${link('events',icon('sparkle',24),'Глобальные события',running.length ? running.map(e=>esc(e.title)).join(' · ') : `Твой вклад · ${rub(c.contribution)}`)}
-    ${link('feed',first ? portrait(first,32,v) : icon('gem',24),`Лента находок${v.online?' <i>LIVE</i>':''}`,
-      first ? `@${esc(first.name)} · ${price(first.price)}` : 'Пока нет находок')}
+    ${!v.online?feed:''}
     ${link('network',icon('people',24),'Друзья','Приглашения и бонусы')}
   </section>`;
 }
