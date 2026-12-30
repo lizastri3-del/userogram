@@ -83,7 +83,7 @@ function initial(v) {
       <div class="beam"></div>
       <div class="orbit"><i></i><i></i><i></i></div>
       <i class="key k1">a</i><i class="key k2">7</i><i class="key k3">x</i>
-      <img class="emblem" width="280" height="280" alt="" draggable="false" src="assets/orbit.webp?v=2.4.2">
+      <img class="emblem" width="280" height="280" alt="" draggable="false" src="assets/orbit.webp?v=2.4.3">
       <i class="glint" style="--gx:27%;--gy:16%;--delay:-1s"></i>
       <i class="glint" style="--gx:71%;--gy:69%;--delay:-3s"></i>
     </div>

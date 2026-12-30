@@ -69,7 +69,7 @@
 .ug-roll-plate[data-design],
 .result .name-focus:is([data-design="Aurora Edition"],[data-design="Black Edition"],[data-design="Kintsugi Edition"],[data-design="Imperial Edition"]) {
   background:var(--uc-shade,radial-gradient(ellipse,#06102d36 25%,transparent 73%)),
-    url('assets/finishes.webp?v=2.4.2') var(--ug-finish) / 200% 200% no-repeat,#101529;
+    url('assets/finishes.webp?v=2.4.3') var(--ug-finish) / 200% 200% no-repeat,#101529;
 }
 .uc-card:is(.uc-aurora,.uc-black,.uc-kintsugi,.uc-imperial) {
   --beam:var(--ug-metal);
